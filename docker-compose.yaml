@@ -1,0 +1,90 @@
+﻿version: "3"
+
+networks:
+  network:
+    ipam:
+      driver: default
+      config:
+        - subnet: '177.7.0.0/16'
+
+volumes:
+  mysql_data:
+  redis_data:
+  server_uploads:
+  server_logs:
+
+services:
+  web:
+    build:
+      context: ./web
+      dockerfile: ./Dockerfile
+    container_name: hrms-web
+    restart: always
+    ports:
+      - '8080:8080'
+    depends_on:
+      - server
+    command: [ 'nginx', '-g', 'daemon off;' ]
+    networks:
+      network:
+        ipv4_address: 177.7.0.11
+
+  server:
+    build:
+      context: ./server
+      dockerfile: ./Dockerfile
+    container_name: hrms-server
+    restart: always
+    expose:
+      - '8888'
+    depends_on:
+      - mysql
+      - redis
+    networks:
+      network:
+        ipv4_address: 177.7.0.12
+    environment:
+      GVA_JWT_SIGNING_KEY: '${GVA_JWT_SIGNING_KEY:?set GVA_JWT_SIGNING_KEY in .env}'
+      GVA_MYSQL_PATH: 'mysql'
+      GVA_MYSQL_DBNAME: 'gva_framework_dev'
+      GVA_MYSQL_USERNAME: '${GVA_MYSQL_USERNAME:-root}'
+      GVA_MYSQL_PASSWORD: '${GVA_MYSQL_PASSWORD:?set GVA_MYSQL_PASSWORD in .env}'
+      GVA_REDIS_ADDR: 'redis:6379'
+      GVA_REDIS_PASSWORD: '${GVA_REDIS_PASSWORD:?set GVA_REDIS_PASSWORD in .env}'
+      GVA_MYSQL_PORT: '${GVA_MYSQL_PORT:-3306}'
+      GVA_ENABLE_INITDB: '${GVA_ENABLE_INITDB:-false}'
+      GVA_ENABLE_SWAGGER: '${GVA_ENABLE_SWAGGER:-false}'
+      GVA_ENABLE_CORS: '${GVA_ENABLE_CORS:-false}'
+    volumes:
+      - server_uploads:/go/src/github.com/flipped-aurora/gin-vue-admin/server/uploads
+      - server_logs:/go/src/github.com/flipped-aurora/gin-vue-admin/server/log
+
+  mysql:
+    image: mysql:8.0.21
+    container_name: hrms-mysql
+    command: mysqld --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    restart: always
+    expose:
+      - '3306'
+    environment:
+      MYSQL_DATABASE: 'gva_framework_dev'
+      MYSQL_ROOT_PASSWORD: '${GVA_MYSQL_PASSWORD:?set GVA_MYSQL_PASSWORD in .env}'
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      network:
+        ipv4_address: 177.7.0.13
+
+  redis:
+    image: redis:6.0.6
+    container_name: hrms-redis
+    restart: always
+    command: [ 'redis-server', '--appendonly', 'yes', '--requirepass', '${GVA_REDIS_PASSWORD:?set GVA_REDIS_PASSWORD in .env}' ]
+    expose:
+      - '6379'
+    volumes:
+      - redis_data:/data
+    networks:
+      network:
+        ipv4_address: 177.7.0.14
+

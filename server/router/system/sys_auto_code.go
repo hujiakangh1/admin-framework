@@ -1,0 +1,55 @@
+package system
+
+import "github.com/gin-gonic/gin"
+
+type AutoCodeRouter struct{}
+
+func (s *AutoCodeRouter) InitAutoCodeRouter(Router *gin.RouterGroup, RouterPublic *gin.RouterGroup) {
+	autoCodeRouter := Router.Group("autoCode")
+	_ = RouterPublic
+	{
+		autoCodeRouter.GET("getDB", autoCodeApi.GetDB)
+		autoCodeRouter.GET("getTables", autoCodeApi.GetTables)
+		autoCodeRouter.GET("getColumn", autoCodeApi.GetColumn)
+	}
+	{
+		autoCodeRouter.POST("preview", autoCodeTemplateApi.Preview)
+		autoCodeRouter.POST("createTemp", autoCodeTemplateApi.Create)
+		autoCodeRouter.POST("addFunc", autoCodeTemplateApi.AddFunc)
+	}
+	{
+		autoCodeRouter.POST("mcp", autoCodeTemplateApi.MCP)
+		autoCodeRouter.POST("mcpStatus", autoCodeTemplateApi.MCPStatus)
+		autoCodeRouter.POST("mcpStart", autoCodeTemplateApi.MCPStart)
+		autoCodeRouter.POST("mcpStop", autoCodeTemplateApi.MCPStop)
+		autoCodeRouter.POST("mcpList", autoCodeTemplateApi.MCPList)
+		autoCodeRouter.POST("mcpRoutes", autoCodeTemplateApi.MCPRoutes)
+		autoCodeRouter.POST("mcpTest", autoCodeTemplateApi.MCPTest)
+	}
+	{
+		autoCodeRouter.POST("getPackage", autoCodePackageApi.All)
+		autoCodeRouter.POST("delPackage", autoCodePackageApi.Delete)
+		autoCodeRouter.POST("createPackage", autoCodePackageApi.Create)
+		autoCodeRouter.POST("saveAIWorkflowSession", aiWorkflowSessionApi.Save)
+		autoCodeRouter.POST("getAIWorkflowSessionList", aiWorkflowSessionApi.GetList)
+		autoCodeRouter.POST("getAIWorkflowSessionDetail", aiWorkflowSessionApi.GetDetail)
+		autoCodeRouter.POST("deleteAIWorkflowSession", aiWorkflowSessionApi.Delete)
+		autoCodeRouter.POST("dumpAIWorkflowMarkdown", aiWorkflowSessionApi.DumpMarkdown)
+	}
+	{
+		autoCodeRouter.GET("getTemplates", autoCodePackageApi.Templates)
+	}
+	{
+		autoCodeRouter.POST("pubPlug", autoCodePluginApi.Packaged)
+		autoCodeRouter.POST("installPlugin", autoCodePluginApi.Install)
+		autoCodeRouter.POST("removePlugin", autoCodePluginApi.Remove)
+		autoCodeRouter.GET("getPluginList", autoCodePluginApi.GetPluginList)
+	}
+	{
+		autoCodeRouter.POST("llmAuto", autoCodeApi.LLMAuto)
+		autoCodeRouter.POST("llmAutoSSE", autoCodeApi.LLMAutoSSE)
+		autoCodeRouter.POST("initMenu", autoCodePluginApi.InitMenu)
+		autoCodeRouter.POST("initAPI", autoCodePluginApi.InitAPI)
+		autoCodeRouter.POST("initDictionary", autoCodePluginApi.InitDictionary)
+	}
+}

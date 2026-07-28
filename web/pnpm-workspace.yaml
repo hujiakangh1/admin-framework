@@ -1,0 +1,12 @@
+allowBuilds:
+  '@parcel/watcher': false
+  '@tsparticles/engine': false
+  '@vue-office/docx': false
+  '@vue-office/excel': false
+  '@vue-office/pdf': false
+  core-js: false
+  core-js-pure: false
+  es5-ext: false
+  esbuild: false
+  vue-demi: false
+  yorkie: false
