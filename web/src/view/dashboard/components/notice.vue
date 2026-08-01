@@ -35,7 +35,7 @@
     {
       typeTitle: '通知',
       time: '今天',
-      title: '欢迎使用 Gin-Vue-Admin 系统，祝你使用愉快！',
+      title: '欢迎使用 GVA Framework Admin，祝你开发顺利！',
       dotClass: 'bg-cyan-500',
       tagClass: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-200'
     },

@@ -76,15 +76,17 @@
 
 </template>
 
-<script setup>
-import { ref, getCurrentInstance, onMounted } from 'vue'
+<script setup lang="ts">
+import { ref, onMounted } from 'vue'
 import { ElLoading, ElMessage } from 'element-plus'
+import type { UploadInstance, UploadProps, UploadRawFile } from 'element-plus'
 import { RefreshLeft, RefreshRight, Plus, Minus } from '@element-plus/icons-vue'
 import 'vue-cropper/dist/index.css'
 import { VueCropper } from 'vue-cropper'
 import { getBaseUrl } from '@/utils/format'
 import { useRouter } from 'vue-router'
-import { useUserStore } from "@/pinia";
+import type { ApiResponse } from '@/types/api'
+import type { UploadFileResult } from '@/types/file'
 
 defineOptions({
   name: 'scanUpload'
@@ -109,25 +111,31 @@ onMounted(() => {
 
 const router = useRouter()
 router.isReady().then(() => {
-  let query = router.currentRoute.value.query
+  const query = router.currentRoute.value.query
   //console.log(query)
-  classId.value = query.id
-  token.value = query.token
-}).catch((err) => {
-  console.log(err)
+  classId.value = Number(Array.isArray(query.id) ? query.id[0] : query.id) || 0
+  token.value = String(Array.isArray(query.token) ? query.token[0] : query.token ?? '')
+}).catch(() => {
+  ElMessage.error('页面初始化失败')
 })
 
-const uploadRef = ref(null)
+interface CropperInstance {
+  changeScale(_value: number): void
+  rotateLeft(): void
+  rotateRight(): void
+  getCropBlob(_callback: (_blob: Blob) => void): void
+}
+
+const uploadRef = ref<UploadInstance>()
 // 响应式数据
 const imgSrc = ref('')
-const cropperRef = ref(null)
-const { proxy } = getCurrentInstance()
-const previews = ref({})
+const cropperRef = ref<CropperInstance>()
+const previews = ref<Record<string, never>>({})
 const uploading = ref(false)
 
 // 缩放控制
-const changeScale = (value) => {
-  proxy.$refs.cropperRef.changeScale(value)
+const changeScale = (value: number) => {
+  cropperRef.value?.changeScale(value)
 }
 
 const fixedNumber = ref([1, 1])
@@ -137,14 +145,16 @@ const cropHeight = ref(300)
 const fixedRatio = ref(false)
 
 // 文件处理
-const handleFileChange = (file) => {
-  const isImage = file.raw.type.includes('image')
+const handleFileChange: UploadProps['onChange'] = (file) => {
+  const rawFile = file.raw
+  if (!rawFile) return
+  const isImage = rawFile.type.includes('image')
   if (!isImage) {
     ElMessage.error('请选择图片文件')
     return
   }
 
-  if (file.raw.size / 1024 / 1024 > 8) {
+  if (rawFile.size / 1024 / 1024 > 8) {
     ElMessage.error('文件大小不能超过8MB!')
     return false
   }
@@ -156,19 +166,21 @@ const handleFileChange = (file) => {
   })
 
   const reader = new FileReader()
-  reader.onload = (e) => {
-    imgSrc.value = e.target.result
+  reader.onload = (event: ProgressEvent<FileReader>) => {
+    const result = event.target?.result
+    if (typeof result !== 'string') return
+    imgSrc.value = result
     loading.close()
   }
-  reader.readAsDataURL(file.raw)
+  reader.readAsDataURL(rawFile)
 }
 
 // 旋转控制
-const rotate = (degree) => {
+const rotate = (degree: number) => {
   if (degree === -90) {
-    proxy.$refs.cropperRef.rotateLeft()
+    cropperRef.value?.rotateLeft()
   } else {
-    proxy.$refs.cropperRef.rotateRight()
+    cropperRef.value?.rotateRight()
   }
 }
 
@@ -176,27 +188,31 @@ const rotate = (degree) => {
 const handleUpload = () => {
   uploading.value = true
   if(isCrop.value === false){
-    uploadRef.value.submit()
+    uploadRef.value?.submit()
     return true
   }
-  proxy.$refs.cropperRef.getCropBlob((blob) => {
+  cropperRef.value?.getCropBlob((blob: Blob) => {
     try {
-      const file = new File([blob], `${Date.now()}.jpg`, { type: 'image/jpeg' })
-      uploadRef.value.clearFiles()
-      uploadRef.value.handleStart(file)
-      uploadRef.value.submit()
+      const file = Object.assign(
+        new File([blob], `${Date.now()}.jpg`, { type: 'image/jpeg' }),
+        { uid: Date.now() }
+      ) as UploadRawFile
+      uploadRef.value?.clearFiles()
+      uploadRef.value?.handleStart(file)
+      uploadRef.value?.submit()
 
     } catch (error) {
       uploading.value = false
-      ElMessage.error('上传失败: ' + error.message)
+      ElMessage.error('上传失败: ' + (error instanceof Error ? error.message : String(error)))
     }
   })
 }
 
-const handleImageSuccess = (res) => {
+const handleImageSuccess: UploadProps['onSuccess'] = (response) => {
+  const res = response as ApiResponse<UploadFileResult>
   const { data } = res
-  if (data) {
-    imgSrc.value = null
+  if (data.file) {
+    imgSrc.value = ''
     uploading.value = false
     previews.value = {}
     ElMessage.success('上传成功')

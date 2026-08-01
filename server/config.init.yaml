@@ -1,4 +1,4 @@
-﻿aliyun-oss:
+aliyun-oss:
     endpoint: yourEndpoint
     access-key-id: "REPLACE_ME"
     access-key-secret: "REPLACE_ME"
@@ -87,7 +87,7 @@ jwt:
     signing-key: REPLACE_ME_JWT_SIGNING_KEY
     expires-time: 7d
     buffer-time: 1d
-    issuer: hrms-admin
+    issuer: gva-framework-admin
 local:
     path: uploads/file
     store-path: uploads/file
@@ -249,7 +249,7 @@ tencent-cos:
     path-prefix: github.com/flipped-aurora/gin-vue-admin/server
 zap:
     level: info
-    prefix: '[github.com/flipped-aurora/gin-vue-admin/server]'
+    prefix: '[gva-framework-admin]'
     format: console
     director: log
     encode-level: LowercaseColorLevelEncoder
@@ -257,4 +257,3 @@ zap:
     show-line: true
     log-in-console: true
     retention-day: -1
-

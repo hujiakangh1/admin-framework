@@ -1,166 +1,59 @@
 <template>
   <div class="mt-2">
-    <div class="flex flex-col md:flex-row gap-4">
-      <div class="w-full md:w-1/2">
-        <el-card class="min-w-96">
-          <template #header>
-            <el-divider>gin-vue-admin</el-divider>
-          </template>
+    <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <el-card>
+        <template #header>
+          <el-divider>GVA Framework Admin</el-divider>
+        </template>
+        <div class="flex flex-col items-center gap-5 text-center">
+          <Logo :size="7" />
           <div>
-            <div class="w-full flex items-center justify-center">
-              <a href="https://github.com/flipped-aurora/gin-vue-admin">
-                  <img
-                    class="org-img dom-center"
-                    src="@/assets/logo.png"
-                    alt="gin-vue-admin"
-                  />
-                </a>
-            </div>
-            <div class="w-full flex items-center justify-around">
-              <a href="https://github.com/flipped-aurora/gin-vue-admin">
-                  <img
-                    class="dom-center"
-                    src="https://img.shields.io/github/watchers/flipped-aurora/gin-vue-admin.svg?label=Watch"
-                    alt=""
-                  />
-                </a>
-                <a href="https://github.com/flipped-aurora/gin-vue-admin">
-                  <img
-                    class="dom-center"
-                    src="https://img.shields.io/github/stars/flipped-aurora/gin-vue-admin.svg?style=social"
-                    alt=""
-                  />
-                </a>
-                <a href="https://github.com/flipped-aurora/gin-vue-admin">
-                  <img
-                    class="dom-center"
-                    src="https://img.shields.io/github/forks/flipped-aurora/gin-vue-admin.svg?label=Fork"
-                    alt=""
-                  />
-                </a>
-            </div>
+            <h2 class="text-2xl font-semibold">GVA Framework Admin</h2>
+            <p class="mt-2 text-gray-500 dark:text-gray-300">
+              面向企业应用开发的全栈基础框架，提供可扩展的权限、代码生成和系统管理能力。
+            </p>
           </div>
-        </el-card>
-        <el-card class="min-w-96 mt-5">
-          <template #header>
-            <div>flipped-aurora团队</div>
-          </template>
-          <div>
-            <div class="w-full flex items-center justify-center">
-                <a href="https://github.com/flipped-aurora">
-                  <img
-                    class="org-img dom-center"
-                    src="@/assets/flipped-aurora.png"
-                    alt="flipped-aurora"
-                  />
-                </a>
-              </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 mt-4">
-              <div v-for="(item, index) in members" :key="index" class="min-h-10 flex items-center">
-                <a :href="item.html_url" class="flex items-center group">
-                  <img class="w-8 h-8 rounded-full" :src="item.avatar_url" />
-                  <el-link
-                    class="text-blue-700 ml-2 text-lg font-bold font-sans break-all"
-                    >{{ item.login }}</el-link
-                  >
-                </a>
-              </div>
-            </div>
-          </div>
-        </el-card>
-      </div>
-      <div class="w-full md:w-1/2">
-        <el-card>
-          <template #header>
-            <div>提交记录</div>
-          </template>
-          <div class="h-[calc(100vh-300px)] overflow-y-auto">
-            <el-timeline>
-              <el-timeline-item
-                v-for="(item, index) in dataTimeline"
-                :key="index"
-                :timestamp="item.from"
-                placement="top"
-              >
-                <el-card>
-                  <h4>{{ item.title }}</h4>
-                  <p>{{ item.message }}</p>
-                </el-card>
-              </el-timeline-item>
-            </el-timeline>
-          </div>
-         <div class="w-full flex items-center justify-center">
-          <el-button class="load-more" type="primary" link @click="loadMore">
-            Load more
-          </el-button>
-         </div>
-        </el-card>
-      </div>
+          <el-button type="primary" @click="openDocs">打开 API 文档</el-button>
+        </div>
+      </el-card>
+
+      <el-card>
+        <template #header>
+          <div class="font-semibold">框架信息</div>
+        </template>
+        <el-descriptions :column="1" border>
+          <el-descriptions-item label="当前版本">{{ version }}</el-descriptions-item>
+          <el-descriptions-item label="前端技术">Vue 3 + Vite + Element Plus</el-descriptions-item>
+          <el-descriptions-item label="后端技术">Go + Gin + GORM</el-descriptions-item>
+          <el-descriptions-item label="数据库">MySQL / PostgreSQL / SQLite</el-descriptions-item>
+          <el-descriptions-item label="许可证">Apache License 2.0</el-descriptions-item>
+        </el-descriptions>
+      </el-card>
     </div>
+
+    <el-card class="mt-4">
+      <template #header>
+        <div class="font-semibold">项目说明</div>
+      </template>
+      <p class="leading-7 text-gray-600 dark:text-gray-300">
+        本项目作为独立开发框架使用。发布和商业化部署时，请保留项目根目录中的 LICENSE 以及
+        THIRD_PARTY_NOTICES.md，并根据实际新增模块补充相应的第三方声明。
+      </p>
+    </el-card>
   </div>
 </template>
 
 <script setup>
-  import { ref } from 'vue'
-  import { Commits, Members } from '@/api/github'
-  import { formatTimeToStr } from '@/utils/date'
-  const page = ref(0)
+  import packageInfo from '../../../package.json'
+  import Logo from '@/components/logo/index.vue'
 
   defineOptions({
     name: 'About'
   })
 
-  const loadMore = () => {
-    page.value++
-    loadCommits()
-  }
+  const version = `v${packageInfo.version}`
 
-  const dataTimeline = ref([])
-  const loadCommits = () => {
-    Commits(page.value).then(({ data }) => {
-      data.forEach((element) => {
-        if (element.commit.message) {
-          dataTimeline.value.push({
-            from: formatTimeToStr(element.commit.author.date, 'yyyy-MM-dd'),
-            title: element.commit.author.name,
-            showDayAndMonth: true,
-            message: element.commit.message
-          })
-        }
-      })
-    })
+  const openDocs = () => {
+    window.open('/swagger/index.html', '_blank', 'noopener,noreferrer')
   }
-
-  const members = ref([])
-  const loadMembers = () => {
-    Members().then(({ data }) => {
-      members.value = data
-      members.value.sort()
-    })
-  }
-
-  loadCommits()
-  loadMembers()
 </script>
-
-<style scoped>
-  .avatar-img {
-    float: left;
-    height: 40px;
-    width: 40px;
-    border-radius: 50%;
-    -webkit-border-radius: 50%;
-    -moz-border-radius: 50%;
-    margin-top: 15px;
-  }
-
-  .org-img {
-    height: 150px;
-    width: 150px;
-  }
-
-  .dom-center {
-    margin-left: 50%;
-    transform: translateX(-50%);
-  }
-</style>

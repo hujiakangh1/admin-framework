@@ -14,42 +14,38 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import ImageCompress from '@/utils/image'
   import { ElMessage } from 'element-plus'
+  import type { UploadProps } from 'element-plus'
   import { getBaseUrl } from '@/utils/format'
-  import { Upload } from "@element-plus/icons-vue";
-  import { useUserStore } from "@/pinia";
+  import { Upload } from '@element-plus/icons-vue'
+  import { useUserStore } from '@/pinia'
+  import type { ApiResponse } from '@/types/api'
+  import type { UploadFileResult } from '@/types/file'
 
   defineOptions({
     name: 'UploadImage'
   })
 
-  const emit = defineEmits(['on-success'])
-  const props = defineProps({
-    imageUrl: {
-      type: String,
-      default: ''
-    },
-    fileSize: {
-      type: Number,
-      default: 2048 // 2M 超出后执行压缩
-    },
-    maxWH: {
-      type: Number,
-      default: 1920 // 图片长宽上限
-    },
-    classId: {
-      type: Number,
-      default: 0
-    }
+  const emit = defineEmits<{ (_event: 'on-success', _url: string): void }>()
+  const props = withDefaults(defineProps<{
+    imageUrl?: string
+    fileSize?: number
+    maxWH?: number
+    classId?: number
+  }>(), {
+    imageUrl: '',
+    fileSize: 2048,
+    maxWH: 1920,
+    classId: 0
   })
 
   const userStore = useUserStore()
 
   const token = userStore.token
 
-  const beforeImageUpload = (file) => {
+  const beforeImageUpload: UploadProps['beforeUpload'] = (file) => {
     const isJPG = file.type?.toLowerCase() === 'image/jpeg'
     const isPng = file.type?.toLowerCase() === 'image/png'
     if (!isJPG && !isPng) {
@@ -66,7 +62,8 @@
     return isRightSize
   }
 
-  const handleImageSuccess = (res) => {
+  const handleImageSuccess: UploadProps['onSuccess'] = (response) => {
+    const res = response as ApiResponse<UploadFileResult>
     const { data } = res
     if (data.file) {
       emit('on-success', data.file.url)

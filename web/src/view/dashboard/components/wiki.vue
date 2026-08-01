@@ -23,12 +23,12 @@
       url: 'https://gin-gonic.com/'
     },
     {
-      title: 'GVA 文档',
-      url: 'https://www.gin-vue-admin.com/'
+      title: 'API 文档',
+      url: '/swagger/index.html'
     },
     {
-      title: 'github 仓库',
-      url: 'https://github.com/flipped-aurora/gin-vue-admin'
+      title: '项目说明',
+      url: '/about'
     }
   ]
 </script>

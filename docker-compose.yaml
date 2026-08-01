@@ -1,4 +1,4 @@
-﻿version: "3"
+version: "3"
 
 networks:
   network:
@@ -18,7 +18,7 @@ services:
     build:
       context: ./web
       dockerfile: ./Dockerfile
-    container_name: hrms-web
+    container_name: gva-framework-web
     restart: always
     ports:
       - '8080:8080'
@@ -33,7 +33,7 @@ services:
     build:
       context: ./server
       dockerfile: ./Dockerfile
-    container_name: hrms-server
+    container_name: gva-framework-server
     restart: always
     expose:
       - '8888'
@@ -61,7 +61,7 @@ services:
 
   mysql:
     image: mysql:8.0.21
-    container_name: hrms-mysql
+    container_name: gva-framework-mysql
     command: mysqld --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     restart: always
     expose:
@@ -77,7 +77,7 @@ services:
 
   redis:
     image: redis:6.0.6
-    container_name: hrms-redis
+    container_name: gva-framework-redis
     restart: always
     command: [ 'redis-server', '--appendonly', 'yes', '--requirepass', '${GVA_REDIS_PASSWORD:?set GVA_REDIS_PASSWORD in .env}' ]
     expose:
@@ -87,4 +87,3 @@ services:
     networks:
       network:
         ipv4_address: 177.7.0.14
-

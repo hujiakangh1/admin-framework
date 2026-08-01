@@ -92,7 +92,7 @@
             v-model="form.parentId"
             style="width: 100%"
             :disabled="dialogType === 'add'"
-            :options="AuthorityOption"
+            :options="authorityOptions"
             :props="{
               checkStrictly: true,
               label: 'authorityName',
@@ -203,7 +203,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import {
     getAuthorityList,
     deleteAuthority,
@@ -222,42 +222,91 @@
 
   import { ref, nextTick } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
-  import { useAppStore } from "@/pinia"
+  import type { FormInstance, FormRules } from 'element-plus'
+  import { useAppStore } from '@/pinia'
   import { toSQLLine } from '@/utils/stringFun'
+  import type {
+    AuthorityForm,
+    AuthorityOption,
+    AuthorityPanel,
+    AuthorityRecord
+  } from '@/types/authority'
+  import type { UserListItem } from '@/types/user'
 
   defineOptions({
     name: 'Authority'
   })
 
-  const mustUint = (rule, value, callback) => {
-    if (!/^[0-9]*[1-9][0-9]*$/.test(value)) {
+  interface UserRow extends UserListItem {
+    ID: number
+  }
+
+  interface UserSearchInfo {
+    page: number
+    pageSize: number
+    username: string
+    nickName: string
+    orderKey?: string
+    desc?: boolean
+  }
+
+  interface UserTable {
+    toggleRowSelection(_row: UserRow, _selected?: boolean): void
+  }
+
+  interface SortChange {
+    prop: string | null
+    order: 'ascending' | 'descending' | null
+  }
+
+  interface CopyAuthorityPayload extends Record<string, unknown> {
+    authority: AuthorityForm & {
+      dataAuthorityId: Array<{ authorityId: number | string }>
+    }
+    oldAuthorityId: number
+  }
+
+  const createAuthorityRecord = (): AuthorityRecord => ({
+    authorityId: 0,
+    authorityName: '',
+    parentId: 0
+  })
+
+  const createAuthorityForm = (): AuthorityForm => ({
+    authorityId: 0,
+    authorityName: '',
+    parentId: 0
+  })
+
+  const mustUint = (
+    _rule: unknown,
+    value: unknown,
+    callback: (_error?: Error) => void
+  ) => {
+    if (!/^[0-9]*[1-9][0-9]*$/.test(String(value))) {
       return callback(new Error('请输入正整数'))
     }
     return callback()
   }
 
-  const AuthorityOption = ref([
+  const authorityOptions = ref<AuthorityOption[]>([
     {
       authorityId: 0,
       authorityName: '根角色/严格模式下为当前角色'
     }
   ])
   const drawer = ref(false)
-  const dialogType = ref('add')
-  const activeRow = ref({})
+  const dialogType = ref<'add' | 'edit' | 'copy'>('add')
+  const activeRow = ref<AuthorityRecord>(createAuthorityRecord())
   const appStore = useAppStore()
 
   const authorityTitleForm = ref('新增角色')
   const authorityFormVisible = ref(false)
   const apiDialogFlag = ref(false)
-  const copyForm = ref({})
+  const copyForm = ref<AuthorityRecord>(createAuthorityRecord())
 
-  const form = ref({
-    authorityId: 0,
-    authorityName: '',
-    parentId: 0
-  })
-  const rules = ref({
+  const form = ref<AuthorityForm>(createAuthorityForm())
+  const rules = ref<FormRules<AuthorityForm>>({
     authorityId: [
       { required: true, message: '请输入角色ID', trigger: 'blur' },
       { validator: mustUint, trigger: 'blur', message: '必须为正整数' }
@@ -268,7 +317,7 @@
     parentId: [{ required: true, message: '请选择父角色', trigger: 'blur' }]
   })
 
-  const tableData = ref([])
+  const tableData = ref<AuthorityRecord[]>([])
 
   // 查询
   const getTableData = async () => {
@@ -280,38 +329,38 @@
 
   getTableData()
 
-  const changeRow = (key, value) => {
-    activeRow.value[key] = value
+  const changeRow = (key: keyof AuthorityRecord, value: unknown) => {
+    Object.assign(activeRow.value, { [key]: value })
   }
-  const menus = ref(null)
-  const apis = ref(null)
-  const datas = ref(null)
-  const autoEnter = (activeName, oldActiveName) => {
-    const paneArr = [menus, apis, datas]
-    if (oldActiveName) {
-      if (paneArr[oldActiveName].value.needConfirm) {
-        paneArr[oldActiveName].value.enterAndNext()
-        paneArr[oldActiveName].value.needConfirm = false
-      }
+  const menus = ref<AuthorityPanel>()
+  const apis = ref<AuthorityPanel>()
+  const datas = ref<AuthorityPanel>()
+  const autoEnter = (_activeName: string | number, oldActiveName: string | number) => {
+    const oldPane = [menus.value, apis.value, datas.value][Number(oldActiveName)]
+    if (oldPane?.needConfirm) {
+      oldPane.enterAndNext()
+      oldPane.needConfirm = false
     }
   }
   // 拷贝角色
-  const copyAuthorityFunc = (row) => {
+  const copyAuthorityFunc = (row: AuthorityRecord) => {
     setOptions()
     authorityTitleForm.value = '拷贝角色'
     dialogType.value = 'copy'
-    for (const k in form.value) {
-      form.value[k] = row[k]
+    form.value = {
+      authorityId: Number(row.authorityId),
+      authorityName: row.authorityName,
+      parentId: Number(row.parentId)
     }
     copyForm.value = row
     authorityFormVisible.value = true
   }
-  const openDrawer = (row) => {
+  const openDrawer = (row: AuthorityRecord) => {
     drawer.value = true
     activeRow.value = row
   }
   // 删除角色
-  const deleteAuth = (row) => {
+  const deleteAuth = (row: AuthorityRecord) => {
     ElMessageBox.confirm('此操作将永久删除该角色, 是否继续?', '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
@@ -336,16 +385,12 @@
       })
   }
   // 初始化表单
-  const authorityForm = ref(null)
+  const authorityForm = ref<FormInstance>()
   const initForm = () => {
     if (authorityForm.value) {
       authorityForm.value.resetFields()
     }
-    form.value = {
-      authorityId: 0,
-      authorityName: '',
-      parentId: 0
-    }
+    form.value = createAuthorityForm()
   }
   // 关闭窗口
   const closeAuthorityForm = () => {
@@ -356,7 +401,7 @@
   // 确定弹窗
 
   const submitAuthorityForm = () => {
-    authorityForm.value.validate(async (valid) => {
+    authorityForm.value?.validate(async (valid: boolean) => {
       if (valid) {
         form.value.authorityId = Number(form.value.authorityId)
         switch (dialogType.value) {
@@ -387,11 +432,11 @@
             }
             break
           case 'copy': {
-            const data = {
+            const data: CopyAuthorityPayload = {
               authority: {
                 authorityId: 0,
                 authorityName: '',
-                datauthorityId: [],
+                dataAuthorityId: [],
                 parentId: 0
               },
               oldAuthorityId: 0
@@ -399,8 +444,8 @@
             data.authority.authorityId = form.value.authorityId
             data.authority.authorityName = form.value.authorityName
             data.authority.parentId = form.value.parentId
-            data.authority.dataAuthorityId = copyForm.value.dataAuthorityId
-            data.oldAuthorityId = copyForm.value.authorityId
+            data.authority.dataAuthorityId = copyForm.value.dataAuthorityId ?? []
+            data.oldAuthorityId = Number(copyForm.value.authorityId)
             const res = await copyAuthority(data)
             if (res.code === 0) {
               ElMessage({
@@ -418,17 +463,20 @@
     })
   }
   const setOptions = () => {
-    AuthorityOption.value = [
+    authorityOptions.value = [
       {
         authorityId: 0,
         authorityName: '根角色(严格模式下为当前用户角色)'
       }
     ]
-    setAuthorityOptions(tableData.value, AuthorityOption.value, false)
+    setAuthorityOptions(tableData.value, authorityOptions.value, false)
   }
-  const setAuthorityOptions = (AuthorityData, optionsData, disabled) => {
-    AuthorityData &&
-      AuthorityData.forEach((item) => {
+  const setAuthorityOptions = (
+    authorityData: AuthorityRecord[],
+    optionsData: AuthorityOption[],
+    disabled: boolean
+  ) => {
+    authorityData.forEach((item) => {
         if (item.children && item.children.length) {
           const option = {
             authorityId: item.authorityId,
@@ -453,7 +501,7 @@
       })
   }
   // 增加角色
-  const addAuthority = (parentId) => {
+  const addAuthority = (parentId: number) => {
     initForm()
     authorityTitleForm.value = '新增角色'
     dialogType.value = 'add'
@@ -462,12 +510,14 @@
     authorityFormVisible.value = true
   }
   // 编辑角色
-  const editAuthority = (row) => {
+  const editAuthority = (row: AuthorityRecord) => {
     setOptions()
     authorityTitleForm.value = '编辑角色'
     dialogType.value = 'edit'
-    for (const key in form.value) {
-      form.value[key] = row[key]
+    form.value = {
+      authorityId: Number(row.authorityId),
+      authorityName: row.authorityName,
+      parentId: Number(row.parentId)
     }
     setOptions()
     authorityForm.value && authorityForm.value.clearValidate()
@@ -476,22 +526,29 @@
 
   // 分配给用户
   const assignDrawerVisible = ref(false)
-  const assignRow = ref({})
-  const userTableData = ref([])
+  const assignRow = ref<AuthorityRecord>(createAuthorityRecord())
+  const userTableData = ref<UserRow[]>([])
   const userTotal = ref(0)
-  const userSearchInfo = ref({ page: 1, pageSize: 10, username: '', nickName: '', orderKey: 'id', desc: true })
+  const userSearchInfo = ref<UserSearchInfo>({
+    page: 1,
+    pageSize: 10,
+    username: '',
+    nickName: '',
+    orderKey: 'id',
+    desc: true
+  })
   const assignLoading = ref(false)
   const assignSubmitting = ref(false)
-  const userTableRef = ref(null)
+  const userTableRef = ref<UserTable>()
 
-  const selectedUserIds = ref(new Set())
+  const selectedUserIds = ref<Set<number>>(new Set())
 
-  const openAssignDrawer = async (row) => {
+  const openAssignDrawer = async (row: AuthorityRecord) => {
     assignRow.value = row
     userSearchInfo.value = { page: 1, pageSize: 10, username: '', nickName: '' }
     selectedUserIds.value = new Set()
     assignDrawerVisible.value = true
-    const res = await getUsersByAuthorityId(row.authorityId)
+    const res = await getUsersByAuthorityId(Number(row.authorityId))
     if (res.code === 0 && res.data) {
       selectedUserIds.value = new Set(res.data)
     }
@@ -502,7 +559,7 @@
     assignLoading.value = true
     const res = await getUserList(userSearchInfo.value)
     if (res.code === 0) {
-      userTableData.value = res.data.list
+      userTableData.value = res.data.list as UserRow[]
       userTotal.value = res.data.total
       await nextTick()
       userTableData.value.forEach((user) => {
@@ -512,16 +569,16 @@
     assignLoading.value = false
   }
 
-  const handleSelect = (selection, row) => {
-    if (selection.some(u => u.ID === row.ID)) {
+  const handleSelect = (selection: UserRow[], row: UserRow) => {
+    if (selection.some((user) => user.ID === row.ID)) {
       selectedUserIds.value.add(row.ID)
     } else {
       selectedUserIds.value.delete(row.ID)
     }
   }
 
-  const handleSelectAll = (selection) => {
-    const selectedIds = new Set(selection.map(u => u.ID))
+  const handleSelectAll = (selection: UserRow[]) => {
+    const selectedIds = new Set(selection.map((user) => user.ID))
     userTableData.value.forEach((user) => {
       if (selectedIds.has(user.ID)) {
         selectedUserIds.value.add(user.ID)
@@ -531,7 +588,7 @@
     })
   }
 
-  const sortChange = ({ prop, order }) => {
+  const sortChange = ({ prop, order }: SortChange) => {
     if (prop) {
       userSearchInfo.value.orderKey = prop === 'ID' ? 'id' : toSQLLine(prop)
       userSearchInfo.value.desc = order === 'descending'
@@ -549,12 +606,12 @@
     getUserData()
   }
 
-  const handleUserPageChange = (page) => {
+  const handleUserPageChange = (page: number) => {
     userSearchInfo.value.page = page
     getUserData()
   }
 
-  const handleUserSizeChange = (size) => {
+  const handleUserSizeChange = (size: number) => {
     userSearchInfo.value.pageSize = size
     userSearchInfo.value.page = 1
     getUserData()
@@ -564,7 +621,7 @@
     assignSubmitting.value = true
     try {
       const res = await setRoleUsers({
-        authorityId: assignRow.value.authorityId,
+        authorityId: Number(assignRow.value.authorityId),
         userIds: [...selectedUserIds.value]
       })
       if (res.code === 0) {

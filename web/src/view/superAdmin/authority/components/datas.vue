@@ -1,8 +1,7 @@
 <template>
   <div>
     <warning-bar
-      title="此功能仅用于创建角色和角色的many2many关系表，具体使用还须自己结合表实现业务，详情参考示例代码（客户示例）。此功能不建议使用，建议使用插件市场【组织管理功能（点击前往）】来管理资源权限。"
-      href="https://plugin.gin-vue-admin.com/#/layout/newPluginInfo?id=36"
+      title="此功能仅用于创建角色和角色的 many2many 关系表，具体使用还须结合自己的业务实现。"
     />
     <div class="sticky top-0.5 z-10 my-4">
       <el-button class="float-left" type="primary" @click="all">全选</el-button>
@@ -29,61 +28,58 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import { setDataAuthority } from '@/api/authority'
   import WarningBar from '@/components/warningBar/warningBar.vue'
   import { ref } from 'vue'
   import { ElMessage } from 'element-plus'
+  import type { AuthorityTreeNode } from '@/types/authority'
 
   defineOptions({
     name: 'Datas'
   })
 
-  const props = defineProps({
-    row: {
-      default: function () {
-        return {}
-      },
-      type: Object
-    },
-    authority: {
-      default: function () {
-        return []
-      },
-      type: Array
-    }
-  })
+  interface DataAuthority extends AuthorityTreeNode {
+    dataAuthorityId?: Array<{ authorityId: number | string }>
+  }
 
-  const authoritys = ref([])
+  interface AuthorityOption {
+    authorityId: number | string
+    authorityName: string
+  }
+
+  const props = withDefaults(
+    defineProps<{ row: DataAuthority; authority: AuthorityTreeNode[] }>(),
+    { authority: () => [] }
+  )
+
+  const authoritys = ref<AuthorityOption[]>([])
   const needConfirm = ref(false)
   //   平铺角色
-  const roundAuthority = (authoritysData) => {
-    authoritysData &&
-      authoritysData.forEach((item) => {
-        const obj = {}
-        obj.authorityId = item.authorityId
-        obj.authorityName = item.authorityName
+  const roundAuthority = (authorityData: AuthorityTreeNode[]) => {
+    authorityData.forEach((item) => {
+        const obj: AuthorityOption = {
+          authorityId: item.authorityId,
+          authorityName: item.authorityName
+        }
         authoritys.value.push(obj)
         if (item.children && item.children.length) {
           roundAuthority(item.children)
         }
-      })
+    })
   }
 
-  const dataAuthorityId = ref([])
+  const dataAuthorityId = ref<AuthorityOption[]>([])
   const init = () => {
     roundAuthority(props.authority)
     props.row.dataAuthorityId &&
       props.row.dataAuthorityId.forEach((item) => {
-        const obj =
-          authoritys.value &&
-          authoritys.value.filter(
-            (au) => au.authorityId === item.authorityId
-          ) &&
-          authoritys.value.filter(
-            (au) => au.authorityId === item.authorityId
-          )[0]
-        dataAuthorityId.value.push(obj)
+        const authority = authoritys.value.find(
+          (option) => option.authorityId === item.authorityId
+        )
+        if (authority) {
+          dataAuthorityId.value.push(authority)
+        }
       })
   }
 
@@ -94,7 +90,9 @@
     authDataEnter()
   }
 
-  const emit = defineEmits(['changeRow'])
+  const emit = defineEmits<{
+    changeRow: [key: 'dataAuthorityId', value: AuthorityOption[]]
+  }>()
   const all = () => {
     dataAuthorityId.value = [...authoritys.value]
     emit('changeRow', 'dataAuthorityId', dataAuthorityId.value)
@@ -108,7 +106,7 @@
     needConfirm.value = true
   }
   const selfAndChildren = () => {
-    const arrBox = []
+    const arrBox: Array<number | string> = []
     getChildrenId(props.row, arrBox)
     dataAuthorityId.value = authoritys.value.filter(
       (item) => arrBox.indexOf(item.authorityId) > -1
@@ -116,11 +114,11 @@
     emit('changeRow', 'dataAuthorityId', dataAuthorityId.value)
     needConfirm.value = true
   }
-  const getChildrenId = (row, arrBox) => {
-    arrBox.push(row.authorityId)
+  const getChildrenId = (row: AuthorityTreeNode, ids: Array<number | string>) => {
+    ids.push(row.authorityId)
     row.children &&
       row.children.forEach((item) => {
-        getChildrenId(item, arrBox)
+        getChildrenId(item, ids)
       })
   }
   // 提交

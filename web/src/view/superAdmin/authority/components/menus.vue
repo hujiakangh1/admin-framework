@@ -72,7 +72,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import {
     getBaseMenuTree,
     getMenuAuthority,
@@ -82,32 +82,31 @@
   import { getAuthorityBtnApi, setAuthorityBtnApi } from '@/api/authorityBtn'
   import { nextTick, ref, watch } from 'vue'
   import { ElMessage } from 'element-plus'
+  import type { ApiResponse } from '@/types/api'
 
   defineOptions({
     name: 'Menus'
   })
 
-  const props = defineProps({
-    row: {
-      default: function () {
-        return {}
-      },
-      type: Object
-    }
-  })
+  interface AuthorityRow { authorityId: number | string; authorityName?: string; parentId?: number | string; defaultRouter?: string }
+  interface MenuButton { ID: number | string; name: string; desc: string }
+  interface MenuNode { ID: number | string; menuId?: number | string; parentId?: number | string; name?: string; meta: { title?: string }; menuBtn: MenuButton[]; children?: MenuNode[] }
+  interface MenuTree { getCheckedKeys(): number[]; getCheckedNodes(_leafOnly?: boolean, _includeHalfChecked?: boolean): MenuNode[]; setCheckedKeys(_keys: number[]): void; filter(_value: string): void }
+
+  const props = defineProps<{ row: AuthorityRow }>()
 
   const emit = defineEmits(['changeRow'])
   const filterText = ref('')
-  const menuTreeData = ref([])
-  const menuTreeIds = ref([])
+  const menuTreeData = ref<MenuNode[]>([])
+  const menuTreeIds = ref<number[]>([])
   const needConfirm = ref(false)
-  const menuTree = ref(null)
+  const menuTree = ref<MenuTree>()
   const menuDefaultProps = ref({
     children: 'children',
-    label: function (data) {
+    label: function (data: MenuNode) {
       return data.meta.title
     },
-    disabled: function (data) {
+    disabled: function (data: MenuNode) {
       if (props.row.defaultRouter !== data.name) return false
       // 只在该节点已勾选时禁用，避免出现“默认首页未勾选却无法勾选”的死锁状态
       const checkedKeys = menuTree.value?.getCheckedKeys?.() || menuTreeIds.value
@@ -115,14 +114,14 @@
     }
   })
 
-  const menuOptions = ref([])
+  const menuOptions = ref<Array<{ label: string; value: string }>>([])
 
-  const isExternalRoute = (name) => {
+  const isExternalRoute = (name?: string) => {
     if (!name) return false
     return name.startsWith('http://') || name.startsWith('https://')
   }
 
-  const findMenuByName = (menus, name) => {
+  const findMenuByName = (menus: MenuNode[], name: string): MenuNode | undefined => {
     for (const item of menus || []) {
       if (item?.name === name) return item
       if (item?.children?.length) {
@@ -130,7 +129,7 @@
         if (found) return found
       }
     }
-    return null
+    return undefined
   }
 
   const buildOptionsFromCheckedLeafMenus = () => {
@@ -138,16 +137,16 @@
       ? menuTree.value.getCheckedNodes(false, true)
       : []
     const options = checkedLeafMenus
-      .filter((item) => item?.name && !isExternalRoute(item.name))
+      .filter((item): item is MenuNode & { name: string } => Boolean(item.name) && !isExternalRoute(item.name))
       .map((item) => ({
-        label: item?.meta?.title || item.name,
+        label: item.meta.title || item.name,
         value: item.name
       }))
 
     // 确保当前默认首页能正常显示（即使历史数据不一致）
     if (props.row.defaultRouter && !options.some(o => o.value === props.row.defaultRouter)) {
       const found = findMenuByName(menuTreeData.value, props.row.defaultRouter)
-      if (found && !isExternalRoute(found.name)) {
+      if (found?.name && !isExternalRoute(found.name)) {
         options.push({
           label: found?.meta?.title || found.name,
           value: found.name
@@ -162,7 +161,7 @@
     menuOptions.value = buildOptionsFromCheckedLeafMenus()
   }
 
-  const isDefaultRouterAllowed = (routeName) => {
+  const isDefaultRouterAllowed = (routeName: string) => {
     if (!routeName) return false
     const checkedLeafMenus = menuTree.value
       ? menuTree.value.getCheckedNodes(false, true)
@@ -173,10 +172,10 @@
   const init = async () => {
     // 获取所有菜单树
     const res = await getBaseMenuTree()
-    menuTreeData.value = res.data.menus
+    menuTreeData.value = (res.data as { menus: MenuNode[] }).menus
     const res1 = await getMenuAuthority({ authorityId: props.row.authorityId })
-    const menus = res1.data.menus
-    const arr = []
+    const menus = (res1.data as { menus: MenuNode[] }).menus
+    const arr: number[] = []
     menus.forEach((item) => {
       // 防止直接选中父级造成全选
       if (!menus.some((same) => same.parentId === item.menuId)) {
@@ -196,20 +195,20 @@
 
   init()
 
-  const setDefault = async (data) => {
-    const res = await updateAuthority({
+  const setDefault = async (data: { name: string }) => {
+    const res = (await updateAuthority({
       authorityId: props.row.authorityId,
       AuthorityName: props.row.authorityName,
       parentId: props.row.parentId,
       defaultRouter: data.name
-    })
+    })) as unknown as ApiResponse<{ authority: { defaultRouter: string } }>
     if (res.code === 0) {
       relation()
       emit('changeRow', 'defaultRouter', res.data.authority.defaultRouter)
     }
   }
 
-  const handleDefaultRouterChange = (val) => {
+  const handleDefaultRouterChange = (val: string) => {
     // 兜底校验：未勾选菜单不允许被设置为默认首页
     if (!isDefaultRouterAllowed(val)) {
       ElMessage.warning('未勾选的菜单不可设置为默认首页，请先勾选后再选择')
@@ -228,7 +227,7 @@
   }
   // 关联树 确认方法
   const relation = async () => {
-    const checkArr = menuTree.value.getCheckedNodes(false, true)
+    const checkArr = menuTree.value?.getCheckedNodes(false, true) ?? []
     const res = await addMenuAuthority({
       menus: checkArr,
       authorityId: props.row.authorityId
@@ -247,21 +246,21 @@
 
   const btnVisible = ref(false)
 
-  const btnData = ref([])
-  const multipleSelection = ref([])
+  const btnData = ref<MenuButton[]>([])
+  const multipleSelection = ref<MenuButton[]>([])
   const btnTableRef = ref()
-  let menuID = ''
-  const OpenBtn = async (data) => {
+  let menuID: string | number = ''
+  const OpenBtn = async (data: MenuNode) => {
     menuID = data.ID
-    const res = await getAuthorityBtnApi({
+    const res = (await getAuthorityBtnApi({
       menuID: menuID,
       authorityId: props.row.authorityId
-    })
+    })) as unknown as ApiResponse<{ selected?: Array<number | string> }>
     if (res.code === 0) {
       openDialog(data)
       await nextTick()
       if (res.data.selected) {
-        res.data.selected.forEach((id) => {
+        res.data.selected.forEach((id: number | string) => {
           btnData.value.some((item) => {
             if (item.ID === id) {
               btnTableRef.value.toggleRowSelection(item, true)
@@ -272,11 +271,11 @@
     }
   }
 
-  const handleSelectionChange = (val) => {
+  const handleSelectionChange = (val: MenuButton[]) => {
     multipleSelection.value = val
   }
 
-  const openDialog = (data) => {
+  const openDialog = (data: MenuNode) => {
     btnVisible.value = true
     btnData.value = data.menuBtn
   }
@@ -297,13 +296,13 @@
     }
   }
 
-  const filterNode = (value, data) => {
+  const filterNode = (value: string, data: MenuNode) => {
     if (!value) return true
     // console.log(data.mate.title)
-    return data.meta.title.indexOf(value) !== -1
+    return (data.meta.title ?? '').indexOf(value) !== -1
   }
 
   watch(filterText, (val) => {
-    menuTree.value.filter(val)
+    menuTree.value?.filter(val)
   })
 </script>

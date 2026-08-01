@@ -3,7 +3,7 @@ import packageInfo from '../../package.json'
 const greenText = (text) => `[32m${text}[0m`
 
 export const config = {
-  appName: 'HRMS Admin',
+  appName: 'GVA Framework Admin',
   showViteLogo: true,
   keepAliveTabs: false,
   logs: []

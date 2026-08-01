@@ -72,7 +72,7 @@
   ]
 
   const recentVisits = [
-    { icon: Link, title: '项目仓库', path: 'https://github.com/flipped-aurora/gin-vue-admin' }
+    { icon: Link, title: 'API 文档', path: '/swagger/index.html' }
   ]
 </script>
 

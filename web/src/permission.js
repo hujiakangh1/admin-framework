@@ -1,25 +1,25 @@
-import { useUserStore } from '@/pinia/modules/user'
+﻿import { useUserStore } from '@/pinia/modules/user'
 import { useRouterStore } from '@/pinia/modules/router'
 import getPageTitle from '@/utils/page'
 import router from '@/router'
 import Nprogress from 'nprogress'
 import 'nprogress/nprogress.css'
 
-// 配置 NProgress
+// 閰嶇疆 NProgress
 Nprogress.configure({
   showSpinner: false,
   ease: 'ease',
   speed: 500
 })
 
-// 白名单路由
+// 鐧藉悕鍗曡矾鐢?
 const WHITE_LIST = ['Login', 'Init', 'Onboarding']
 
 function isExternalUrl(val) {
   return typeof val === 'string' && /^(https?:)?\/\//.test(val)
 }
 
-// 工具函数：统一路径归一化
+// 宸ュ叿鍑芥暟锛氱粺涓€璺緞褰掍竴鍖?
 function normalizeAbsolutePath(p) {
   const s = '/' + String(p || '')
   return s.replace(/\/+/g, '/')
@@ -29,51 +29,51 @@ function normalizeRelativePath(p) {
   return String(p || '').replace(/^\/+/, '')
 }
 
-// 安全注册：仅在路由名未存在时注册顶级路由
+// 瀹夊叏娉ㄥ唽锛氫粎鍦ㄨ矾鐢卞悕鏈瓨鍦ㄦ椂娉ㄥ唽椤剁骇璺敱
 function addTopLevelIfAbsent(r) {
   if (!router.hasRoute(r.name)) {
     router.addRoute(r)
   }
 }
 
-// 将 n 级菜单扁平化为：
-// - 常规：一级 layout + 二级页面组件
-// - 若某节点 meta.defaultMenu === true：该节点为顶级（不包裹在 layout 下），其子节点作为该顶级的二级页面组件
+// 灏?n 绾ц彍鍗曟墎骞冲寲涓猴細
+// - 甯歌锛氫竴绾?layout + 浜岀骇椤甸潰缁勪欢
+// - 鑻ユ煇鑺傜偣 meta.defaultMenu === true锛氳鑺傜偣涓洪《绾э紙涓嶅寘瑁瑰湪 layout 涓嬶級锛屽叾瀛愯妭鐐逛綔涓鸿椤剁骇鐨勪簩绾ч〉闈㈢粍浠?
 function addRouteByChildren(route, segments = [], parentName = null) {
-  // 跳过外链根节点
+  // 璺宠繃澶栭摼鏍硅妭鐐?
   if (isExternalUrl(route?.path) || isExternalUrl(route?.name) || isExternalUrl(route?.component)) {
     return
   }
 
-  // 顶层 layout 仅用于承载，不参与路径拼接
+  // 椤跺眰 layout 浠呯敤浜庢壙杞斤紝涓嶅弬涓庤矾寰勬嫾鎺?
   if (route?.name === 'layout') {
     route.children?.forEach((child) => addRouteByChildren(child, [], null))
     return
   }
 
-  // 如果标记为 defaultMenu，则该路由应作为顶级路由（不包裹在 layout 下）
+  // 濡傛灉鏍囪涓?defaultMenu锛屽垯璇ヨ矾鐢卞簲浣滀负椤剁骇璺敱锛堜笉鍖呰９鍦?layout 涓嬶級
   if (route?.meta?.defaultMenu === true && parentName === null) {
     const fullPath = [...segments, route.path].filter(Boolean).join('/')
     const children = route.children ? [...route.children] : []
     const newRoute = { ...route, path: fullPath }
     delete newRoute.children
     delete newRoute.parent
-    // 顶级路由使用绝对路径
+    // 椤剁骇璺敱浣跨敤缁濆璺緞
     newRoute.path = normalizeAbsolutePath(newRoute.path)
 
-    // 若已存在同名路由则整体跳过（之前应已处理过其子节点）
+    // 鑻ュ凡瀛樺湪鍚屽悕璺敱鍒欐暣浣撹烦杩囷紙涔嬪墠搴斿凡澶勭悊杩囧叾瀛愯妭鐐癸級
     if (router.hasRoute(newRoute.name)) return
     addTopLevelIfAbsent(newRoute)
 
-    // 若该 defaultMenu 节点仍有子节点，继续递归处理其子节点（挂载到该顶级路由下）
+    // 鑻ヨ defaultMenu 鑺傜偣浠嶆湁瀛愯妭鐐癸紝缁х画閫掑綊澶勭悊鍏跺瓙鑺傜偣锛堟寕杞藉埌璇ラ《绾ц矾鐢变笅锛?
     if (children.length) {
-      // 重置片段，使其成为顶级下的二级相对路径
+      // 閲嶇疆鐗囨锛屼娇鍏舵垚涓洪《绾т笅鐨勪簩绾х浉瀵硅矾寰?
       children.forEach((child) => addRouteByChildren(child, [], newRoute.name))
     }
     return
   }
 
-  // 还有子节点，继续向下收集路径片段（忽略外链片段）
+  // 杩樻湁瀛愯妭鐐癸紝缁х画鍚戜笅鏀堕泦璺緞鐗囨锛堝拷鐣ュ閾剧墖娈碉級
   if (route?.children && route.children.length) {
     if(!parentName){
       const firstChild = route.children[0]
@@ -84,7 +84,7 @@ function addRouteByChildren(route, segments = [], parentName = null) {
          )
          const parentRoute = {
            path: normalizeRelativePath(fullParentPath),
-           name: route.name, // 保留父级名称，以便 defaultRouter 可以指向它
+           name: route.name, // 淇濈暀鐖剁骇鍚嶇О锛屼互渚?defaultRouter 鍙互鎸囧悜瀹?
            meta: route.meta,
            redirect: "/layout/" + redirectPath,
          }
@@ -96,30 +96,31 @@ function addRouteByChildren(route, segments = [], parentName = null) {
     return
   }
 
-  // 叶子节点：注册为其父（defaultMenu 顶级或 layout）的二级子路由
+  // 鍙跺瓙鑺傜偣锛氭敞鍐屼负鍏剁埗锛坉efaultMenu 椤剁骇鎴?layout锛夌殑浜岀骇瀛愯矾鐢?
   const fullPath = [...segments, route.path].filter(Boolean).join('/')
   const newRoute = { ...route, path: fullPath }
   delete newRoute.children
   delete newRoute.parent
-  // 子路由使用相对路径，避免 /layout/layout/... 的问题
+  // 瀛愯矾鐢变娇鐢ㄧ浉瀵硅矾寰勶紝閬垮厤 /layout/layout/... 鐨勯棶棰?
   newRoute.path = normalizeRelativePath(newRoute.path)
 
   if (parentName) {
-    // 挂载到 defaultMenu 顶级路由下
+    // 鎸傝浇鍒?defaultMenu 椤剁骇璺敱涓?
     router.addRoute(parentName, newRoute)
   } else {
-    // 常规：挂载到 layout 下
+    // 甯歌锛氭寕杞藉埌 layout 涓?
     router.addRoute('layout', newRoute)
   }
 }
 
-// 处理路由加载
+// 澶勭悊璺敱鍔犺浇
 const setupRouter = async (userStore) => {
   try {
     const routerStore = useRouterStore()
-    await Promise.all([routerStore.SetAsyncRouter(), userStore.GetUserInfo()])
+    await userStore.GetUserInfo()
+    await routerStore.SetAsyncRouter()
 
-    // 确保先注册父级 layout
+    // 纭繚鍏堟敞鍐岀埗绾?layout
     const baseRouters = routerStore.asyncRouters || []
     const layoutRoute = baseRouters[0]
     if (layoutRoute?.name === 'layout' && !router.hasRoute('layout')) {
@@ -127,7 +128,7 @@ const setupRouter = async (userStore) => {
       router.addRoute(bareLayout)
     }
 
-    // 扁平化：将 layout.children 与其余顶层异步路由一并作为二级子路由注册到 layout 下
+    // 鎵佸钩鍖栵細灏?layout.children 涓庡叾浣欓《灞傚紓姝ヨ矾鐢变竴骞朵綔涓轰簩绾у瓙璺敱娉ㄥ唽鍒?layout 涓?
     const toRegister = []
     if (layoutRoute?.children?.length) {
       toRegister.push(...layoutRoute.children)
@@ -140,19 +141,26 @@ const setupRouter = async (userStore) => {
   toRegister.forEach((r) => addRouteByChildren(r, [], null))
     return true
   } catch (error) {
+    if (error?.response?.status === 401) {
+      await userStore.ClearStorage()
+      if (router.currentRoute.value.name !== 'Login') {
+        await router.replace({ name: 'Login' })
+      }
+      return false
+    }
     console.error('Setup router failed:', error)
     return false
   }
 }
 
-// 移除加载动画
+// 绉婚櫎鍔犺浇鍔ㄧ敾
 const removeLoading = () => {
   const element = document.getElementById('gva-loading-box')
   element?.remove()
 }
 
 
-// 路由守卫
+// 璺敱瀹堝崼
 router.beforeEach(async (to, from) => {
   const userStore = useUserStore()
   const routerStore = useRouterStore()
@@ -160,16 +168,16 @@ router.beforeEach(async (to, from) => {
 
   Nprogress.start()
 
-  // 处理元数据和缓存
+  // 澶勭悊鍏冩暟鎹拰缂撳瓨
   to.meta.matched = [...to.matched]
   await routerStore.handleKeepAlive(to)
-  // 设置页面标题
+  // 璁剧疆椤甸潰鏍囬
   document.title = getPageTitle(to.meta.title, to)
   if (to.meta.client) {
     return true
   }
 
-  // 白名单路由处理
+  // 鐧藉悕鍗曡矾鐢卞鐞?
   if (WHITE_LIST.includes(to.name)) {
     if (token) {
       if(!routerStore.asyncRouterFlag){
@@ -182,15 +190,15 @@ router.beforeEach(async (to, from) => {
     return  true
   }
 
-  // 需要登录的路由处理
+  // 闇€瑕佺櫥褰曠殑璺敱澶勭悊
   if (token) {
-    // 处理需要跳转到首页的情况
+    // 澶勭悊闇€瑕佽烦杞埌棣栭〉鐨勬儏鍐?
     if (sessionStorage.getItem('needToHome') === 'true') {
       sessionStorage.removeItem('needToHome')
       return { path: '/' }
     }
 
-    // 处理异步路由
+    // 澶勭悊寮傛璺敱
     if (!routerStore.asyncRouterFlag && !WHITE_LIST.includes(from.name)) {
       await setupRouter(userStore)
       return to
@@ -199,7 +207,7 @@ router.beforeEach(async (to, from) => {
     return to.matched.length ? true : { path: '/layout/404' }
   }
 
-  // 未登录跳转登录页
+  // 鏈櫥褰曡烦杞櫥褰曢〉
   return {
     name: 'Login',
     query: {
@@ -208,17 +216,17 @@ router.beforeEach(async (to, from) => {
   }
 })
 
-// 路由加载完成
+// 璺敱鍔犺浇瀹屾垚
 router.afterEach(() => {
   document.querySelector('.main-cont.main-right')?.scrollTo(0, 0)
   Nprogress.done()
 })
 
-// 路由错误处理
+// 璺敱閿欒澶勭悊
 router.onError((error) => {
   console.error('Router error:', error)
   Nprogress.remove()
 })
 
-// 移除初始加载动画
+// Remove the initial loading animation.
 removeLoading()

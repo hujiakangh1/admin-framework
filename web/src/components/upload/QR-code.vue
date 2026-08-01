@@ -27,7 +27,7 @@
   </el-dialog>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import logoSrc from '@/assets/logo.png'
 import vueQr from 'vue-qr/src/packages/vue-qr.vue'
 import { ref } from 'vue'
@@ -37,13 +37,10 @@ defineOptions({
   name: 'QRCodeUpload'
 })
 
-const emit = defineEmits(['on-success'])
+const emit = defineEmits<{ (_event: 'on-success', _url: string): void }>()
 
-const props = defineProps({
-  classId: {
-    type: Number,
-    default: 0
-  }
+const props = withDefaults(defineProps<{ classId?: number }>(), {
+  classId: 0
 })
 
 const dialogVisible = ref(false)
