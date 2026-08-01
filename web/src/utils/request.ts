@@ -1,8 +1,9 @@
-import axios from 'axios'
+import axios, { type AxiosError, type AxiosRequestConfig } from 'axios'
 import { useUserStore } from '@/pinia/modules/user'
 import { ElLoading, ElMessage } from 'element-plus'
 import { emitter } from '@/utils/bus'
 import router from '@/router/index'
+import type { ApiResponse } from '@/types/api'
 
 const DEFAULT_REQUEST_TIMEOUT = 1000 * 60 * 10
 const DEFAULT_LOADING_FORCE_CLOSE_DELAY = 30000
@@ -11,9 +12,9 @@ const service = axios.create()
 
 let activeAxios = 0
 let persistentLoadingCount = 0
-let timer = null
-let forceCloseTimer = null
-let loadingInstance = null
+let timer: ReturnType<typeof setTimeout> | null = null
+let forceCloseTimer: ReturnType<typeof setTimeout> | null = null
+let loadingInstance: ReturnType<typeof ElLoading.service> | null = null
 let isLoadingVisible = false
 
 const clearLoadingTimers = () => {
@@ -53,15 +54,14 @@ const scheduleForceClose = () => {
   }, DEFAULT_LOADING_FORCE_CLOSE_DELAY)
 }
 
-const showLoading = (
-  option = {
-    target: null
-  }
-) => {
+const showLoading = (option: AxiosRequestConfig['loadingOption'] = {}) => {
   const loadDom = document.getElementById('gva-base-load-dom')
   const loadingOption = {
-    target: null,
+    target: null as HTMLElement | string | null,
     ...option
+  } as Record<string, unknown> & {
+    target: HTMLElement | string | null
+    persistLoading?: boolean
   }
   const persistLoading = Boolean(loadingOption.persistLoading)
 
@@ -79,7 +79,9 @@ const showLoading = (
       if (!loadingOption.target) {
         loadingOption.target = loadDom
       }
-      loadingInstance = ElLoading.service(loadingOption)
+      loadingInstance = ElLoading.service(
+        loadingOption as unknown as Parameters<typeof ElLoading.service>[0]
+      )
       isLoadingVisible = true
     }
 
@@ -87,9 +89,9 @@ const showLoading = (
   }, 400)
 }
 
-const closeLoading = (option = {}) => {
+const closeLoading = (option: AxiosRequestConfig['loadingOption'] = {}) => {
   activeAxios--
-  if (option?.persistLoading && persistentLoadingCount > 0) {
+  if (option.persistLoading && persistentLoadingCount > 0) {
     persistentLoadingCount--
   }
 
@@ -109,7 +111,7 @@ const closeLoading = (option = {}) => {
   scheduleForceClose()
 }
 
-const resetLoading = () => {
+export const resetLoading = () => {
   activeAxios = 0
   persistentLoadingCount = 0
   clearLoadingTimers()
@@ -129,12 +131,10 @@ service.interceptors.request.use(
     config.baseURL = config.baseURL || import.meta.env.VITE_BASE_API
 
     const userStore = useUserStore()
-    config.headers = {
-      'Content-Type': 'application/json',
-      'x-token': userStore.token,
-      'x-user-id': userStore.userInfo.ID,
-      ...config.headers
-    }
+    const userInfo = userStore.userInfo as { ID?: string | number }
+    config.headers.set('Content-Type', 'application/json')
+    config.headers.set('x-token', userStore.token)
+    config.headers.set('x-user-id', userInfo.ID)
 
     return config
   },
@@ -145,16 +145,15 @@ service.interceptors.request.use(
 
     emitter.emit('show-error', {
       code: 'request',
-      message: error.message || '请求发送失败'
+      message: error.message || 'Request failed'
     })
 
     return error
   }
 )
 
-function getErrorMessage(error) {
-  return error.response?.data?.msg || error.response?.statusText || '请求失败'
-}
+const getErrorMessage = (error: AxiosError<ApiResponse<unknown>>) =>
+  error.response?.data?.msg || error.response?.statusText || 'Request failed'
 
 service.interceptors.response.use(
   (response) => {
@@ -187,7 +186,7 @@ service.interceptors.response.use(
 
     return response.data.msg ? response.data : response
   },
-  (error) => {
+  (error: AxiosError<ApiResponse<unknown>>) => {
     if (!error.config?.donNotShowLoading) {
       closeLoading(error.config?.loadingOption)
     }
@@ -223,9 +222,10 @@ service.interceptors.response.use(
 )
 
 if (typeof window !== 'undefined') {
-  window.addEventListener('beforeunload', resetLoading)
-  window.addEventListener('unload', resetLoading)
+  window.addEventListener('pagehide', resetLoading)
 }
 
-export { resetLoading }
+export const request = <T>(config: AxiosRequestConfig): Promise<T> =>
+  service.request(config) as Promise<T>
+
 export default service
