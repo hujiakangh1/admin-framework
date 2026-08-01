@@ -1,6 +1,13 @@
 import { request } from '@/utils/request'
 import type { ApiResponse, RecordPayload } from '@/types/api'
-import type { LoginPayload, LoginResult, UserInfo } from '@/types/user'
+import type {
+  CaptchaResult,
+  LoginPayload,
+  LoginResult,
+  PageResult,
+  UserInfo,
+  UserListItem
+} from '@/types/user'
 
 type UserInfoResponse = ApiResponse<{ userInfo: UserInfo }>
 type LoginResponse = ApiResponse<LoginResult>
@@ -13,7 +20,7 @@ export const login = (data: LoginPayload): Promise<LoginResponse> =>
     data
   })
 
-export const captcha = (): Promise<ApiResponse<RecordPayload>> =>
+export const captcha = (): Promise<ApiResponse<CaptchaResult>> =>
   request({
     url: '/base/captcha',
     method: 'post'
@@ -33,7 +40,9 @@ export const changePassword = (data: RecordPayload): Promise<MessageResponse> =>
     data
   })
 
-export const getUserList = (data: RecordPayload): Promise<ApiResponse<RecordPayload>> =>
+export const getUserList = (
+  data: RecordPayload
+): Promise<ApiResponse<PageResult<UserListItem>>> =>
   request({
     url: '/user/getUserList',
     method: 'post',

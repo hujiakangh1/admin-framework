@@ -548,7 +548,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import {
     updateBaseMenu,
     getMenuList,
@@ -564,6 +564,7 @@
   import { canRemoveAuthorityBtnApi } from '@/api/authorityBtn'
   import { reactive, ref, nextTick, computed } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
+  import type { FormInstance } from 'element-plus'
   import { QuestionFilled, InfoFilled, Delete } from '@element-plus/icons-vue'
   import { toDoc } from '@/utils/doc'
   import { toLowerCase } from '@/utils/stringFun'
@@ -571,9 +572,56 @@
 
   import { useI18n } from 'vue-i18n'
   import pathInfo from '@/pathInfo.json'
-  import { useAppStore } from "@/pinia";
-  
+  import { useAppStore } from '@/pinia'
+  import type { AuthorityTreeNode } from '@/types/authority'
+  import type { MenuMeta } from '@/types/menu'
+
   const appStore = useAppStore()
+
+  interface MenuParameter {
+    type: string
+    key: string
+    value: string
+  }
+
+  interface MenuButton {
+    ID?: number
+    name: string
+    desc: string
+  }
+
+  interface EditableMenu {
+    ID: number
+    path: string
+    name: string
+    hidden: boolean
+    parentId: number
+    component: string
+    meta: MenuMeta
+    parameters: MenuParameter[]
+    menuBtn: MenuButton[]
+    [key: string]: unknown
+  }
+
+  interface MenuRow {
+    ID: number
+    meta: MenuMeta & { title: string }
+    children?: MenuRow[]
+    [key: string]: unknown
+  }
+
+  interface MenuOption {
+    ID: number
+    title: string
+    disabled?: boolean
+    children?: MenuOption[]
+  }
+
+  interface RoleTree {
+    setCheckedKeys(_keys: number[]): void
+    getCheckedKeys(_leafOnly?: boolean): number[]
+    getHalfCheckedKeys(): number[]
+  }
 
   defineOptions({
     name: 'Menus'
@@ -589,52 +637,47 @@
     ]
   })
 
-  const tableData = ref([])
+  const tableData = ref<MenuRow[]>([])
   // 查询
   const getTableData = async () => {
     const table = await getMenuList()
     if (table.code === 0) {
-      tableData.value = table.data
+      tableData.value = table.data as unknown as MenuRow[]
     }
   }
 
   getTableData()
 
   // 新增参数
-  const addParameter = (form) => {
-    if (!form.parameters) {
-      form.parameters = []
-    }
-    form.parameters.push({
+  const addParameter = (menu: EditableMenu) => {
+    menu.parameters.push({
       type: 'query',
       key: '',
       value: ''
     })
   }
 
-  const fmtComponent = (component) => {
+  const fmtComponent = (component: string) => {
     form.value.component = component.replace(/\\/g, '/')
-    form.value.name = toLowerCase(pathInfo['/src/' + component])
+    const componentName = (pathInfo as Record<string, string>)['/src/' + component]
+    form.value.name = toLowerCase(componentName)
     form.value.path = form.value.name
   }
 
   // 删除参数
-  const deleteParameter = (parameters, index) => {
+  const deleteParameter = (parameters: MenuParameter[], index: number) => {
     parameters.splice(index, 1)
   }
 
   // 新增可控按钮
-  const addBtn = (form) => {
-    if (!form.menuBtn) {
-      form.menuBtn = []
-    }
-    form.menuBtn.push({
+  const addBtn = (menu: EditableMenu) => {
+    menu.menuBtn.push({
       name: '',
       desc: ''
     })
   }
   // 删除可控按钮
-  const deleteBtn = async (btns, index) => {
+  const deleteBtn = async (btns: MenuButton[], index: number) => {
     const btn = btns[index]
     if (btn.ID === 0) {
       btns.splice(index, 1)
@@ -646,7 +689,7 @@
     }
   }
 
-  const form = ref({
+  const form = ref<EditableMenu>({
     ID: 0,
     path: '',
     name: '',
@@ -668,12 +711,12 @@
     form.value.path = form.value.name
   }
 
-  const handleClose = (done) => {
+  const handleClose = (done: () => void) => {
     initForm()
     done()
   }
   // 删除菜单
-  const deleteMenu = (ID) => {
+  const deleteMenu = (ID: number) => {
     ElMessageBox.confirm(
       t('menu.deleteWarning'),
       t('common.tip'),
@@ -702,11 +745,11 @@
       })
   }
   // 初始化弹窗内表格方法
-  const menuForm = ref(null)
+  const menuForm = ref<FormInstance>()
   const checkFlag = ref(false)
   const initForm = () => {
     checkFlag.value = false
-    menuForm.value.resetFields()
+    menuForm.value?.resetFields()
     form.value = {
       ID: 0,
       path: '',
@@ -720,7 +763,9 @@
         defaultMenu: false,
         closeTab: false,
         keepAlive: false
-      }
+      },
+      parameters: [],
+      menuBtn: []
     }
   }
   // 关闭弹窗
@@ -732,7 +777,7 @@
   }
   // 添加menu
   const enterDialog = async () => {
-    menuForm.value.validate(async (valid) => {
+    menuForm.value?.validate(async (valid: boolean) => {
       if (valid) {
         let res
         if (isEdit.value) {
@@ -753,9 +798,9 @@
     })
   }
 
-  const menuOption = ref([
+  const menuOption = ref<MenuOption[]>([
     {
-      ID: '0',
+      ID: 0,
       title: t('menu.rootMenu')
     }
   ])
@@ -768,11 +813,14 @@
     ]
     setMenuOptions(tableData.value, menuOption.value, false)
   }
-  const setMenuOptions = (menuData, optionsData, disabled) => {
-    menuData &&
-      menuData.forEach((item) => {
+  const setMenuOptions = (
+    menuData: MenuRow[],
+    optionsData: MenuOption[],
+    disabled: boolean
+  ) => {
+    menuData.forEach((item) => {
         if (item.children && item.children.length) {
-          const option = {
+          const option: MenuOption = {
             title: item.meta.title,
             ID: item.ID,
             disabled: disabled || item.ID === form.value.ID,
@@ -780,34 +828,34 @@
           }
           setMenuOptions(
             item.children,
-            option.children,
+            option.children ?? [],
             disabled || item.ID === form.value.ID
           )
           optionsData.push(option)
         } else {
-          const option = {
+          const option: MenuOption = {
             title: item.meta.title,
             ID: item.ID,
             disabled: disabled || item.ID === form.value.ID
           }
           optionsData.push(option)
         }
-      })
+    })
   }
 
   // 添加菜单方法，id为 0则为添加根菜单
   const isEdit = ref(false)
   const dialogTitle = computed(() => isEdit.value ? t('menu.editMenu') : t('menu.addMenu'))
-  const addMenu = (id) => {
+  const addMenu = (id: number) => {
     form.value.parentId = id
     isEdit.value = false
     setOptions()
     dialogFormVisible.value = true
   }
   // 修改菜单方法
-  const editMenu = async (id) => {
+  const editMenu = async (id: number) => {
     const res = await getBaseMenuById({ id })
-    form.value = res.data.menu
+    form.value = res.data.menu as unknown as EditableMenu
     isEdit.value = true
     setOptions()
     dialogFormVisible.value = true
@@ -815,18 +863,18 @@
 
   // 分配给角色
   const assignRoleDrawerVisible = ref(false)
-  const assignMenuRow = ref({})
-  const authorityTreeData = ref([])
+  const assignMenuRow = ref<MenuRow>({ ID: 0, meta: { title: '' } })
+  const authorityTreeData = ref<AuthorityTreeNode[]>([])
   const assignRoleLoading = ref(false)
   const assignRoleSubmitting = ref(false)
-  const roleTreeRef = ref(null)
-  const defaultRouterAuthorityIds = ref(new Set())
+  const roleTreeRef = ref<RoleTree>()
+  const defaultRouterAuthorityIds = ref(new Set<number | string>())
 
-  const isRoleDisabled = (data) => {
+  const isRoleDisabled = (data: AuthorityTreeNode) => {
     return defaultRouterAuthorityIds.value.has(data.authorityId)
   }
 
-  const openAssignRoleDrawer = async (row) => {
+  const openAssignRoleDrawer = async (row: MenuRow) => {
     assignMenuRow.value = row
     defaultRouterAuthorityIds.value = new Set()
     assignRoleDrawerVisible.value = true
@@ -851,13 +899,18 @@
   }
 
   const confirmAssignRole = async () => {
+    const menuId = assignMenuRow.value?.ID
+    if (menuId === undefined) {
+      return
+    }
+
     assignRoleSubmitting.value = true
     try {
       const checkedKeys = roleTreeRef.value?.getCheckedKeys(false) || []
       const halfCheckedKeys = roleTreeRef.value?.getHalfCheckedKeys() || []
       const authorityIds = [...checkedKeys, ...halfCheckedKeys]
       const res = await setMenuRoles({
-        menuId: assignMenuRow.value.ID,
+        menuId,
         authorityIds
       })
       if (res.code === 0) {

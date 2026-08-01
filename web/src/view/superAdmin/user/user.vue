@@ -76,16 +76,8 @@
                 emitPath: false
               }"
               :clearable="false"
-              @visible-change="
-                (flag) => {
-                  changeAuthority(scope.row, flag, 0)
-                }
-              "
-              @remove-tag="
-                (removeAuth) => {
-                  changeAuthority(scope.row, false, removeAuth)
-                }
-              "
+              @visible-change="changeAuthority(scope.row, $event, 0)"
+              @remove-tag="changeAuthority(scope.row, false, $event)"
             />
           </template>
         </el-table-column>
@@ -250,24 +242,27 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import {
+    deleteUser,
     getUserList,
-    setUserAuthorities,
     register,
-    deleteUser
+    resetPassword,
+    setUserAuthorities,
+    setUserInfo
   } from '@/api/user'
 
   import { getAuthorityList } from '@/api/authority'
   import CustomPic from '@/components/customPic/index.vue'
   import WarningBar from '@/components/warningBar/warningBar.vue'
-  import { setUserInfo, resetPassword } from '@/api/user.js'
-
   import { nextTick, ref, watch } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
+  import type { FormInstance } from 'element-plus'
   import SelectImage from '@/components/selectImage/selectImage.vue'
-  import { useAppStore } from "@/pinia";
+  import { useAppStore } from '@/pinia'
   import { toSQLLine } from '@/utils/stringFun'
+  import type { AuthorityTreeNode } from '@/types/authority'
+  import type { UserListItem } from '@/types/user'
 
   defineOptions({
     name: 'User'
@@ -275,7 +270,45 @@
 
   const appStore = useAppStore()
 
-  const searchInfo = ref({
+  interface UserSearch {
+    username: string
+    nickname: string
+    phone: string
+    email: string
+  }
+
+  interface AuthorityOption {
+    authorityId: number | string
+    authorityName: string
+    children?: AuthorityOption[]
+  }
+
+  interface UserRow extends UserListItem {
+    ID: number | string
+    userName: string
+    nickName: string
+    headerImg: string
+    authorityIds: Array<number | string>
+    [key: string]: unknown
+  }
+
+  interface UserForm {
+    userName: string
+    password: string
+    nickName: string
+    headerImg: string
+    authorityId: number | string
+    authorityIds: Array<number | string>
+    enable: number
+    [key: string]: unknown
+  }
+
+  interface SortChange {
+    prop?: string
+    order?: 'ascending' | 'descending' | null
+  }
+
+  const searchInfo = ref<UserSearch>({
     username: '',
     nickname: '',
     phone: '',
@@ -299,9 +332,11 @@
     getTableData()
   }
   // 初始化相关
-  const setAuthorityOptions = (AuthorityData, optionsData) => {
-    AuthorityData &&
-      AuthorityData.forEach((item) => {
+  const setAuthorityOptions = (
+    authorityData: AuthorityTreeNode[],
+    optionsData: AuthorityOption[]
+  ) => {
+    authorityData.forEach((item) => {
         if (item.children && item.children.length) {
           const option = {
             authorityId: item.authorityId,
@@ -323,11 +358,11 @@
   const page = ref(1)
   const total = ref(0)
   const pageSize = ref(10)
-  const tableData = ref([])
+  const tableData = ref<UserRow[]>([])
   const orderKey = ref('id')
   const desc = ref(true)
 
-  const sortChange = ({ prop, order }) => {
+  const sortChange = ({ prop, order }: SortChange) => {
     if (prop) {
       orderKey.value = prop === 'ID' ? 'id' : toSQLLine(prop)
       desc.value = order === 'descending'
@@ -335,12 +370,12 @@
     getTableData()
   }
   // 分页
-  const handleSizeChange = (val) => {
+  const handleSizeChange = (val: number) => {
     pageSize.value = val
     getTableData()
   }
 
-  const handleCurrentChange = (val) => {
+  const handleCurrentChange = (val: number) => {
     page.value = val
     getTableData()
   }
@@ -355,7 +390,7 @@
       ...searchInfo.value
     })
     if (table.code === 0) {
-      tableData.value = table.data.list
+      tableData.value = table.data.list as UserRow[]
       total.value = table.data.total
       page.value = table.data.page
       pageSize.value = table.data.pageSize
@@ -369,8 +404,8 @@
     }
   )
 
-  const authOptions = ref([])
-  const setOptions = (authData) => {
+  const authOptions = ref<AuthorityOption[]>([])
+  const setOptions = (authData: AuthorityTreeNode[]) => {
     authOptions.value = []
     setAuthorityOptions(authData, authOptions.value)
   }
@@ -385,8 +420,13 @@
 
   // 重置密码对话框相关
   const resetPwdDialog = ref(false)
-  const resetPwdForm = ref(null)
-  const resetPwdInfo = ref({
+  const resetPwdForm = ref<FormInstance>()
+  const resetPwdInfo = ref<{
+    ID: number | string
+    userName: string
+    nickName: string
+    password: string
+  }>({
     ID: '',
     userName: '',
     nickName: '',
@@ -416,7 +456,7 @@
   }
 
   // 打开重置密码对话框
-  const resetPasswordFunc = (row) => {
+  const resetPasswordFunc = (row: UserRow) => {
     resetPwdInfo.value.ID = row.ID
     resetPwdInfo.value.userName = row.userName
     resetPwdInfo.value.nickName = row.nickName
@@ -461,15 +501,15 @@
   const setAuthorityIds = () => {
     tableData.value &&
       tableData.value.forEach((user) => {
-        user.authorityIds =
-          user.authorities &&
-          user.authorities.map((i) => {
-            return i.authorityId
-          })
+        user.authorityIds = (user.authorities ?? [])
+          .map((authority) => authority.authorityId)
+          .filter(
+            (authorityId): authorityId is string => typeof authorityId === 'string'
+          )
       })
   }
 
-  const deleteUserFunc = async (row) => {
+  const deleteUserFunc = async (row: UserRow) => {
     ElMessageBox.confirm('确定要删除吗?', '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
@@ -484,7 +524,7 @@
   }
 
   // 弹窗相关
-  const userInfo = ref({
+  const userInfo = ref<UserForm>({
     userName: '',
     password: '',
     nickName: '',
@@ -522,10 +562,10 @@
       { required: true, message: '请选择用户角色', trigger: 'blur' }
     ]
   })
-  const userForm = ref(null)
+  const userForm = ref<FormInstance>()
   const enterAddUserDialog = async () => {
     userInfo.value.authorityId = userInfo.value.authorityIds[0]
-    userForm.value.validate(async (valid) => {
+    userForm.value?.validate(async (valid: boolean) => {
       if (valid) {
         const req = {
           ...userInfo.value
@@ -552,7 +592,7 @@
 
   const addUserDialog = ref(false)
   const closeAddUserDialog = () => {
-    userForm.value.resetFields()
+    userForm.value?.resetFields()
     userInfo.value.headerImg = ''
     userInfo.value.authorityIds = []
     addUserDialog.value = false
@@ -565,8 +605,12 @@
     addUserDialog.value = true
   }
 
-  const tempAuth = {}
-  const changeAuthority = async (row, flag, removeAuth) => {
+  const tempAuth: Record<string, Array<number | string>> = {}
+  const changeAuthority = async (
+    row: UserRow,
+    flag: boolean,
+    removeAuth?: number | string
+  ) => {
     if (flag) {
       if (!removeAuth) {
         tempAuth[row.ID] = [...row.authorityIds]
@@ -582,7 +626,10 @@
       ElMessage({ type: 'success', message: '角色设置成功' })
     } else {
       if (!removeAuth) {
-        row.authorityIds = [...tempAuth[row.ID]]
+        const previousAuthorityIds = tempAuth[row.ID]
+        if (previousAuthorityIds) {
+          row.authorityIds = [...previousAuthorityIds]
+        }
         delete tempAuth[row.ID]
       } else {
         row.authorityIds = [removeAuth, ...row.authorityIds]
@@ -590,13 +637,13 @@
     }
   }
 
-  const openEdit = (row) => {
+  const openEdit = (row: UserRow) => {
     dialogFlag.value = 'edit'
     userInfo.value = JSON.parse(JSON.stringify(row))
     addUserDialog.value = true
   }
 
-  const switchEnable = async (row) => {
+  const switchEnable = async (row: UserRow) => {
     userInfo.value = JSON.parse(JSON.stringify(row))
     await nextTick()
     const req = {

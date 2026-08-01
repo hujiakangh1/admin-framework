@@ -10,6 +10,7 @@ export interface MenuMeta {
 }
 
 export interface MenuRecord {
+  ID?: number
   path: string
   name: string
   hidden?: boolean
@@ -18,4 +19,15 @@ export interface MenuRecord {
   meta: MenuMeta
   children?: MenuRecord[]
   parent?: MenuRecord
+}
+
+export interface BaseMenu extends MenuRecord {
+  menuId?: number
+  parentId?: number
+  sort?: number
+}
+
+export interface MenuRoleAssignments {
+  authorityIds: number[]
+  defaultRouterAuthorityIds: number[]
 }
