@@ -1,5 +1,5 @@
 export interface Authority {
-  authorityId?: string
+  authorityId?: number | string
   authorityName?: string
   defaultRouter?: string
   [key: string]: unknown

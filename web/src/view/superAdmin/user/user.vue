@@ -504,7 +504,8 @@
         user.authorityIds = (user.authorities ?? [])
           .map((authority) => authority.authorityId)
           .filter(
-            (authorityId): authorityId is string => typeof authorityId === 'string'
+            (authorityId): authorityId is number | string =>
+              authorityId !== undefined
           )
       })
   }
