@@ -205,7 +205,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import {
     getFileList,
     deleteFile,
@@ -221,6 +221,7 @@
 
   import { ref } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
+  import type { FormInstance, FormRules } from 'element-plus'
   import {
     addCategory,
     deleteCategory,
@@ -228,6 +229,8 @@
   } from '@/api/attachmentCategory'
   import CropperImage from '@/components/upload/cropper.vue'
   import QRCodeUpload from '@/components/upload/QR-code.vue'
+  import type { ApiResponse, RecordPayload } from '@/types/api'
+  import type { FileRecord } from '@/types/file'
 
   defineOptions({
     name: 'Upload'
@@ -242,19 +245,39 @@
   const page = ref(1)
   const total = ref(0)
   const pageSize = ref(10)
+  interface AttachmentCategory {
+    ID: number
+    pid: number
+    name: string
+    children: AttachmentCategory[]
+  }
+
+  interface CategoryFormData {
+    ID: number
+    pid: number
+    name: string
+  }
+
+  const getCategoryListTyped = (): Promise<ApiResponse<AttachmentCategory[]>> =>
+    getCategoryList() as unknown as Promise<ApiResponse<AttachmentCategory[]>>
+  const addCategoryTyped = (data: RecordPayload): Promise<ApiResponse<RecordPayload>> =>
+    addCategory(data) as unknown as Promise<ApiResponse<RecordPayload>>
+  const deleteCategoryTyped = (data: RecordPayload): Promise<ApiResponse<RecordPayload>> =>
+    deleteCategory(data) as unknown as Promise<ApiResponse<RecordPayload>>
+
   const search = ref({
     keyword: null,
     classId: 0
   })
-  const tableData = ref([])
+  const tableData = ref<FileRecord[]>([])
 
   // 分页
-  const handleSizeChange = (val) => {
+  const handleSizeChange = (val: number) => {
     pageSize.value = val
     getTableData()
   }
 
-  const handleCurrentChange = (val) => {
+  const handleCurrentChange = (val: number) => {
     page.value = val
     getTableData()
   }
@@ -281,7 +304,7 @@
   }
   getTableData()
 
-  const deleteFileFunc = async (row) => {
+  const deleteFileFunc = async (row: FileRecord) => {
     ElMessageBox.confirm('此操作将永久删除文件, 是否继续?', '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
@@ -308,7 +331,7 @@
       })
   }
 
-  const downloadFile = (row) => {
+  const downloadFile = (row: FileRecord) => {
     if (row.url.indexOf('http://') > -1 || row.url.indexOf('https://') > -1) {
       downloadImage(row.url, row.name)
     } else {
@@ -321,7 +344,7 @@
    * @param row
    * @returns {Promise<void>}
    */
-  const editFileNameFunc = async (row) => {
+  const editFileNameFunc = async (row: FileRecord) => {
     ElMessageBox.prompt('请输入文件名或者备注', '编辑', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
@@ -364,7 +387,7 @@
     })
       .then(async ({ value }) => {
         let data = value.split('\n')
-        let importData = []
+        const importData: FileRecord[] = []
         data.forEach((item) => {
           let oneData = item.trim().split('|')
           let url, name
@@ -416,10 +439,10 @@
     value: 'ID'
   }
 
-  const categories = ref([])
+  const categories = ref<AttachmentCategory[]>([])
   const fetchCategories = async () => {
-    const res = await getCategoryList()
-    let data = {
+    const res = await getCategoryListTyped()
+    const data: AttachmentCategory = {
       name: '全部分类',
       ID: 0,
       pid: 0,
@@ -431,7 +454,7 @@
     }
   }
 
-  const handleNodeClick = (node) => {
+  const handleNodeClick = (node: AttachmentCategory) => {
     search.value.keyword = null
     search.value.classId = node.ID
     page.value = 1
@@ -439,27 +462,27 @@
   }
 
   const categoryDialogVisible = ref(false)
-  const categoryFormData = ref({
+  const categoryFormData = ref<CategoryFormData>({
     ID: 0,
     pid: 0,
     name: ''
   })
 
-  const categoryForm = ref(null)
-  const rules = ref({
+  const categoryForm = ref<FormInstance>()
+  const rules = ref<FormRules<CategoryFormData>>({
     name: [
       { required: true, message: '请输入分类名称', trigger: 'blur' },
       { max: 20, message: '最多20位字符', trigger: 'blur' }
     ]
   })
 
-  const addCategoryFun = (category) => {
+  const addCategoryFun = (category: AttachmentCategory) => {
     categoryDialogVisible.value = true
     categoryFormData.value.ID = 0
     categoryFormData.value.pid = category.ID
   }
 
-  const editCategory = (category) => {
+  const editCategory = (category: AttachmentCategory) => {
     categoryFormData.value = {
       ID: category.ID,
       pid: category.pid,
@@ -468,8 +491,8 @@
     categoryDialogVisible.value = true
   }
 
-  const deleteCategoryFun = async (id) => {
-    const res = await deleteCategory({ id: id })
+  const deleteCategoryFun = async (id: number) => {
+    const res = await deleteCategoryTyped({ id })
     if (res.code === 0) {
       ElMessage.success({ type: 'success', message: '删除成功' })
       await fetchCategories()
@@ -477,9 +500,9 @@
   }
 
   const confirmAddCategory = async () => {
-    categoryForm.value.validate(async (valid) => {
+    categoryForm.value?.validate(async (valid: boolean) => {
       if (valid) {
-        const res = await addCategory(categoryFormData.value)
+        const res = await addCategoryTyped(categoryFormData.value)
         if (res.code === 0) {
           ElMessage({ type: 'success', message: '操作成功' })
           await fetchCategories()

@@ -1,16 +1,16 @@
-# hrms-admin runtime configuration
+# gva-framework-admin runtime configuration
 
 # jwt configuration
 jwt:
     signing-key: change-me-in-env
     expires-time: 7d
     buffer-time: 1d
-    issuer: hrms-admin
+    issuer: gva-framework-admin
 # zap logger configuration
 zap:
     level: info
     format: console
-    prefix: "[hrms-admin]"
+    prefix: "[gva-framework-admin]"
     director: log
     show-line: true
     encode-level: LowercaseColorLevelEncoder

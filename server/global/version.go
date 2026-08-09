@@ -1,12 +1,11 @@
 package global
 
-// Version 版本信息
-// 目前只有Version正式使用 其余为预留
+// Version metadata for the application.
 const (
-	// Version 当前版本号
-	Version = "v2.9.1"
-	// AppName 应用名称
-	AppName = "Gin-Vue-Admin"
-	// Description 应用描述
-	Description = "使用gin+vue进行极速开发的全栈开发基础平台"
+	// Version is the current application version.
+	Version = "v0.1.0"
+	// AppName is the application display name.
+	AppName = "GVA Framework Admin"
+	// Description describes this application.
+	Description = "A commercial-ready full-stack development framework"
 )

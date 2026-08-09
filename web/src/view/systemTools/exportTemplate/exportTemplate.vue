@@ -95,7 +95,7 @@
         </el-table-column>
         <el-table-column align="left" label="数据库" width="120">
           <template #default="scope">
-            <span>{{ scope.row.dbName || 'GVA库' }}</span>
+            <span>{{ scope.row.dbName || '当前库' }}</span>
           </template>
         </el-table-column>
         <el-table-column

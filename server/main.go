@@ -20,9 +20,9 @@ import (
 // @Tag.Name        SysUser
 // @Tag.Description 用户
 
-// @title                       Gin-Vue-Admin Swagger API接口文档
-// @version                     v1.0.0
-// @description                 使用gin+vue进行极速开发的全栈开发基础平台
+// @title                       GVA Framework Admin API
+// @version                     v0.1.0
+// @description                 GVA Framework Admin full-stack development framework API
 // @securityDefinitions.apikey  ApiKeyAuth
 // @in                          header
 // @name                        x-token

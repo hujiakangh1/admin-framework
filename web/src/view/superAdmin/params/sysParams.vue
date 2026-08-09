@@ -25,24 +25,14 @@
             v-model="searchInfo.startCreatedAt"
             type="datetime"
             placeholder="开始日期"
-            :disabled-date="
-              (time) =>
-                searchInfo.endCreatedAt
-                  ? time.getTime() > searchInfo.endCreatedAt.getTime()
-                  : false
-            "
+            :disabled-date="disableAfterEndDate"
           ></el-date-picker>
           —
           <el-date-picker
             v-model="searchInfo.endCreatedAt"
             type="datetime"
             placeholder="结束日期"
-            :disabled-date="
-              (time) =>
-                searchInfo.startCreatedAt
-                  ? time.getTime() < searchInfo.startCreatedAt.getTime()
-                  : false
-            "
+            :disabled-date="disableBeforeStartDate"
           ></el-date-picker>
         </el-form-item>
 
@@ -284,7 +274,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import {
     createSysParams,
     deleteSysParams,
@@ -298,17 +288,36 @@
   import { formatDate } from '@/utils/format'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { ref, reactive } from 'vue'
+  import type { SysParams } from '@/types/dictionary'
   import WarningBar from "@/components/warningBar/warningBar.vue";
 
   defineOptions({
     name: 'SysParams'
   })
 
+  interface SysParamsSearch {
+    name?: string
+    key?: string
+    startCreatedAt?: Date
+    endCreatedAt?: Date
+    [key: string]: unknown
+  }
+
   // 控制更多查询条件显示/隐藏状态
   const showAllQuery = ref(false)
 
+  const disableAfterEndDate = (time: Date) =>
+    searchInfo.value.endCreatedAt
+      ? time.getTime() > searchInfo.value.endCreatedAt.getTime()
+      : false
+
+  const disableBeforeStartDate = (time: Date) =>
+    searchInfo.value.startCreatedAt
+      ? time.getTime() < searchInfo.value.startCreatedAt.getTime()
+      : false
+
   // 自动化生成的字典（可能为空）以及字段
-  const formData = ref({
+  const formData = ref<SysParams>({
     name: '',
     key: '',
     value: '',
@@ -358,7 +367,7 @@
   const searchRule = reactive({
     createdAt: [
       {
-        validator: (rule, value, callback) => {
+        validator: (_rule: unknown, _value: unknown, callback: (_error?: Error) => void) => {
           if (
             searchInfo.value.startCreatedAt &&
             !searchInfo.value.endCreatedAt
@@ -394,8 +403,8 @@
   const page = ref(1)
   const total = ref(0)
   const pageSize = ref(10)
-  const tableData = ref([])
-  const searchInfo = ref({})
+  const tableData = ref<SysParams[]>([])
+  const searchInfo = ref<SysParamsSearch>({})
 
   // 重置
   const onReset = () => {
@@ -405,7 +414,7 @@
 
   // 搜索
   const onSubmit = () => {
-    elSearchFormRef.value?.validate(async (valid) => {
+    elSearchFormRef.value?.validate(async (valid: boolean) => {
       if (!valid) return
       page.value = 1
       getTableData()
@@ -413,13 +422,13 @@
   }
 
   // 分页
-  const handleSizeChange = (val) => {
+  const handleSizeChange = (val: number) => {
     pageSize.value = val
     getTableData()
   }
 
   // 修改页面容量
-  const handleCurrentChange = (val) => {
+  const handleCurrentChange = (val: number) => {
     page.value = val
     getTableData()
   }
@@ -450,14 +459,14 @@
   setOptions()
 
   // 多选数据
-  const multipleSelection = ref([])
+  const multipleSelection = ref<SysParams[]>([])
   // 多选
-  const handleSelectionChange = (val) => {
+  const handleSelectionChange = (val: SysParams[]) => {
     multipleSelection.value = val
   }
 
   // 删除行
-  const deleteRow = (row) => {
+  const deleteRow = (row: SysParams) => {
     ElMessageBox.confirm('确定要删除吗?', '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
@@ -474,7 +483,7 @@
       cancelButtonText: '取消',
       type: 'warning'
     }).then(async () => {
-      const IDs = []
+      const IDs: number[] = []
       if (multipleSelection.value.length === 0) {
         ElMessage({
           type: 'warning',
@@ -483,8 +492,10 @@
         return
       }
       multipleSelection.value &&
-        multipleSelection.value.map((item) => {
-          IDs.push(item.ID)
+        multipleSelection.value.forEach((item) => {
+          if (typeof item.ID === 'number') {
+            IDs.push(item.ID)
+          }
         })
       const res = await deleteSysParamsByIds({ IDs })
       if (res.code === 0) {
@@ -504,7 +515,7 @@
   const type = ref('')
 
   // 更新行
-  const updateSysParamsFunc = async (row) => {
+  const updateSysParamsFunc = async (row: SysParams) => {
     const res = await findSysParams({ ID: row.ID })
     type.value = 'update'
     if (res.code === 0) {
@@ -514,7 +525,7 @@
   }
 
   // 删除行
-  const deleteSysParamsFunc = async (row) => {
+  const deleteSysParamsFunc = async (row: SysParams) => {
     const res = await deleteSysParams({ ID: row.ID })
     if (res.code === 0) {
       ElMessage({
@@ -549,7 +560,7 @@
   }
   // 弹窗确定
   const enterDialog = async () => {
-    elFormRef.value?.validate(async (valid) => {
+    elFormRef.value?.validate(async (valid: boolean) => {
       if (!valid) return
       let res
       switch (type.value) {
@@ -574,7 +585,7 @@
     })
   }
 
-  const detailForm = ref({})
+  const detailForm = ref<SysParams>({ name: '', key: '', value: '', desc: '' })
 
   // 查看详情控制标记
   const detailShow = ref(false)
@@ -585,7 +596,7 @@
   }
 
   // 打开详情
-  const getDetails = async (row) => {
+  const getDetails = async (row: SysParams) => {
     // 打开弹窗
     const res = await findSysParams({ ID: row.ID })
     if (res.code === 0) {
@@ -597,7 +608,7 @@
   // 关闭详情弹窗
   const closeDetailShow = () => {
     detailShow.value = false
-    detailForm.value = {}
+    detailForm.value = { name: '', key: '', value: '', desc: '' }
   }
 </script>
 

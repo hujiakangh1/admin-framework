@@ -16,13 +16,16 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import { ref } from 'vue'
   import { ElMessage } from 'element-plus'
+  import type { UploadProps } from 'element-plus'
   import { isVideoMime, isImageMime } from '@/utils/image'
   import { getBaseUrl } from '@/utils/format'
-  import { Upload } from "@element-plus/icons-vue";
-  import { useUserStore } from "@/pinia";
+  import { Upload } from '@element-plus/icons-vue'
+  import { useUserStore } from '@/pinia'
+  import type { ApiResponse } from '@/types/api'
+  import type { UploadFileResult } from '@/types/file'
 
   defineOptions({
     name: 'UploadCommon'
@@ -32,18 +35,15 @@
 
   const token = userStore.token
 
-  const props = defineProps({
-    classId: {
-      type: Number,
-      default: 0
-    }
+  const props = withDefaults(defineProps<{ classId?: number }>(), {
+    classId: 0
   })
 
-  const emit = defineEmits(['on-success'])
+  const emit = defineEmits<{ (_event: 'on-success', _url: string): void }>()
 
   const fullscreenLoading = ref(false)
 
-  const checkFile = (file) => {
+  const checkFile: UploadProps['beforeUpload'] = (file) => {
     fullscreenLoading.value = true
     const isLt500K = file.size / 1024 / 1024 < 0.5 // 500K, @todo 应支持在项目中设置
     const isLt5M = file.size / 1024 / 1024 < 5 // 5MB, @todo 应支持项目中设置
@@ -73,14 +73,15 @@
     return pass
   }
 
-  const uploadSuccess = (res) => {
+  const uploadSuccess: UploadProps['onSuccess'] = (response) => {
+    const res = response as ApiResponse<UploadFileResult>
     const { data } = res
     if (data.file) {
       emit('on-success', data.file.url)
     }
   }
 
-  const uploadError = () => {
+  const uploadError: UploadProps['onError'] = () => {
     ElMessage({
       type: 'error',
       message: '上传失败'

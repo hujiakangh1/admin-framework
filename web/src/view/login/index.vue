@@ -173,11 +173,12 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import { captcha } from '@/api/user'
   import { checkDB } from '@/api/initdb'
   import { reactive, ref } from 'vue'
   import { ElMessage } from 'element-plus'
+  import type { FormInstance, FormRules } from 'element-plus'
   import { useRouter } from 'vue-router'
   import { useUserStore } from '@/pinia/modules/user'
   import { isDev } from '@/utils/env.js'
@@ -195,21 +196,35 @@
   const router = useRouter()
   const captchaRequiredLength = ref(6)
 
-  const checkUsername = (rule, value, callback) => {
+  interface LoginFormData {
+    username: string
+    password: string
+    captcha: string
+    captchaId: string
+    openCaptcha: boolean
+  }
+
+  type FormValidator = (
+    _rule: unknown,
+    _value: string,
+    _callback: (_error?: Error) => void
+  ) => void
+
+  const checkUsername: FormValidator = (_rule, value, callback) => {
     if (value.length < 5) {
       return callback(new Error(t('login.invalidUsername')))
     }
     callback()
   }
 
-  const checkPassword = (rule, value, callback) => {
+  const checkPassword: FormValidator = (_rule, value, callback) => {
     if (value.length < 6) {
       return callback(new Error(t('login.invalidPassword')))
     }
     callback()
   }
 
-  const checkCaptcha = (rule, value, callback) => {
+  const checkCaptcha: FormValidator = (_rule, value, callback) => {
     if (!loginFormData.openCaptcha) {
       return callback()
     }
@@ -240,20 +255,20 @@
   }
   loginVerify()
 
-  const loginForm = ref(null)
+  const loginForm = ref<FormInstance>()
   const picPath = ref('')
-  const loginFormData = reactive({
+  const loginFormData = reactive<LoginFormData>({
     username: 'admin',
     password: '',
     captcha: '',
     captchaId: '',
     openCaptcha: false
   })
-  const rules = reactive({
+  const rules: FormRules<LoginFormData> = {
     username: [{ validator: checkUsername, trigger: 'blur' }],
     password: [{ validator: checkPassword, trigger: 'blur' }],
     captcha: [{ validator: checkCaptcha, trigger: 'blur' }]
-  })
+  }
 
   const userStore = useUserStore()
   const login = async () => {
@@ -265,26 +280,24 @@
     }
   }
 
-  const submitForm = () => {
-    loginForm.value.validate(async (v) => {
-      if (!v) {
-        ElMessage({
-          type: 'error',
-          message: t('login.fillForm'),
-          showClose: true
-        })
-        return false
-      }
+  const submitForm = async () => {
+    const valid = await loginForm.value?.validate().catch(() => false)
+    if (!valid) {
+      ElMessage({
+        type: 'error',
+        message: t('login.fillForm'),
+        showClose: true
+      })
+      return false
+    }
 
-      const flag = await login()
+    const flag = await login()
+    if (!flag) {
+      await loginVerify()
+      return false
+    }
 
-      if (!flag) {
-        await loginVerify()
-        return false
-      }
-
-      return true
-    })
+    return true
   }
 
   const checkInit = async () => {

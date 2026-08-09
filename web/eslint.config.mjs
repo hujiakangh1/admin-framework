@@ -1,6 +1,7 @@
 import js from '@eslint/js'
 import pluginVue from 'eslint-plugin-vue'
 import globals from 'globals'
+import tsParser from '@typescript-eslint/parser'
 
 export default [
   js.configs.recommended,
@@ -27,7 +28,34 @@ export default [
     }
   },
   {
+    name: 'app/typescript-files',
+    files: ['**/*.{ts,tsx}'],
+    languageOptions: {
+      parser: tsParser,
+      globals: globals.node
+    },
+    rules: {
+      'no-undef': 'off'
+    }
+  },
+  {
+    name: 'app/vue-typescript-files',
+    files: ['**/*.vue'],
+    languageOptions: {
+      parserOptions: {
+        parser: tsParser,
+        extraFileExtensions: ['.vue']
+      }
+    }
+  },
+  {
     name: 'app/files-to-ignore',
-    ignores: ['**/dist/**', '**/build/*.js', '**/src/assets/**', '**/public/**']
+    ignores: [
+      '**/dist/**',
+      '**/build/*.js',
+      '**/src/assets/**',
+      '**/public/**',
+      '**/*.d.ts'
+    ]
   }
 ]

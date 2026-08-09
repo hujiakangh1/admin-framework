@@ -1,9 +1,9 @@
 <template>
   <div>
-    <selectComponent :rounded="rounded" v-if="!props.multiple" :model="model" @chooseItem="openChooseImg" @deleteItem="openChooseImg" />
+    <selectComponent :rounded="rounded" v-if="!props.multiple" :model="singleImage" @chooseItem="openChooseImg" @deleteItem="openChooseImg" />
     <div v-else class="w-full gap-4 flex flex-wrap">
       <draggable 
-        v-model="model" 
+        v-model="imageList"
         class="flex flex-wrap gap-4" 
         item-key="url" 
         ghost-class="ghost-item" 
@@ -23,7 +23,7 @@
           </div>
         </template>
       </draggable>
-      <selectComponent :rounded="rounded" v-if="model?.length < props.maxUpdateCount || props.maxUpdateCount === 0"
+    <selectComponent :rounded="rounded" v-if="imageList.length < props.maxUpdateCount || props.maxUpdateCount === 0"
                        @chooseItem="openChooseImg" @deleteItem="openChooseImg"
       />
     </div>
@@ -147,14 +147,14 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { getUrl, isVideoExt } from '@/utils/image'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { getFileList, editFileName, deleteFile } from '@/api/fileUploadAndDownload'
 import UploadImage from '@/components/upload/image.vue'
 import UploadCommon from '@/components/upload/common.vue'
-import WarningBar from '@/components/warningBar/warningBar.vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import type { FormInstance, FormRules } from 'element-plus'
 import {
   ArrowLeftBold,
   CloseBold,
@@ -166,9 +166,33 @@ import {
 } from '@element-plus/icons-vue'
 import selectComponent from '@/components/selectImage/selectComponent.vue'
 import { addCategory, deleteCategory, getCategoryList } from '@/api/attachmentCategory'
-import CropperImage from "@/components/upload/cropper.vue";
-import QRCodeUpload from "@/components/upload/QR-code.vue";
+import CropperImage from '@/components/upload/cropper.vue'
+import QRCodeUpload from '@/components/upload/QR-code.vue'
 import draggable from 'vuedraggable'
+import type { ApiResponse, RecordPayload } from '@/types/api'
+import type { FileRecord } from '@/types/file'
+
+type ImageValue = string | string[]
+
+interface AttachmentCategory {
+  ID: number
+  pid: number
+  name: string
+  children: AttachmentCategory[]
+}
+
+interface CategoryFormData {
+  ID: number
+  pid: number
+  name: string
+}
+
+const getCategoryListTyped = (): Promise<ApiResponse<AttachmentCategory[]>> =>
+  getCategoryList() as unknown as Promise<ApiResponse<AttachmentCategory[]>>
+const addCategoryTyped = (data: RecordPayload): Promise<ApiResponse<RecordPayload>> =>
+  addCategory(data) as unknown as Promise<ApiResponse<RecordPayload>>
+const deleteCategoryTyped = (data: RecordPayload): Promise<ApiResponse<RecordPayload>> =>
+  deleteCategory(data) as unknown as Promise<ApiResponse<RecordPayload>>
 
 const imageUrl = ref('')
 const imageCommon = ref('')
@@ -181,37 +205,40 @@ const page = ref(1)
 const total = ref(0)
 const pageSize = ref(20)
 
-const model = defineModel({ type: [String, Array] })
+const model = defineModel<ImageValue>({ default: '' })
 
-const props = defineProps({
-  multiple: {
-    type: Boolean,
-    default: false
-  },
-  fileType: {
-    type: String,
-    default: ''
-  },
-  maxUpdateCount: {
-    type: Number,
-    default: 0
-  },
-  rounded: {
-    type: Boolean,
-    default: false
-  }
+const props = withDefaults(defineProps<{
+  multiple?: boolean
+  fileType?: 'image' | 'video' | ''
+  maxUpdateCount?: number
+  rounded?: boolean
+}>(), {
+  multiple: false,
+  fileType: '',
+  maxUpdateCount: 0,
+  rounded: false
 })
 
-const deleteImg = (index) => {
-  model.value.splice(index, 1)
+const singleImage = computed<string>({
+  get: () => typeof model.value === 'string' ? model.value : '',
+  set: (value) => { model.value = value }
+})
+
+const imageList = computed<string[]>({
+  get: () => Array.isArray(model.value) ? model.value : [],
+  set: (value) => { model.value = value }
+})
+
+const deleteImg = (index: number) => {
+  imageList.value.splice(index, 1)
 }
 
-const handleSizeChange = (val) => {
+const handleSizeChange = (val: number) => {
   pageSize.value = val
   getImageList()
 }
 
-const handleCurrentChange = (val) => {
+const handleCurrentChange = (val: number) => {
   page.value = val
   getImageList()
 }
@@ -222,7 +249,7 @@ const onSubmit = () => {
   getImageList()
 }
 
-const editFileNameFunc = async(row) => {
+const editFileNameFunc = async (row: FileRecord) => {
   ElMessageBox.prompt('请输入文件名或者备注', '编辑', {
     confirmButtonText: '确定',
     cancelButtonText: '取消',
@@ -248,7 +275,7 @@ const editFileNameFunc = async(row) => {
 }
 
 const drawer = ref(false)
-const picList = ref([])
+const picList = ref<FileRecord[]>([])
 
 const imageTypeList = ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'webp', 'svg']
 const videoTypeList = ['mp4', 'avi', 'rmvb', 'rm', 'asf', 'divx', 'mpg', 'mpeg', 'mpe', 'wmv', 'mkv', 'vob']
@@ -258,9 +285,9 @@ const listObj = {
   video: videoTypeList
 }
 
-const chooseImg = (url) => {
+const chooseImg = (url: string) => {
   if (props.fileType) {
-    const typeSuccess = listObj[props.fileType].some(item => {
+    const typeSuccess = listObj[props.fileType].some((item) => {
       if (url?.toLowerCase().includes(item)) {
         return true
       }
@@ -276,7 +303,7 @@ const chooseImg = (url) => {
   //if (props.multiple) {
   //  model.value.push(url)
   //} else {
-  model.value = url
+  singleImage.value = url
   //}
   drawer.value = false
 }
@@ -301,7 +328,7 @@ const getImageList = async() => {
   }
 }
 
-const deleteCheck = (item) => {
+const deleteCheck = (item: FileRecord) => {
   ElMessageBox.confirm('是否删除该文件', '提示', {
     confirmButtonText: '确定',
     cancelButtonText: '取消',
@@ -329,10 +356,10 @@ const defaultProps = {
   value: 'ID'
 }
 
-const categories = ref([])
-const fetchCategories = async() => {
-  const res = await getCategoryList()
-  let data = {
+const categories = ref<AttachmentCategory[]>([])
+const fetchCategories = async () => {
+  const res = await getCategoryListTyped()
+  const data: AttachmentCategory = {
     name: '全部分类',
     ID: 0,
     pid: 0,
@@ -344,7 +371,7 @@ const fetchCategories = async() => {
   }
 }
 
-const handleNodeClick = (node) => {
+const handleNodeClick = (node: AttachmentCategory) => {
   search.value.keyword = null
   search.value.classId = node.ID
   page.value = 1
@@ -358,27 +385,27 @@ const onSuccess = () => {
 }
 
 const categoryDialogVisible = ref(false)
-const categoryFormData = ref({
+const categoryFormData = ref<CategoryFormData>({
   ID: 0,
   pid: 0,
   name: ''
 })
 
-const categoryForm = ref(null)
-const rules = ref({
+const categoryForm = ref<FormInstance>()
+const rules = ref<FormRules<CategoryFormData>>({
   name: [
     { required: true, message: '请输入分类名称', trigger: 'blur' },
     { max: 20, message: '最多20位字符', trigger: 'blur' }
   ]
 })
 
-const addCategoryFun = (category) => {
+const addCategoryFun = (category: AttachmentCategory) => {
   categoryDialogVisible.value = true
   categoryFormData.value.ID = 0
   categoryFormData.value.pid = category.ID
 }
 
-const editCategory = (category) => {
+const editCategory = (category: AttachmentCategory) => {
   categoryFormData.value = {
     ID: category.ID,
     pid: category.pid,
@@ -387,8 +414,8 @@ const editCategory = (category) => {
   categoryDialogVisible.value = true
 }
 
-const deleteCategoryFun = async(id) => {
-  const res = await deleteCategory({ id: id })
+const deleteCategoryFun = async (id: number) => {
+  const res = await deleteCategoryTyped({ id })
   if (res.code === 0) {
     ElMessage.success({ type: 'success', message: '删除成功' })
     await fetchCategories()
@@ -396,9 +423,9 @@ const deleteCategoryFun = async(id) => {
 }
 
 const confirmAddCategory = async() => {
-  categoryForm.value.validate(async valid => {
+  categoryForm.value?.validate(async (valid: boolean) => {
     if (valid) {
-      const res = await addCategory(categoryFormData.value)
+      const res = await addCategoryTyped(categoryFormData.value)
       if (res.code === 0) {
         ElMessage({ type: 'success', message: '操作成功' })
         await fetchCategories()
@@ -417,14 +444,14 @@ const closeAddCategoryDialog = () => {
   }
 }
 
-const selectedImages = ref([])
+const selectedImages = ref<FileRecord[]>([])
 
-const toggleImageSelection = (item) => {
+const toggleImageSelection = (item: FileRecord) => {
   if (props.multiple === false) {
     chooseImg(item.url)
     return
   }
-  const index = selectedImages.value.findIndex(img => img.ID === item.ID)
+  const index = selectedImages.value.findIndex((image) => image.ID === item.ID)
   if (index > -1) {
     selectedImages.value.splice(index, 1)
   } else {
@@ -432,13 +459,13 @@ const toggleImageSelection = (item) => {
   }
 }
 
-const isSelected = (item) => {
-  return selectedImages.value.some(img => img.ID === item.ID)
+const isSelected = (item: FileRecord) => {
+  return selectedImages.value.some((image) => image.ID === item.ID)
 }
 
 const useSelectedImages = () => {
   selectedImages.value.forEach((item) => {
-    model.value.push(item.url)
+    imageList.value.push(item.url)
   })
   drawer.value = false
   selectedImages.value = []
@@ -452,10 +479,6 @@ const onDragStart = () => {
 const onDragEnd = () => {
   // 拖拽结束时的处理
   document.body.style.cursor = 'default'
-  // 确保model是数组类型
-  if (!Array.isArray(model.value)) {
-    model.value = []
-  }
 }
 
 </script>

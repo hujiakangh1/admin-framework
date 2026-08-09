@@ -177,7 +177,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import {
     createSysDictionaryDetail,
     deleteSysDictionaryDetail,
@@ -187,9 +187,11 @@
   } from '@/api/sysDictionaryDetail' // 此处请自行替换地址
   import { ref, watch } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
-  import { formatBoolean, formatDate } from '@/utils/format'
+  import type { FormInstance, FormRules } from 'element-plus'
+  import { formatBoolean } from '@/utils/format'
   import { useAppStore } from '@/pinia'
   import { Search } from '@element-plus/icons-vue'
+  import type { SysDictionaryDetail } from '@/types/dictionary'
 
   defineOptions({
     name: 'SysDictionaryDetail'
@@ -198,22 +200,35 @@
   const appStore = useAppStore()
   const searchName = ref('')
 
-  const props = defineProps({
-    sysDictionaryID: {
-      type: Number,
-      default: 0
-    }
+  interface DictionaryDetailNode extends SysDictionaryDetail {
+    ID: number
+    children?: DictionaryDetailNode[]
+    level?: number
+  }
+
+  interface DictionaryDetailOption {
+    ID: number | null
+    label: string
+    children?: DictionaryDetailOption[]
+  }
+
+  const props = withDefaults(defineProps<{ sysDictionaryID?: number }>(), {
+    sysDictionaryID: 0
   })
 
-  const formData = ref({
-    label: null,
-    value: null,
+  const createFormData = (): SysDictionaryDetail => ({
+    sysDictionaryID: props.sysDictionaryID,
+    parentID: null,
+    label: '',
+    value: '',
+    extend: '',
     status: true,
-    sort: null,
-    parentID: null
+    sort: 0
   })
 
-  const rules = ref({
+  const formData = ref<SysDictionaryDetail>(createFormData())
+
+  const rules = ref<FormRules<SysDictionaryDetail>>({
     label: [
       {
         required: true,
@@ -237,8 +252,8 @@
     ]
   })
 
-  const treeData = ref([])
-  const displayTreeData = ref([])
+  const treeData = ref<DictionaryDetailNode[]>([])
+  const displayTreeData = ref<DictionaryDetailNode[]>([])
 
   // 级联选择器配置
   const cascadeProps = {
@@ -250,15 +265,19 @@
   }
 
 
-  const normalizeSearch = (value) => (value ?? '').toString().toLowerCase()
+  const normalizeSearch = (value: unknown): string =>
+    (value ?? '').toString().toLowerCase()
 
-  const filterTree = (nodes, keyword) => {
+  const filterTree = (
+    nodes: DictionaryDetailNode[],
+    keyword: string
+  ): DictionaryDetailNode[] => {
     const trimmed = normalizeSearch(keyword).trim()
     if (!trimmed) {
       return nodes
     }
-    const walk = (list) => {
-      const result = []
+    const walk = (list: DictionaryDetailNode[]): DictionaryDetailNode[] => {
+      const result: DictionaryDetailNode[] = []
       for (const node of list) {
         const label = normalizeSearch(node.label)
         const children = Array.isArray(node.children) ? walk(node.children) : []
@@ -286,7 +305,7 @@
         sysDictionaryID: props.sysDictionaryID
       })
       if (res.code === 0) {
-        treeData.value = res.data.list || []
+        treeData.value = res.data as DictionaryDetailNode[]
         applySearch()
       }
     } catch (error) {
@@ -295,7 +314,7 @@
     }
   }
 
-  const rootOption = {
+  const rootOption: DictionaryDetailOption = {
     ID: null,
     label: '无父级（根级）'
   }
@@ -307,7 +326,7 @@
   const type = ref('')
   const drawerFormVisible = ref(false)
 
-  const updateSysDictionaryDetailFunc = async (row) => {
+  const updateSysDictionaryDetailFunc = async (row: DictionaryDetailNode) => {
     drawerForm.value && drawerForm.value.clearValidate()
     const res = await findSysDictionaryDetail({ ID: row.ID })
     type.value = 'update'
@@ -318,14 +337,11 @@
   }
 
   // 添加子节点
-  const addChildNode = (parentNode) => {
+  const addChildNode = (parentNode: DictionaryDetailNode) => {
     console.log(parentNode)
     type.value = 'create'
     formData.value = {
-      label: null,
-      value: null,
-      status: true,
-      sort: null,
+      ...createFormData(),
       parentID: parentNode.ID,
       sysDictionaryID: props.sysDictionaryID
     }
@@ -334,23 +350,16 @@
   }
 
   // 处理父级选择变化
-  const handleParentChange = (value) => {
+  const handleParentChange = (value: number | null) => {
     formData.value.parentID = value
   }
 
   const closeDrawer = () => {
     drawerFormVisible.value = false
-    formData.value = {
-      label: null,
-      value: null,
-      status: true,
-      sort: null,
-      parentID: null,
-      sysDictionaryID: props.sysDictionaryID
-    }
+    formData.value = createFormData()
   }
 
-  const deleteSysDictionaryDetailFunc = async (row) => {
+  const deleteSysDictionaryDetailFunc = async (row: DictionaryDetailNode) => {
     ElMessageBox.confirm('确定要删除吗?', '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
@@ -367,9 +376,9 @@
     })
   }
 
-  const drawerForm = ref(null)
+  const drawerForm = ref<FormInstance>()
   const enterDrawer = async () => {
-    drawerForm.value.validate(async (valid) => {
+    drawerForm.value?.validate(async (valid: boolean) => {
       formData.value.sysDictionaryID = props.sysDictionaryID
       if (!valid) return
       let res
@@ -411,7 +420,7 @@
     // 处理搜索输入框关闭
   }
 
-  const handleInputKeyDown = (e) => {
+  const handleInputKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Enter') {
       applySearch()
     }

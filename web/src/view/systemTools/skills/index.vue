@@ -1294,8 +1294,6 @@
     return options
   })
 
-  const pluginMarketLoginURL = 'https://plugin.gin-vue-admin.com'
-
   const isPluginMarketAuthError = (message) => {
     const msg = (message || '').toString()
     return msg.includes('插件市场登录') || msg.includes('401')
@@ -1303,12 +1301,11 @@
 
   const promptPluginMarketLogin = async () => {
     try {
-      await ElMessageBox.confirm('请先登录插件市场后再下载技能，是否现在前往登录？', '提示', {
-        confirmButtonText: '前往插件市场',
+      await ElMessageBox.confirm('在线扩展服务需要单独配置认证信息，请联系系统管理员。', '提示', {
+        confirmButtonText: '知道了',
         cancelButtonText: '取消',
         type: 'warning'
       })
-      window.open(pluginMarketLoginURL, '_blank')
     } catch (e) {
       // 用户取消时不需要额外提示
     }

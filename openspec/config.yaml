@@ -1,0 +1,26 @@
+schema: spec-driven
+
+context: |
+  Tech stack: Go 1.24 + Gin backend in server/, Vue 3 + Vite + Element Plus frontend in web/.
+  Backend layering follows Router -> API -> Service -> Model; services should not depend on gin.Context.
+  Frontend source is organized under web/src with api, components, view, pinia, router, utils, assets, and style.
+  Go code is formatted with gofmt. Frontend formatting follows web/.prettierrc: 2 spaces, no semicolons, single quotes, LF endings.
+  Validate backend changes with go test ./... from server/. Validate frontend changes with npm run lint and npm run build from web/.
+  Commit messages follow CONTRIBUTING.md: [File Name]: Info about commit. Pull requests target develop.
+
+rules:
+  proposal:
+    - Keep scope explicit across backend, frontend, docs, and generated Swagger artifacts.
+    - Call out API contract changes, database/config changes, and UI-visible behavior.
+  tasks:
+    - Include verification commands for every changed layer.
+    - Separate generated files from hand-written code when both are affected.
+
+operations:
+  apply:
+    guidance:
+      - Preserve unrelated local modifications in this repo.
+      - Update docs/ or aiDoc/ when cross-layer behavior or project conventions change.
+  archive:
+    guidance:
+      - Summarize implemented changes and verification results before archiving.

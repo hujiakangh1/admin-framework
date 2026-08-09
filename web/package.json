@@ -1,6 +1,6 @@
 {
-  "name": "hrms-admin",
-  "version": "1.0.0",
+  "name": "gva-framework-admin",
+  "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "vite --host --mode development",
@@ -8,6 +8,7 @@
     "build": "vite build --mode production",
     "limit-build": "npm install increase-memory-limit-fixbug cross-env -g && npm run fix-memory-limit && node ./limit && npm run build",
     "preview": "vite preview",
+    "typecheck": "vue-tsc --noEmit",
     "fix-memory-limit": "cross-env LIMIT=4096 increase-memory-limit",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix"
@@ -61,6 +62,7 @@
   "devDependencies": {
     "@babel/eslint-parser": "^7.25.1",
     "@eslint/js": "^8.56.0",
+    "@typescript-eslint/parser": "^8.65.0",
     "@unocss/extractor-svelte": "^66.4.2",
     "@unocss/preset-wind3": "^66.4.2",
     "@unocss/vite": "^66.5.0",
@@ -81,10 +83,12 @@
     "globals": "^16.3.0",
     "sass": "^1.78.0",
     "terser": "^5.31.6",
+    "typescript": "^5.7.3",
     "vite": "^6.2.3",
     "vite-check-multiple-dom": "0.2.1",
     "vite-plugin-banner": "^0.8.0",
     "vite-plugin-importer": "^0.2.5",
-    "vite-plugin-vue-devtools": "^7.0.16"
+    "vite-plugin-vue-devtools": "^7.0.16",
+    "vue-tsc": "^2.2.8"
   }
 }

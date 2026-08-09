@@ -341,7 +341,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import {
     createSysDictionary,
     deleteSysDictionary,
@@ -353,12 +353,15 @@
   } from '@/api/sysDictionary' // 此处请自行替换地址
   import { llmAuto } from '@/api/autoCode'
   import WarningBar from '@/components/warningBar/warningBar.vue'
-  import { ref, computed, watch } from 'vue'
+  import { ref, watch } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
+  import type { FormInstance, FormRules } from 'element-plus'
 
   import sysDictionaryDetail from './sysDictionaryDetail.vue'
   import { Edit, Plus, Search, Download, Upload } from '@element-plus/icons-vue'
   import { useAppStore } from '@/pinia'
+  import type { ApiResponse, RecordPayload } from '@/types/api'
+  import type { SysDictionary } from '@/types/dictionary'
 
   defineOptions({
     name: 'SysDictionary'
@@ -366,18 +369,35 @@
 
   const appStore = useAppStore()
 
-  const selectID = ref(0)
+  interface DictionaryRecord extends SysDictionary {
+    ID: number
+    parentID: number | null
+  }
 
-  const formData = ref({
-    name: null,
-    type: null,
+  type LlmResponseData = RecordPayload & { text?: string }
+
+  const getErrorMessage = (error: unknown): string =>
+    error instanceof Error ? error.message : String(error)
+
+  const callLlmAuto = (
+    data: RecordPayload
+  ): Promise<ApiResponse<LlmResponseData>> =>
+    llmAuto(data) as unknown as Promise<ApiResponse<LlmResponseData>>
+
+  const createFormData = (): SysDictionary => ({
+    name: '',
+    type: '',
     status: true,
-    desc: null,
+    desc: '',
     parentID: null
   })
+
+  const selectID = ref<number>(0)
+
+  const formData = ref<SysDictionary>(createFormData())
   const searchName = ref('')
   const showSearchInput = ref(false)
-  const rules = ref({
+  const rules = ref<FormRules<SysDictionary>>({
     name: [
       {
         required: true,
@@ -401,17 +421,17 @@
     ]
   })
 
-  const dictionaryData = ref([])
-  const availableParentDictionaries = ref([])
+  const dictionaryData = ref<DictionaryRecord[]>([])
+  const availableParentDictionaries = ref<DictionaryRecord[]>([])
 
   // 导入相关
   const importDrawerVisible = ref(false)
   const importJsonText = ref('')
   const importing = ref(false)
   const jsonPreviewError = ref('')
-  const jsonPreview = ref(null)
+  const jsonPreview = ref<unknown>(null)
   const isDragging = ref(false)
-  const fileInputRef = ref(null)
+  const fileInputRef = ref<HTMLInputElement>()
 
   // AI 相关
   const aiDialogVisible = ref(false)
@@ -419,7 +439,7 @@
   const aiGenerating = ref(false)
 
   // 图片上传/识别相关
-  const imageFileInputRef = ref(null)
+  const imageFileInputRef = ref<HTMLInputElement>()
   const focused = ref(false)
 
   const handleFocus = () => {
@@ -434,52 +454,49 @@
     imageFileInputRef.value?.click()
   }
 
-  const handlePaste = (event) => {
-    const items = event.clipboardData.items;
-    for (let i = 0; i < items.length; i++) {
-      if (items[i].type.indexOf('image') !== -1) {
-        const file = items[i].getAsFile();
-        const reader = new FileReader();
-        reader.onload =async (e) => {
-          const base64String = e.target.result;
-          const res = await llmAuto({ _file_path: base64String, mode:"dictEye" })
-          if (res.code === 0) {
-            aiPrompt.value = res.data.text
-          }
-        };
-        reader.readAsDataURL(file);
+  const recognizeImage = (file: File) => {
+    const reader = new FileReader()
+    reader.onload = async (event: ProgressEvent<FileReader>) => {
+      const base64String = event.target?.result
+      if (typeof base64String !== 'string') return
+
+      try {
+        const res = await callLlmAuto({ _file_path: base64String, mode: 'dictEye' })
+        if (res.code === 0 && res.data.text) {
+          aiPrompt.value = res.data.text
+        }
+      } catch (error) {
+        ElMessage.error('AI 调用失败: ' + getErrorMessage(error))
       }
     }
-  };
+    reader.readAsDataURL(file)
+  }
 
-  const eyeFunc = async () => {
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'image/*';
-
-    input.onchange = (event) => {
-      const file = event.target.files[0];
-      if (file) {
-        const reader = new FileReader();
-        reader.onload = async (e) => {
-          const base64String = e.target.result;
-
-          const res = await llmAuto({ _file_path: base64String, mode:"dictEye" })
-          if (res.code === 0) {
-            aiPrompt.value = res.data.text
-          }
-        };
-        reader.readAsDataURL(file);
+  const handlePaste = (event: ClipboardEvent) => {
+    const items = event.clipboardData?.items ?? []
+    for (const item of items) {
+      if (item.type.includes('image')) {
+        const file = item.getAsFile()
+        if (file) recognizeImage(file)
       }
-    };
+    }
+  }
 
-    input.click();
+  const handleImageSelect = (event: Event) => {
+    const input = event.target as HTMLInputElement
+    const file = input.files?.[0]
+    if (file) recognizeImage(file)
+    input.value = ''
+  }
+
+  const eyeFunc = () => {
+    triggerImageSelect()
   }
 
 
 
   // 监听JSON文本变化，实时预览
-  watch(importJsonText, (newVal) => {
+  watch(importJsonText, (newVal: string) => {
     if (!newVal.trim()) {
       jsonPreview.value = null
       jsonPreviewError.value = ''
@@ -488,27 +505,22 @@
     try {
       jsonPreview.value = JSON.parse(newVal)
       jsonPreviewError.value = ''
-    } catch (e) {
-      jsonPreviewError.value = 'JSON格式错误: ' + e.message
+    } catch (error) {
+      jsonPreviewError.value = 'JSON格式错误: ' + getErrorMessage(error)
       jsonPreview.value = null
     }
   })
 
-  // 格式化JSON预览
-  const jsonPreviewFormatted = computed(() => {
-    if (!jsonPreview.value) return ''
-    return JSON.stringify(jsonPreview.value, null, 2)
-  })
-
-
   // 查询
   const getTableData = async () => {
     const res = await getSysDictionaryList({
-      name: searchName.value.trim()
+      name: searchName.value.trim(),
+      page: 1,
+      pageSize: 1000
     })
     if (res.code === 0) {
-      dictionaryData.value = res.data
-      selectID.value = res.data[0].ID
+      dictionaryData.value = res.data.list as DictionaryRecord[]
+      selectID.value = dictionaryData.value[0]?.ID ?? 0
       // 更新可选父级字典列表
       updateAvailableParentDictionaries()
     }
@@ -517,12 +529,13 @@
   // 更新可选父级字典列表
   const updateAvailableParentDictionaries = () => {
     // 如果是编辑模式，排除当前字典及其子字典
-    if (type.value === 'update' && formData.value.ID) {
+    const currentDictionaryId = formData.value.ID
+    if (type.value === 'update' && currentDictionaryId) {
       availableParentDictionaries.value = dictionaryData.value.filter(
         (dict) => {
           return (
-            dict.ID !== formData.value.ID &&
-            !isChildDictionary(dict.ID, formData.value.ID)
+            dict.ID !== currentDictionaryId &&
+            !isChildDictionary(dict.ID, currentDictionaryId)
           )
         }
       )
@@ -533,7 +546,7 @@
   }
 
   // 检查是否为子字典（防止循环引用）
-  const isChildDictionary = (dictId, parentId) => {
+  const isChildDictionary = (dictId: number, parentId: number) => {
     const dict = dictionaryData.value.find((d) => d.ID === dictId)
     if (!dict || !dict.parentID) return false
     if (dict.parentID === parentId) return true
@@ -542,13 +555,13 @@
 
   getTableData()
 
-  const toDetail = (row) => {
+  const toDetail = (row: DictionaryRecord) => {
     selectID.value = row.ID
   }
 
   const drawerFormVisible = ref(false)
-  const type = ref('')
-  const updateSysDictionaryFunc = async (row) => {
+  const type = ref<'create' | 'update' | ''>('')
+  const updateSysDictionaryFunc = async (row: DictionaryRecord) => {
     const res = await findSysDictionary({ ID: row.ID, status: row.status })
     type.value = 'update'
     if (res.code === 0) {
@@ -560,15 +573,9 @@
   }
   const closeDrawer = () => {
     drawerFormVisible.value = false
-    formData.value = {
-      name: null,
-      type: null,
-      status: true,
-      desc: null,
-      parentID: null
-    }
+    formData.value = createFormData()
   }
-  const deleteSysDictionaryFunc = async (row) => {
+  const deleteSysDictionaryFunc = async (row: DictionaryRecord) => {
     ElMessageBox.confirm('确定要删除吗?', '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
@@ -585,9 +592,9 @@
     })
   }
 
-  const drawerForm = ref(null)
+  const drawerForm = ref<FormInstance>()
   const enterDrawer = async () => {
-    drawerForm.value.validate(async (valid) => {
+    drawerForm.value?.validate(async (valid: boolean) => {
       if (!valid) return
       let res
       switch (type.value) {
@@ -631,14 +638,14 @@
     showSearchInput.value = true
   }
 
-  const handleInputKeyDown = (e) => {
+  const handleInputKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Enter' && searchName.value.trim() !== '') {
       getTableData()
     }
   }
 
   // 导出字典
-  const exportDictionary = async (row) => {
+  const exportDictionary = async (row: DictionaryRecord) => {
     try {
       const res = await exportSysDictionary({ ID: row.ID })
       if (res.code === 0) {
@@ -656,7 +663,7 @@
         ElMessage.success('导出成功')
       }
     } catch (error) {
-      ElMessage.error('导出失败: ' + error.message)
+      ElMessage.error('导出失败: ' + getErrorMessage(error))
     }
   }
 
@@ -679,21 +686,23 @@
   }
 
   // 处理拖拽进入
-  const handleDragOver = (e) => {
+  const handleDragOver = (_event: DragEvent) => {
     isDragging.value = true
   }
 
   // 处理拖拽离开
-  const handleDragLeave = (e) => {
+  const handleDragLeave = (_event: DragEvent) => {
     isDragging.value = false
   }
   // 处理文件拖拽
-  const handleDrop = (e) => {
+  const handleDrop = (e: DragEvent) => {
     isDragging.value = false
-    const files = e.dataTransfer.files
+    const files = e.dataTransfer?.files
+    if (!files) return
     if (files.length === 0) return
 
     const file = files[0]
+    if (!file) return
     readJsonFile(file)
   }
 
@@ -703,19 +712,22 @@
   }
 
   // 处理文件选择
-  const handleFileSelect = (e) => {
-    const files = e.target.files
+  const handleFileSelect = (e: Event) => {
+    const input = e.target as HTMLInputElement
+    const files = input.files
+    if (!files) return
     if (files.length === 0) return
 
     const file = files[0]
+    if (!file) return
     readJsonFile(file)
     
     // 清空input，以便可以重复选择同一文件
-    e.target.value = ''
+    input.value = ''
   }
 
   // 读取JSON文件
-  const readJsonFile = (file) => {
+  const readJsonFile = (file: File) => {
     // 检查文件类型
     if (!file.name.endsWith('.json')) {
       ElMessage.warning('请上传 JSON 文件')
@@ -724,10 +736,11 @@
 
     // 读取文件内容
     const reader = new FileReader()
-    reader.onload = (event) => {
+    reader.onload = (event: ProgressEvent<FileReader>) => {
       try {
-        const content = event.target.result
+        const content = event.target?.result
         // 验证是否为有效的 JSON
+        if (typeof content !== 'string') throw new Error('Invalid file content')
         JSON.parse(content)
         importJsonText.value = content
         ElMessage.success('文件读取成功')
@@ -762,7 +775,7 @@
         getTableData()
       }
     } catch (error) {
-      ElMessage.error('导入失败: ' + error.message)
+      ElMessage.error('导入失败: ' + getErrorMessage(error))
     } finally {
       importing.value = false
     }
@@ -788,7 +801,7 @@
     }
     try {
       aiGenerating.value = true
-      const aiRes = await llmAuto({
+      const aiRes = await callLlmAuto({
         prompt: aiPrompt.value,
         mode: 'dict'
       })
@@ -805,12 +818,12 @@
           jsonPreviewError.value = ''
           importDrawerVisible.value = true
           closeAiDialog()
-        } catch (e) {
-          ElMessage.error('处理 AI 返回结果失败: ' + (e.message || e))
+        } catch (error) {
+          ElMessage.error('处理 AI 返回结果失败: ' + getErrorMessage(error))
         }
       } 
-    } catch (err) {
-      ElMessage.error('AI 调用失败: ' + (err.message || err))
+    } catch (error) {
+      ElMessage.error('AI 调用失败: ' + getErrorMessage(error))
     } finally {
       aiGenerating.value = false
     }

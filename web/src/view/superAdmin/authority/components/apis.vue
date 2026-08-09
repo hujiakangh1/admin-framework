@@ -46,24 +46,44 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import { getAllApis } from '@/api/api'
   import { UpdateCasbin, getPolicyPathByAuthorityId } from '@/api/casbin'
   import { ref, watch } from 'vue'
   import { ElMessage } from 'element-plus'
+  import type { ApiResponse } from '@/types/api'
 
   defineOptions({
     name: 'Apis'
   })
 
-  const props = defineProps({
-    row: {
-      default: function () {
-        return {}
-      },
-      type: Object
-    }
-  })
+  interface AuthorityRow {
+    authorityId: number | string
+    [key: string]: unknown
+  }
+
+  interface ApiItem {
+    ID?: number | string
+    apiGroup: string
+    description: string
+    path: string
+    method: string
+    onlyId?: string
+    [key: string]: unknown
+  }
+
+  interface ApiGroup {
+    ID: string
+    description: string
+    children: ApiItem[]
+  }
+
+  interface ApiTree {
+    getCheckedNodes(_leafOnly?: boolean): ApiItem[]
+    filter(_value: string): void
+  }
+
+  const props = defineProps<{ row: AuthorityRow }>()
 
   const apiDefaultProps = ref({
     children: 'children',
@@ -71,9 +91,9 @@
   })
   const filterTextName = ref('')
   const filterTextPath = ref('')
-  const apiTreeData = ref([])
-  const apiTreeIds = ref([])
-  const activeUserId = ref('')
+  const apiTreeData = ref<ApiGroup[]>([])
+  const apiTreeIds = ref<string[]>([])
+  const activeUserId = ref<number | string>('')
   const init = async () => {
     const res2 = await getAllApis()
     const apis = res2.data.apis
@@ -85,7 +105,7 @@
     activeUserId.value = props.row.authorityId
     apiTreeIds.value = []
     res.data.paths &&
-      res.data.paths.forEach((item) => {
+      res.data.paths.forEach((item: { path: string; method: string }) => {
         apiTreeIds.value.push('p:' + item.path + 'm:' + item.method)
       })
   }
@@ -102,18 +122,17 @@
   }
 
   // 创建api树方法
-  const buildApiTree = (apis) => {
-    const apiObj = {}
-    apis &&
-      apis.forEach((item) => {
+  const buildApiTree = (apis: ApiItem[]) => {
+    const apiObj: Record<string, ApiItem[]> = {}
+    apis.forEach((item) => {
         item.onlyId = 'p:' + item.path + 'm:' + item.method
         if (Object.prototype.hasOwnProperty.call(apiObj, item.apiGroup)) {
           apiObj[item.apiGroup].push(item)
         } else {
           Object.assign(apiObj, { [item.apiGroup]: [item] })
         }
-      })
-    const apiTree = []
+    })
+    const apiTree: ApiGroup[] = []
     for (const key in apiObj) {
       const treeNode = {
         ID: key,
@@ -126,22 +145,21 @@
   }
 
   // 关联关系确定
-  const apiTree = ref(null)
+  const apiTree = ref<ApiTree>()
   const authApiEnter = async () => {
-    const checkArr = apiTree.value.getCheckedNodes(true)
-    var casbinInfos = []
-    checkArr &&
-      checkArr.forEach((item) => {
-        var casbinInfo = {
+    const checkArr = apiTree.value?.getCheckedNodes(true) ?? []
+    const casbinInfos: Array<{ path: string; method: string }> = []
+    checkArr.forEach((item) => {
+        const casbinInfo = {
           path: item.path,
           method: item.method
         }
         casbinInfos.push(casbinInfo)
-      })
-    const res = await UpdateCasbin({
+    })
+    const res = (await UpdateCasbin({
       authorityId: activeUserId.value,
       casbinInfos
-    })
+    })) as unknown as ApiResponse
     if (res.code === 0) {
       ElMessage({ type: 'success', message: 'api设置成功' })
     }
@@ -152,7 +170,7 @@
     enterAndNext
   })
 
-  const filterNode = (value, data) => {
+  const filterNode = (value: string, data: ApiItem | ApiGroup) => {
     if (!filterTextName.value && !filterTextPath.value) return true
     let matchesName, matchesPath
     if (!filterTextName.value) {
@@ -164,11 +182,11 @@
     if (!filterTextPath.value) {
       matchesPath = true
     } else {
-      matchesPath = data.path && data.path.includes(filterTextPath.value)
+      matchesPath = 'path' in data && data.path.includes(filterTextPath.value)
     }
     return matchesName && matchesPath
   }
   watch([filterTextName, filterTextPath], () => {
-    apiTree.value.filter('')
+    apiTree.value?.filter('')
   })
 </script>

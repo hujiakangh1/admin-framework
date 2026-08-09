@@ -74,9 +74,9 @@ export default {
     captchaLengthError: 'Please enter at least {length} digits',
     fillForm: 'Please fill in the login form correctly',
     dbAlreadyConfigured: 'Database already configured, cannot initialize',
-    systemTitle: 'Runto Group Digital Management Platform',
-    systemSubtitle: 'Runto Group Digital Management Platform',
-    welcome: 'Welcome to Runto Management System'
+    systemTitle: 'GVA Framework Admin',
+    systemSubtitle: 'Full-stack development framework',
+    welcome: 'Welcome to GVA Framework Admin'
   },
   dashboard: {
     welcome: 'Welcome back, start today\'s coding',
