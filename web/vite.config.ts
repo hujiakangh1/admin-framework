@@ -100,7 +100,6 @@ export default defineConfig(({ mode }) => {
               // sfc-loader 运行时拖了整套 Babel 编译链，单独成块，仅代码预览页按需加载
               return 'vendor-sfc-loader'
             }
-            if (pkg.startsWith('@vue-office/')) return 'vendor-office'
             if (pkg === 'element-plus' || pkg.startsWith('@element-plus/')) {
               return 'vendor-element-plus'
             }
