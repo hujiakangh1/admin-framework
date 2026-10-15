@@ -13,5 +13,8 @@ func holder(routers ...*gin.RouterGroup) {
 
 func initBizRouter(routers ...*gin.RouterGroup) {
 	holder(routers...)
+	if len(routers) > 0 {
+		router.RouterGroupApp.Integration.InitKingdeeLingxingRouter(routers[0])
+	}
 
 }
