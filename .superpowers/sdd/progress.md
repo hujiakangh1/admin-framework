@@ -1,1 +1,16 @@
-Task 1: complete (no git commits; review clean; go test ./config ./core ./initialize passed)
+# Kingdee Lingxing Sync SDD Progress
+
+Plan: docs/superpowers/plans/2026-08-19-kingdee-lingxing-sync.md
+
+Task 1: complete (no git commits; review clean; tests: go test ./service/integration -run TestIntegrationModelsMigrate -count=1 && go test ./model/integration -count=1)
+Task 2: complete (no git commits; review clean; tests: go test ./service/integration -run 'TestSecretCodec|TestMaskSecret' -count=1 && go test ./model/integration/... ./service/integration -count=1)
+Task 3: complete (no git commits; review clean after fix; tests: go test ./service/integration -run 'TestSetDefaultConfig|TestSaveConfig|TestConcurrent' -count=1 && go test ./service/integration -count=1)
+Task 4: complete (no git commits; review approved; tests: go test ./service/integration -run 'TestFindRequiredMapping|TestUpsertWarehouseMapping' -count=1 && go test ./service/integration -count=1; minor notes deferred: concurrent warehouse upsert and SaveMapping partial update safety)
+Task 5: complete (no git commits; review approved after fixes; tests: focused Task 5 state tests && go test ./service/integration -count=1; fixes: DB-conflict idempotency, conditional state claims, atomic retry count, SQL-monotonic cursor advancement, deterministic retry ordering)
+Task 6: complete (no git commits; review approved; tests: go test ./service/integration -run TestConnectorTypesCompile -count=1 && go test ./service/integration -count=1 && go test ./service/integration/connectors/... -count=1)
+Task 7: complete (no git commits; review approved after fixes; tests: go test ./service/integration -run 'TestRunSalesOrderSync|TestGetOrCreateRecord|TestBuildIdempotencyKey' -count=1 && go test ./service/integration -count=1; fixes: cursor not advanced on failed batch, profile-scoped idempotency, propagated state persistence errors, finalized run on cursor failure, claim conflicts skipped)
+Task 8: complete (no git commits; main-session review approved after fix; tests: go test ./service/integration -run TestRunWarehouseSync -count=1 && go test ./service/integration -count=1; fix: persist warehouse mapping before marking record success)
+Task 9: complete (no git commits; main-session review approved; tests: go test ./service/integration -run 'TestRunMaterialSync|TestUpsertMaterialMapping|TestFindRequiredMapping' -count=1 && go test ./service/integration -count=1; note: material mapping persisted before record success)
+Task 10: complete (no git commits; main-session review approved after fix; tests: go test ./service/integration -run 'TestRetryServiceListsDueRecords|TestRetryServiceCountsMaterialRecords' -count=1 && go test ./service/integration -count=1 && go test ./initialize -count=1; fix: material retry summary count)
+Task 11: complete (no git commits; main-session review approved; tests: go test ./api/v1/integration -run TestHealthlessRouterRegistersConfigListRoute -count=1 && go test ./model/integration ./service/integration ./api/v1/integration ./router/integration -count=1; note: manual sync/retry/log endpoints are milestone placeholders per brief)
+Task 12: complete (no git commits; main-session review approved; docs placeholder scan passed; tests: go test ./model/integration ./service/integration ./api/v1/integration ./router/integration -count=1)

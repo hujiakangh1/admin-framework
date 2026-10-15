@@ -3,6 +3,7 @@ package initialize
 import (
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/example"
+	"github.com/flipped-aurora/gin-vue-admin/server/model/integration"
 )
 
 func bizModel() error {
@@ -13,6 +14,11 @@ func bizModel() error {
 		example.ExaFileChunk{},
 
 		example.ExaAttachmentCategory{},
+		integration.KingdeeLingxingConfig{},
+		integration.KingdeeLingxingMapping{},
+		integration.KingdeeLingxingCursor{},
+		integration.KingdeeLingxingRecord{},
+		integration.KingdeeLingxingRunLog{},
 	)
 	if err != nil {
 		return err
