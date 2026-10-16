@@ -58,6 +58,11 @@ export default defineConfig(({ mode }) => {
       open: true,
       port: Number(env.VITE_CLI_PORT),
       proxy: {
+        // swagger 文档由后端服务提供，前端页面里的 /swagger 相对路径统一代理到后端
+        '/swagger': {
+          target: `${env.VITE_BASE_PATH}:${env.VITE_SERVER_PORT}/`,
+          changeOrigin: true
+        },
         [env.VITE_BASE_API]: {
           target: `${env.VITE_BASE_PATH}:${env.VITE_SERVER_PORT}/`,
           changeOrigin: true,
