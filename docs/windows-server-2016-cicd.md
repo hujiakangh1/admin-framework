@@ -1,0 +1,338 @@
+# Windows Server 2016 类 CI/CD 部署说明
+
+本文档描述 GVA（Go + Gin / Vue 3 + Vite）项目在单台 Windows Server 2016 上的
+自动化构建、发布、健康检查与回滚体系。**不使用 Docker，不使用 Redis。**
+
+---
+
+## 1. 架构总览
+
+```
+Gitee master 提交
+   │
+   │  Jenkins SCM Poll（H/5 * * * *，仅 Commit 变化时构建）
+   ▼
+Jenkins（本机，仅监听 127.0.0.1:8080）
+   ├─ Checkout                 拉取精确 Commit，校验工作区干净
+   ├─ Backend Dependency/Test  go mod download + go test ./...
+   ├─ Frontend Lint/Build      pnpm install --frozen-lockfile + lint + typecheck + build
+   ├─ Backend Build            go build -trimpath（windows/amd64）
+   ├─ Package Artifact         生成不可变 release 包 + build-info.json
+   ├─ Production Deployment    备份数据库 → 落盘 → 停服 → 切换 current → 启服
+   ├─ Health Check             分层健康校验
+   └─ Rollback（失败路径）      自动切回上一版本
+   ▼
+D:\gva\app\current  ──(junction)──►  D:\gva\releases\<version>
+   ├─ server\gva-server.exe    Windows 服务 gva-server（WinSW）
+   └─ web\                     IIS 站点 gva-production 静态根目录
+   ▼
+IIS ── 443 (HTTPS) ──► 静态 SPA
+    └─ /api/*  ──反向代理──►  http://127.0.0.1:8888  (Go 后端)
+```
+
+---
+
+## 2. 目录结构
+
+```
+D:\gva\
+├─ app\current\            指向当前发布版本的 junction
+├─ releases\<version>\     不可变发布目录，版本号 YYYYMMDD-HHMMSS-<Build>-<ShortSHA>
+├─ artifacts\records\      发布审计记录（JSON，不含任何密钥）
+├─ workspace\              Jenkins 工作区、构建缓存、pnpm store
+├─ data\
+│  ├─ config\              生产配置（svc-gva 只读）
+│  ├─ uploads\             用户上传（持久化，不随发布切换）
+│  ├─ logs\                应用与 MySQL 日志
+│  ├─ mysql\               MySQL 数据目录
+│  └─ backups\
+│     ├─ mysql\            数据库备份 *.sql.gz
+│     └─ releases\         发布备份
+├─ scripts\                deploy / rollback / health-check / backup-mysql / cleanup-releases
+├─ service\                WinSW 包装器与 XML
+├─ tools\                  go / jdk / pnpm（不加入系统 PATH）
+└─ .secrets\               凭据文件（仅 Administrators + SYSTEM；见下）
+```
+
+**关键约束**：`uploads`、`logs`、`config`、`mysql` 位于 `data\` 下，**不会**因发布切换被覆盖或删除。
+release 包内不含上述任何内容，也不含密码、密钥、`node_modules`、Git 历史。
+
+---
+
+## 3. 账户与权限
+
+| 账户 | 用途 | 权限 |
+| --- | --- | --- |
+| `CLOUDSVR\svc-jenkins` | Jenkins 服务运行身份 | 非管理员；releases/artifacts/workspace 修改，app 修改（切换 junction），scripts/service/tools 读取 |
+| `CLOUDSVR\svc-gva` | gva-server 服务运行身份 | 非管理员；releases/app 读取执行，uploads/logs 修改，config 只读 |
+| `NT SERVICE\MySQL84` | MySQL 服务运行身份 | 受限虚拟账户；仅数据目录与 MySQL 日志目录 |
+| `gva_app@localhost` | 应用连接数据库 | 仅 `gva_framework_prod.*` 的 DML/DDL，仅本机 |
+| `gva_backup@localhost` | mysqldump 备份 | 仅 `SELECT, LOCK TABLES, SHOW VIEW, EVENT, TRIGGER` + 全局 `SHOW_ROUTINE` |
+| `IIS AppPool\gva-production` | IIS 匿名访问静态资源 | 仅 releases/app 只读执行 |
+
+**凭据文件**（`D:\gva\.secrets\`，ACL：Administrators + SYSTEM 完全控制）：
+
+| 文件 | 内容 | 额外可读 |
+| --- | --- | --- |
+| `mysql-root.cnf` | MySQL root（仅运维） | 无 |
+| `mysql-app.cnf` | `gva_app` 连接凭据 | svc-jenkins 只读 |
+| `mysql-backup.cnf` | `gva_backup` 备份凭据 | svc-jenkins 只读 |
+| `mysql-app.json` | 应用账号元数据（用于生成生产配置） | svc-jenkins 只读 |
+| `ssh\gitee_deploy_ed25519` | Gitee Deploy Key 私钥 | 无（导入 Jenkins Credentials 后应轮换） |
+| `bootstrap-credentials.txt` | svc-jenkins / svc-gva 初始密码 | 无 |
+
+> **运维要求**：`bootstrap-credentials.txt` 中的密码在 Jenkins 与 Windows 服务配置完成后应立即轮换，
+> 并删除该文件。所有凭据文件均不得提交到 Git、粘贴到工单或写入发布报告。
+
+---
+
+## 4. 生产配置
+
+配置文件：`D:\gva\data\config\config.production.yaml`（由 `deploy/config/config.production.yaml.template` 生成）
+
+配置加载优先级（`server/core/viper.go`）：
+`-c <路径>` 命令行参数 **>** `GVA_CONFIG` 环境变量 **>** Gin 模式默认文件名。
+
+本部署通过 WinSW 启动参数显式传入 `-c`，不依赖当前工作目录或环境变量。
+
+强制项：
+
+| 键 | 值 | 原因 |
+| --- | --- | --- |
+| `system.enable-initdb` | `false` | 生产禁止自动初始化 |
+| `system.disable-auto-migrate` | `true` | 生产禁止自动迁移 |
+| `system.enable-swagger` | `false` | 不暴露接口文档 |
+| `system.enable-cors` | `false` | 前后端同源，无需跨域 |
+| `system.use-redis` | `false` | 本环境未安装 Redis |
+| `system.use-multipoint` | `false` | 不启用多点登录 |
+| `mysql.path` / `port` | `127.0.0.1` / `3306` | 仅本机 |
+| `mysql.username` | `gva_app` | 不使用 root |
+| `local.path` / `store-path` | `D:/gva/data/uploads` | 持久化，位于 release 之外 |
+| `zap.director` | `D:/gva/data/logs/app` | 持久化日志 |
+| `zap.retention-day` | `30` | 日志保留期，避免无限增长 |
+
+---
+
+## 5. 数据库
+
+- 版本：MySQL 8.4 LTS（社区版）
+- 数据目录：`D:\gva\data\mysql`
+- 监听：`127.0.0.1:3306`（不对公网开放）
+- 库：`gva_framework_prod`，`utf8mb4` / `utf8mb4_general_ci`，InnoDB
+- 首次建表：因生产禁用自动迁移，需按选定方案导入结构（见交付报告）
+
+### 备份
+
+```
+scripts\backup-mysql.ps1 -Reason daily
+scripts\backup-mysql.ps1 -Reason predeploy
+```
+
+- 全量逻辑备份，`--single-transaction --routines --triggers --events`
+- 输出 `D:\gva\data\backups\mysql\<db>_<yyyyMMdd-HHmmss>_<reason>.sql.gz`
+- 校验：返回码 0 + 文件存在 + 非空 + gzip 可重新打开并读出字节
+- 保留：日备 30 天、周备 12 份、部署前备份 20 份（且至少保留 5 份）
+
+### 恢复
+
+```powershell
+# 1) 解压
+$in  = [IO.File]::OpenRead('D:\gva\data\backups\mysql\<file>.sql.gz')
+$out = [IO.File]::Create('D:\gva\_restore.sql')
+$gz  = New-Object IO.Compression.GZipStream($in, [IO.Compression.CompressionMode]::Decompress)
+$gz.CopyTo($out); $gz.Dispose(); $out.Dispose(); $in.Dispose()
+
+# 2) 导入（先停服，避免写入冲突）
+Stop-Service gva-server
+& 'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe' --defaults-extra-file=D:\gva\.secrets\mysql-root.cnf gva_framework_prod < D:\gva\_restore.sql
+Start-Service gva-server
+```
+
+> 生产环境不允许由普通发布自动执行数据库迁移。如需迁移，必须先备份、先说明兼容性、先获得确认。
+
+---
+
+## 6. IIS
+
+| 项目 | 值 |
+| --- | --- |
+| 站点 | `gva-production`（站点 ID 3） |
+| 应用池 | `gva-production`，无托管代码，`AlwaysRunning`，无空闲超时、无定期回收 |
+| 物理路径 | `D:\gva\app\current\web` |
+| 绑定 | `http/*:80:go.antcycle.co`、`https/*:443:go.antcycle.co`（SNI） |
+| 匿名身份 | 应用池标识（`userName` 为空），不使用共享的 IUSR |
+| 目录浏览 | 关闭 |
+
+`web.config` 规则顺序：
+
+1. `ACME-Exempt` — 放行 `/.well-known/acme-challenge/`，不参与跳转
+2. `HTTP-to-HTTPS` — 301 跳转
+3. `Api-Proxy` — `/api/(.*)` → `http://127.0.0.1:8888/{R:1}`，并注入
+   `X-Forwarded-Host`、`X-Forwarded-Proto`（`X-Forwarded-For` 由 ARR 自动添加）
+4. `SPA-Fallback` — 非文件、非目录、非 `/api` 请求回退到 `/index.html`
+
+出站规则：`/assets/*` 设置 `Cache-Control: public, max-age=31536000, immutable`；
+HTML 入口设置 `no-cache, no-store, must-revalidate`。
+
+### 关于 ARR 全局配置（重要设计决策）
+
+本机的 `system.webServer/proxy` 节在 applicationHost 级别被锁定，且与既有站点
+`EKSBASE`、`CSD` 共用。因此**未修改全局 ARR 配置**（包括 `preserveHostHeader`），
+以保证既有站点行为零变化。原始 Host 与协议改为通过 `X-Forwarded-Host` /
+`X-Forwarded-Proto` 传递给后端。
+
+---
+
+## 7. Go 服务
+
+- 服务名：`gva-server`
+- 包装器：WinSW 2.12.0（`D:\gva\service\gva-server-service.exe`）
+- 可执行文件：`D:\gva\app\current\server\gva-server.exe`（经 junction，随发布切换）
+- 启动参数：`-c "D:\gva\data\config\config.production.yaml"`
+- 工作目录：`D:\gva\app\current\server`
+- 日志：应用 `D:\gva\data\logs\app`；包装器 `D:\gva\data\logs\service`
+- 启动类型：自动；失败重启 3 次（10s / 20s / 30s，1 小时无故障后重置计数）
+- 服务身份：`CLOUDSVR\svc-gva`
+
+> XML 中**故意不含** `<serviceaccount>`，避免密码落入可读文件；服务身份在安装后单独设置。
+> 重新执行 `gva-server-service.exe install` 会把身份重置为 LocalSystem，因此必须通过
+> `scripts/install-service.ps1` 安装。
+
+---
+
+## 8. Jenkins
+
+| 项目 | 值 |
+| --- | --- |
+| 访问入口 | `http://127.0.0.1:8080/`（仅本机） |
+| 服务身份 | `CLOUDSVR\svc-jenkins` |
+| Job 名称 | `gva-production-pipeline` |
+| SCM Poll | `H/5 * * * *`（仅 Commit 变化时构建） |
+| 发布分支 | `master` |
+| 并发 | `disableConcurrentBuilds()`，同环境仅 1 条流水线 |
+| 构建保留 | 最近 30 次 / 90 天 |
+| 工具路径 | Go `D:\gva\tools\go\bin`、pnpm `D:\gva\tools\pnpm`、Git `C:\Program Files\Git\cmd` |
+
+### Credentials（仅名称，值不入库）
+
+| ID | 类型 | 用途 |
+| --- | --- | --- |
+| `gitee-ssh-deploy-key` | SSH Username with private key | 拉取仓库 |
+| `svc-gva-password` | Secret text | 服务身份（安装时使用） |
+| `smtp-notify` | Username with password | 构建通知（待提供） |
+
+### 手动回滚入口
+
+参数化构建：
+
+```
+ACTION          = rollback
+TARGET_VERSION  = <release 版本号>   # 留空则回滚到上一版本
+```
+
+### 后端测试门禁与豁免
+
+流水线使用 `go test` 作为门禁，但**逐包豁免**而非整体关闭：
+
+- 豁免清单：`deploy/ci/test-exclusions.txt`
+- 格式：`<包路径> # <原因> # review-by <YYYY-MM-DD>`
+- 每次构建都会打印被豁免的包；超过 `review-by` 日期会打印 `OVERDUE` 提示
+- 若全部包都被豁免，流水线**主动失败**，避免门禁形同虚设
+
+当前豁免项：`server/utils/ast`（仓库既有的 `Import.Injection` panic，与部署无关）。
+
+---
+
+## 9. 首次建表（一次性）
+
+生产配置固定 `enable-initdb: false` 与 `disable-auto-migrate: true`，因此正常发布**不会**建表。
+首次建表通过一次性受控脚本完成：
+
+```powershell
+D:\gva\scripts\init-schema.ps1 `
+  -ServerExe D:\gva\workspace\build\bin\gva-server.exe `
+  -WorkingDirectory D:\gva\workspace\build\server
+```
+
+脚本行为：
+
+1. 读取现有表清单；若已有表则**拒绝执行**（除非显式 `-Force`）
+2. 先做一次全量数据库备份，失败即中止
+3. 在**临时配置副本**中把 `disable-auto-migrate` 改为 `false`，该副本 ACL 仅 Administrators 可读
+4. 用该副本启动后端，限定时间窗口让迁移完成，然后结束进程
+5. 删除临时配置（生产配置**始终未被修改**，脚本末尾会再次断言这一点）
+6. 校验实际建表数量，并写入审计记录
+
+> 这是部署计划中的"方案 B"。仅可在空库或刻意重建时执行。
+
+---
+
+## 9. 发布与回滚
+
+### 发布
+
+```powershell
+D:\gva\scripts\deploy.ps1 `
+  -ReleaseVersion 20261017-013000-42-abc12345 `
+  -ArtifactDir   D:\gva\workspace\stage\20261017-013000-42-abc12345 `
+  -BuildNumber 42 -GitCommit <sha> -GitBranch master
+```
+
+失败时脚本自动回滚到上一版本并返回非零退出码。
+
+### 回滚
+
+```powershell
+# 回滚到上一版本
+D:\gva\scripts\rollback.ps1 -UsePrevious
+
+# 回滚到指定版本
+D:\gva\scripts\rollback.ps1 -TargetVersion 20261016-120000-40-deadbeef
+```
+
+版本先后顺序按 `D:\gva\releases` 下目录的创建时间判定（每次发布只新建一个目录）。
+
+### 保留策略
+
+```powershell
+D:\gva\scripts\cleanup-releases.ps1 -KeepReleases 8
+```
+
+**永不删除**：当前版本、上一版本、最近 8 个版本。
+
+---
+
+## 10. 健康检查
+
+```powershell
+D:\gva\scripts\health-check.ps1 -ExpectedVersion <version> -PublicHostName go.antcycle.co
+```
+
+分层校验（任一层失败即视为不健康，退出码 1）：
+
+| 层 | 检查 |
+| --- | --- |
+| 服务 | `gva-server` 状态为 Running |
+| 端口 | `127.0.0.1:8888` 正在监听 |
+| 后端 | `GET http://127.0.0.1:8888/health` 返回 200 且响应体为 `ok` |
+| 进程 | 运行中的 `gva-server.exe` 属于当前 release |
+| IIS 静态 | `GET /`（Host: go.antcycle.co）返回 200 且为 SPA 页面 |
+| 反向代理 | `GET /api/health` 返回 200 且响应体为 `ok` |
+| 数据库 | `3306` 可达，且应用账号可执行 `SELECT 1` |
+| 版本 | `build-info.json` 与流水线版本一致 |
+
+**HTTP 404 一律判定为不健康**，不会误判为通过。
+
+---
+
+## 11. 已知偏差与待办
+
+| 项 | 状态 | 说明 |
+| --- | --- | --- |
+| TLS 证书 | **待替换** | 当前为临时自签名证书，上线前必须替换为 `go.antcycle.co` 的正式证书 |
+| 仓库 `server/go.sum` | 缺失 | 仓库未跟踪 `go.sum`；流水线在构建副本中生成，不修改检出的工作区 |
+| MySQL 8.0 | 已改为 8.4 LTS | 需求原指定 8.0，但 8.0 已于 2026-04 EOL |
+| Node.js 20 | 已改为 24 LTS | Node 20 已于 2026-04-30 EOL |
+| Jenkins JDK | Temurin 21 | 原 Java 17 已不被当前 Jenkins LTS 支持 |
+| 邮件通知 | 待配置 | 需提供 SMTP 服务器、端口、发件账号与加密方式 |
+| 首次建表 | 待确认方案 | 生产禁用自动迁移，需导入结构 |
