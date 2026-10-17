@@ -180,7 +180,7 @@ try {
         Start-GvaService
     } catch {
         Fail-Deploy 'switch-or-start' $_.Exception.Message
-        if ($switched -and $previousTarget) {
+        if ($previousTarget) {
             Write-Warn2 'restoring previous release after switch/start failure'
             try {
                 Stop-GvaService

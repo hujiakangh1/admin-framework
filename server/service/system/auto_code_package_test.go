@@ -2,13 +2,37 @@ package system
 
 import (
 	"context"
-	"reflect"
+	"path/filepath"
+	"runtime"
 	"testing"
 
+	"github.com/flipped-aurora/gin-vue-admin/server/config"
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	model "github.com/flipped-aurora/gin-vue-admin/server/model/system"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/system/request"
 )
+
+func setupAutoCodeTestConfig(t *testing.T) {
+	t.Helper()
+	_, file, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("无法定位测试文件")
+	}
+	root, err := filepath.Abs(filepath.Join(filepath.Dir(file), "../../.."))
+	if err != nil {
+		t.Fatalf("定位仓库根目录失败: %v", err)
+	}
+	previous := global.GVA_CONFIG.AutoCode
+	t.Cleanup(func() {
+		global.GVA_CONFIG.AutoCode = previous
+	})
+	global.GVA_CONFIG.AutoCode = config.Autocode{
+		Root:   root,
+		Server: "server",
+		Web:    "web/src",
+		Module: "github.com/flipped-aurora/gin-vue-admin/server",
+	}
+}
 
 func Test_autoCodePackage_Create(t *testing.T) {
 	if global.GVA_DB == nil {
@@ -57,6 +81,7 @@ func Test_autoCodePackage_Create(t *testing.T) {
 }
 
 func Test_autoCodePackage_templates(t *testing.T) {
+	setupAutoCodeTestConfig(t)
 	type args struct {
 		ctx       context.Context
 		entity    model.SysAutoCodePackage
@@ -64,11 +89,9 @@ func Test_autoCodePackage_templates(t *testing.T) {
 		isPackage bool
 	}
 	tests := []struct {
-		name      string
-		args      args
-		wantCode  map[string]string
-		wantEnter map[string]map[string]string
-		wantErr   bool
+		name    string
+		args    args
+		wantErr bool
 	}{
 		{
 			name: "测试1",
@@ -97,15 +120,14 @@ func Test_autoCodePackage_templates(t *testing.T) {
 				t.Errorf("templates() error = %v, wantErr %v", err, tt.wantErr)
 				return
 			}
-			for key, value := range gotCode {
-				t.Logf("\n")
-				t.Log(key)
-				t.Log(value)
-				t.Logf("\n")
+			if gotCode == nil || len(gotCode) != 0 {
+				t.Errorf("templates() gotCode = %v, 期望非 nil 的空 map", gotCode)
 			}
-			t.Log(gotCreates)
-			if !reflect.DeepEqual(gotEnter, tt.wantEnter) {
-				t.Errorf("templates() gotEnter = %v, want %v", gotEnter, tt.wantEnter)
+			if gotEnter == nil || len(gotEnter) != 0 {
+				t.Errorf("templates() gotEnter = %v, 期望非 nil 的空 map", gotEnter)
+			}
+			if gotCreates == nil || len(gotCreates) != 0 {
+				t.Errorf("templates() gotCreates = %v, 期望非 nil 的空 map", gotCreates)
 			}
 		})
 	}

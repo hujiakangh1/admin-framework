@@ -3,9 +3,13 @@ package system
 import (
 	"context"
 	"encoding/json"
-	"github.com/flipped-aurora/gin-vue-admin/server/model/system/request"
-	"reflect"
 	"testing"
+
+	"github.com/flipped-aurora/gin-vue-admin/server/global"
+	model "github.com/flipped-aurora/gin-vue-admin/server/model/system"
+	"github.com/flipped-aurora/gin-vue-admin/server/model/system/request"
+	"github.com/glebarez/sqlite"
+	"gorm.io/gorm"
 )
 
 func Test_autoCodeTemplate_Create(t *testing.T) {
@@ -31,18 +35,43 @@ func Test_autoCodeTemplate_Create(t *testing.T) {
 }
 
 func Test_autoCodeTemplate_Preview(t *testing.T) {
+	setupAutoCodeTestConfig(t)
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	if err != nil {
+		t.Fatalf("打开内存数据库失败: %v", err)
+	}
+	sqlDB, err := db.DB()
+	if err != nil {
+		t.Fatalf("获取数据库连接失败: %v", err)
+	}
+	sqlDB.SetMaxOpenConns(1)
+	previous := global.GVA_DB
+	t.Cleanup(func() {
+		global.GVA_DB = previous
+		if err := sqlDB.Close(); err != nil {
+			t.Errorf("关闭内存数据库失败: %v", err)
+		}
+	})
+	if err := db.AutoMigrate(&model.SysAutoCodePackage{}, &model.SysAutoCodeHistory{}); err != nil {
+		t.Fatalf("迁移测试表失败: %v", err)
+	}
+	global.GVA_DB = db
+
 	type args struct {
 		ctx  context.Context
 		info request.AutoCode
 	}
 	tests := []struct {
-		name    string
-		args    args
-		want    map[string]string
-		wantErr bool
+		name        string
+		args        args
+		template    string
+		packageName string
+		wantErr     bool
 	}{
 		{
-			name: "测试 package",
+			name:        "测试 package",
+			template:    "package",
+			packageName: "preview_package",
 			args: args{
 				ctx:  context.Background(),
 				info: request.AutoCode{},
@@ -50,7 +79,9 @@ func Test_autoCodeTemplate_Preview(t *testing.T) {
 			wantErr: false,
 		},
 		{
-			name: "测试 plugin",
+			name:        "测试 plugin",
+			template:    "plugin",
+			packageName: "preview_plugin",
 			args: args{
 				ctx:  context.Background(),
 				info: request.AutoCode{},
@@ -66,6 +97,14 @@ func Test_autoCodeTemplate_Preview(t *testing.T) {
 				t.Error(err)
 				return
 			}
+			tt.args.info.Package = tt.packageName
+			entity := model.SysAutoCodePackage{
+				Template:    tt.template,
+				PackageName: tt.packageName,
+			}
+			if err := db.WithContext(tt.args.ctx).Create(&entity).Error; err != nil {
+				t.Fatalf("创建测试包记录失败: %v", err)
+			}
 			err = tt.args.info.Pretreatment()
 			if err != nil {
 				t.Error(err)
@@ -76,8 +115,8 @@ func Test_autoCodeTemplate_Preview(t *testing.T) {
 				t.Errorf("Preview() error = %+v, wantErr %v", err, tt.wantErr)
 				return
 			}
-			if !reflect.DeepEqual(got, tt.want) {
-				t.Errorf("Preview() got = %v, want %v", got, tt.want)
+			if got == nil || len(got) != 0 {
+				t.Errorf("Preview() got = %v, 期望非 nil 的空 map", got)
 			}
 		})
 	}

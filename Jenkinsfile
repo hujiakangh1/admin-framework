@@ -40,18 +40,26 @@ pipeline {
 
     environment {
         GVA_ROOT      = 'D:\\gva'
-        GVA_STAGE     = 'D:\\gva\\workspace\\stage'
+        GVA_STAGE     = "${WORKSPACE}\\artifacts"
         GVA_BUILD     = 'D:\\gva\\workspace\\build'
         GO_BIN        = 'D:\\gva\\tools\\go\\bin'
         PNPM_BIN      = 'D:\\gva\\tools\\pnpm'
         GIT_BIN       = 'C:\\Program Files\\Git\\cmd'
+        PATH = "D:\\gva\\tools\\go\\bin;D:\\gva\\tools\\pnpm;C:\\Program Files\\nodejs;C:\\Program Files\\Git\\cmd;${env.PATH}"
         GOPROXY       = 'https://goproxy.cn,direct'
         GOFLAGS       = '-mod=mod'
         GOMODCACHE    = 'D:\\gva\\workspace\\.gomodcache'
         GOCACHE       = 'D:\\gva\\workspace\\.gocache'
         PNPM_STORE    = 'D:\\gva\\workspace\\.pnpm-store'
         GVA_CONFIG    = 'D:\\gva\\data\\config\\config.production.yaml'
+        GVA_SMTP_HOST = 'mailer.runtoglobal.com'
+        GVA_SMTP_PORT = '465'
+        GVA_SMTP_SSL = 'true'
+        GVA_SMTP_FROM = 'jackhu@runto-hq.com'
+        GVA_NOTIFY_TO = 'jackhu@runto-hq.com'
     }
+
+    triggers { pollSCM('H/5 * * * *') }
 
     stages {
 
@@ -63,8 +71,8 @@ pipeline {
                     env.GIT_COMMIT_FULL = scmVars.GIT_COMMIT
                     env.GIT_SHORT       = scmVars.GIT_COMMIT.take(8)
                     env.GIT_BRANCH_NAME = (scmVars.GIT_BRANCH ?: env.BRANCH_NAME ?: 'master').replaceFirst('^origin/', '')
-                    env.RELEASE_VERSION = sh(
-                        script: 'date -u +%Y%m%d-%H%M%S',
+                    env.RELEASE_VERSION = powershell(
+                        script: "[DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss')",
                         returnStdout: true, label: 'release timestamp'
                     ).trim() + "-${env.BUILD_NUMBER}-${env.GIT_SHORT}"
                     echo "branch=${env.GIT_BRANCH_NAME} commit=${env.GIT_COMMIT_FULL} release=${env.RELEASE_VERSION}"
@@ -84,6 +92,7 @@ pipeline {
 
         // ------------------------------------------------------------------ 2
         stage('Backend Dependency and Test') {
+            when { expression { params.ACTION != 'rollback' } }
             steps {
                 powershell label: 'Go dependency download and unit tests', script: '''
                     $ErrorActionPreference = 'Stop'
@@ -115,10 +124,10 @@ pipeline {
                         # list (deploy/ci/test-exclusions.txt). Excluding packages one by one
                         # keeps the gate meaningful instead of disabling it wholesale.
                         $exclusions = @()
-                        $exclusionFile = Join-Path $env:WORKSPACE 'deploy\ci\test-exclusions.txt'
+                        $exclusionFile = Join-Path $env:WORKSPACE 'deploy/ci/test-exclusions.txt'
                         if (Test-Path $exclusionFile) {
                             $exclusions = Get-Content -LiteralPath $exclusionFile |
-                                Where-Object { $_ -and $_ -notmatch '^\s*#' } |
+                                Where-Object { $_ -and $_ -notmatch '^\\s*#' } |
                                 ForEach-Object { ($_ -split '#')[0].Trim() } |
                                 Where-Object { $_ }
                         }
@@ -132,11 +141,11 @@ pipeline {
                         if ($exclusions.Count -gt 0) {
                             Write-Output '--- EXCLUDED FROM THE TEST GATE ---'
                             Get-Content -LiteralPath $exclusionFile |
-                                Where-Object { $_ -and $_ -notmatch '^\s*#' } |
+                                Where-Object { $_ -and $_ -notmatch '^\\s*#' } |
                                 ForEach-Object { Write-Output ("    " + $_.Trim()) }
                             $today = Get-Date
                             Get-Content -LiteralPath $exclusionFile |
-                                Where-Object { $_ -match 'review-by\s+(\d{4}-\d{2}-\d{2})' } |
+                                Where-Object { $_ -match 'review-by\\s+(\\d{4}-\\d{2}-\\d{2})' } |
                                 ForEach-Object {
                                     $due = [datetime]::Parse($Matches[1])
                                     if ($due -lt $today) { Write-Output ("    OVERDUE review-by $($Matches[1]): " + $_.Trim()) }
@@ -160,6 +169,7 @@ pipeline {
 
         // ------------------------------------------------------------------ 3
         stage('Frontend Dependency, Lint and Build') {
+            when { expression { params.ACTION != 'rollback' } }
             steps {
                 powershell label: 'pnpm install, lint, typecheck, build', script: '''
                     $ErrorActionPreference = 'Stop'
@@ -200,6 +210,7 @@ pipeline {
 
         // ------------------------------------------------------------------ 4
         stage('Backend Build') {
+            when { expression { params.ACTION != 'rollback' } }
             steps {
                 powershell label: 'Build Windows amd64 backend', script: '''
                     $ErrorActionPreference = 'Stop'
@@ -227,6 +238,7 @@ pipeline {
 
         // ------------------------------------------------------------------ 5
         stage('Package Artifact') {
+            when { expression { params.ACTION != 'rollback' } }
             steps {
                 powershell label: 'Assemble immutable release package', script: '''
                     $ErrorActionPreference = 'Stop'
@@ -293,7 +305,7 @@ pipeline {
                     Get-ChildItem -LiteralPath $release -Recurse -File | Measure-Object -Property Length -Sum |
                         ForEach-Object { Write-Output ("package: {0} files, {1:N1} MB" -f $_.Count, ($_.Sum / 1MB)) }
                 '''
-                archiveArtifacts artifacts: "workspace/stage/${RELEASE_VERSION}/**", allowEmptyArchive: false, fingerprint: true
+                archiveArtifacts artifacts: "artifacts/${RELEASE_VERSION}/**", allowEmptyArchive: false, fingerprint: true
             }
         }
 
@@ -306,7 +318,7 @@ pipeline {
                     $stage = Join-Path $env:GVA_STAGE $env:RELEASE_VERSION
 
                     # Remember where we came from so the failure path can undo this.
-                    $marker = Join-Path $env:GVA_STAGE '.rollback-marker.json'
+                    $marker = Join-Path $env:GVA_STAGE (".rollback-marker-" + $env:BUILD_NUMBER + ".json")
                     $cur = 'D:\\gva\\app\\current'
                     $prev = $null
                     if (Test-Path $cur) {
@@ -371,12 +383,18 @@ pipeline {
             script {
                 if (params.ACTION == 'deploy') {
                     powershell label: 'Automatic rollback after failed deployment', script: '''
-                        $marker = Join-Path $env:GVA_STAGE '.rollback-marker.json'
+                        $marker = Join-Path $env:GVA_STAGE (".rollback-marker-" + $env:BUILD_NUMBER + ".json")
                         if (-not (Test-Path $marker)) {
                             Write-Output 'no rollback marker: the deployment never switched the release, nothing to undo'
                             exit 0
                         }
                         $m = Get-Content -LiteralPath $marker -Raw | ConvertFrom-Json
+                        if ($m.target -ne $env:RELEASE_VERSION) { throw 'Rollback marker does not belong to this build' }
+                        $currentLink = Get-Item 'D:\\gva\\app\\current' -Force -ErrorAction SilentlyContinue
+                        if ($currentLink -and (Split-Path -Leaf ([string]$currentLink.Target).TrimEnd('\\')) -eq $m.previous) {
+                            Write-Output 'Production is already on the previous release; no rollback needed'
+                            exit 0
+                        }
                         if (-not $m.previous) {
                             Write-Output 'no previous release recorded: manual action required'
                             exit 0
@@ -395,6 +413,15 @@ pipeline {
 
         // ------------------------------------------------------------------ 9
         always {
+            script {
+                env.BUILD_RESULT = currentBuild.currentResult
+                withCredentials([usernamePassword(credentialsId: 'gva-smtp', usernameVariable: 'GVA_SMTP_USER', passwordVariable: 'GVA_SMTP_PASSWORD')]) {
+                    powershell label: 'Email notification', script: '''
+                        $status = if ($env:BUILD_RESULT -eq 'SUCCESS') { 'success' } else { 'failure' }
+                        & 'D:\\gva\\scripts\\notify.ps1' -Status $status -ReleaseVersion $env:RELEASE_VERSION -GitCommit $env:GIT_COMMIT_FULL -BuildNumber $env:BUILD_NUMBER -BuildUrl $env:BUILD_URL
+                    '''
+                }
+            }
             powershell label: 'Audit record', script: '''
                 $record = [ordered]@{
                     buildUrl       = $env:BUILD_URL

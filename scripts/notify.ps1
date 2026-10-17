@@ -42,7 +42,7 @@ function Get-EnvOrEmpty([string]$name) {
 $smtpHost = Get-EnvOrEmpty 'GVA_SMTP_HOST'
 $smtpPort = Get-EnvOrEmpty 'GVA_SMTP_PORT'
 $smtpUser = Get-EnvOrEmpty 'GVA_SMTP_USER'
-$smtpPass = Get-EnvOrEmpty 'GVA_SMTP_PASSWORD'
+$smtpPass = [Environment]::GetEnvironmentVariable('GVA_SMTP_PASSWORD')
 $smtpFrom = Get-EnvOrEmpty 'GVA_SMTP_FROM'
 $smtpSsl  = Get-EnvOrEmpty 'GVA_SMTP_SSL'
 $notifyTo = Get-EnvOrEmpty 'GVA_NOTIFY_TO'
@@ -102,6 +102,74 @@ try {
     $msg.Subject = $Subject
     $msg.Body = $bodyText
     $msg.IsBodyHtml = $false
+
+    # Port 465 uses implicit TLS, which System.Net.Mail.SmtpClient does not support.
+    # Use a verified TLS 1.2 stream; never accept invalid certificates or log AUTH.
+    if ([int]$smtpPort -eq 465) {
+        if (-not $useSsl) { throw 'Port 465 requires GVA_SMTP_SSL=true' }
+        $tcp = New-Object System.Net.Sockets.TcpClient
+        $tls = $null
+        try {
+            $pending = $tcp.BeginConnect($smtpHost, 465, $null, $null)
+            if (-not $pending.AsyncWaitHandle.WaitOne(15000)) { throw 'SMTP connection timed out' }
+            $tcp.EndConnect($pending)
+            $tls = New-Object System.Net.Security.SslStream($tcp.GetStream(), $false)
+            $tls.ReadTimeout = 30000
+            $tls.WriteTimeout = 30000
+            $tls.AuthenticateAsClient($smtpHost, $null, [System.Security.Authentication.SslProtocols]::Tls12, $true)
+            $reader = New-Object System.IO.StreamReader($tls, [System.Text.Encoding]::ASCII)
+            $writer = New-Object System.IO.StreamWriter($tls, [System.Text.Encoding]::ASCII)
+            $writer.NewLine = "`r`n"
+            $writer.AutoFlush = $true
+            function Read-SmtpReply([int[]]$Expected) {
+                $count = 0
+                do {
+                    $line = $reader.ReadLine()
+                    if ($null -eq $line -or $line -notmatch '^([0-9]{3})([ -])') { throw 'Invalid SMTP reply' }
+                    $code = [int]$Matches[1]
+                    $more = $Matches[2] -eq '-'
+                    $count++
+                    if ($count -gt 100) { throw 'SMTP response limit exceeded' }
+                } while ($more)
+                if ($Expected -notcontains $code) { throw "SMTP command rejected (code $code)" }
+            }
+            function Send-SmtpCommand([string]$Command, [int[]]$Expected) {
+                $writer.WriteLine($Command)
+                Read-SmtpReply $Expected
+            }
+            Read-SmtpReply @(220)
+            Send-SmtpCommand 'EHLO localhost' @(250)
+            if ($smtpUser) {
+                Send-SmtpCommand 'AUTH LOGIN' @(334)
+                Send-SmtpCommand ([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($smtpUser))) @(334)
+                Send-SmtpCommand ([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($smtpPass))) @(235)
+            }
+            Send-SmtpCommand ('MAIL FROM:<' + $msg.From.Address + '>') @(250)
+            foreach ($recipient in $msg.To) { Send-SmtpCommand ('RCPT TO:<' + $recipient.Address + '>') @(250,251) }
+            Send-SmtpCommand 'DATA' @(354)
+            $encodedSubject = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Subject))
+            $writer.WriteLine('From: ' + $msg.From.Address)
+            $writer.WriteLine('To: ' + (($msg.To | ForEach-Object {$_.Address}) -join ', '))
+            $writer.WriteLine('Subject: =?UTF-8?B?' + $encodedSubject + '?=')
+            $writer.WriteLine('Date: ' + [DateTimeOffset]::Now.ToString('r'))
+            $writer.WriteLine('MIME-Version: 1.0')
+            $writer.WriteLine('Content-Type: text/plain; charset=utf-8')
+            $writer.WriteLine('Content-Transfer-Encoding: base64')
+            $writer.WriteLine('')
+            $encodedBody = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($bodyText), [Base64FormattingOptions]::InsertLineBreaks)
+            $writer.WriteLine($encodedBody)
+            Send-SmtpCommand '.' @(250)
+            # Delivery is accepted at 250; a failed QUIT must not report a failed send.
+            try { Send-SmtpCommand 'QUIT' @(221) } catch { }
+        } finally {
+            if ($tls) { $tls.Dispose() }
+            $tcp.Dispose()
+            $msg.Dispose()
+        }
+        Write-Step 'notification sent using implicit TLS'
+        Write-Output ('GVA_NOTIFY_RESULT ' + (@{ sent = $true; recipients = $notifyTo } | ConvertTo-Json -Compress))
+        exit 0
+    }
 
     $client = New-Object System.Net.Mail.SmtpClient($smtpHost, [int]$smtpPort)
     $client.EnableSsl = $useSsl

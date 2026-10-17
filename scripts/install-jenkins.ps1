@@ -51,21 +51,22 @@ if ($existing) {
     if (-not (Test-Path $MsiPath)) { throw "Jenkins MSI not found: $MsiPath" }
     Log "installing from $MsiPath"
     $msiLog = 'D:\gva\_staging\jenkins-msi.log'
-    $args = @(
-        '/i', ('"' + $MsiPath + '"'),
-        '/qn',
-        '/norestart',
-        '/l*v', ('"' + $msiLog + '"'),
-        ('JAVA_HOME=' + $javaHome),
-        ('JENKINSDIR=C:\Program Files\Jenkins')
-    )
+    # The MSI looks for Java under HKLM\SOFTWARE\JavaSoft\JDK\{21,25}; Temurin does not
+    # register itself there, so JAVA_HOME must be supplied explicitly. Without it the
+    # MSI sets JAVA_HOME to "C:\Program Files\" and the service fails to start,
+    # which makes the whole install roll back with error 1603 / 1920.
+    #
+    # Only JAVA_HOME is passed: a property whose value contains a space (e.g.
+    # JENKINSDIR="C:\Program Files\Jenkins") makes msiexec fail with 1639.
+    $args = @('/i', ('"' + $MsiPath + '"'), '/qn', '/norestart', '/l*v', ('"' + $msiLog + '"'),
+              ('JAVA_HOME=' + $javaHome))
     $proc = Start-Process -FilePath (Join-Path $env:SystemRoot 'System32\msiexec.exe') -ArgumentList $args -Wait -PassThru -NoNewWindow
     Log ("msiexec exit=" + $proc.ExitCode)
     if ($proc.ExitCode -ne 0 -and $proc.ExitCode -ne 3010) {
-        if (Test-Path $msiLog) { Get-Content $msiLog -Tail 25 | ForEach-Object { Log "    $_" } }
+        if (Test-Path $msiLog) { Get-Content $msiLog -Tail 30 | ForEach-Object { Log "    $_" } }
         throw "Jenkins MSI install failed with exit code $($proc.ExitCode)"
     }
-    Start-Sleep -Seconds 5
+    Start-Sleep -Seconds 8
 }
 
 $svc = Get-Service -Name 'Jenkins' -ErrorAction SilentlyContinue
@@ -90,9 +91,21 @@ if (Test-Path $jenkinsXml) {
     } else {
         $xml = [regex]::Replace($xml, '--httpListenAddress=[\d\.]+', ('--httpListenAddress=' + $HttpListenAddress))
     }
-    if ($xml -notmatch 'JENKINS_HOME') {
-        $xml = [regex]::Replace($xml, '(<env name="JAVA_HOME")', ('<env name="JENKINS_HOME" value="' + $JenkinsHome + '" />' + "`r`n    " + '$1'))
+    [xml]$doc = $xml
+    $homeNode = $doc.SelectSingleNode('/service/env[@name="JENKINS_HOME"]')
+    if (-not $homeNode) {
+        $homeNode = $doc.CreateElement('env')
+        $homeNode.SetAttribute('name', 'JENKINS_HOME')
+        [void]$doc.service.AppendChild($homeNode)
     }
+    $homeNode.SetAttribute('value', $JenkinsHome)
+    $doc.service.arguments = [regex]::Replace([string]$doc.service.arguments, '--webroot="[^"]*"', ('--webroot="' + $JenkinsHome + '\war"'))
+    $pidNode = $doc.SelectSingleNode('/service/extensions/extension/pidfile')
+    if ($pidNode) { $pidNode.InnerText = Join-Path $JenkinsHome 'jenkins.pid' }
+    $logNode = $doc.SelectSingleNode('/service/logpath')
+    if (-not $logNode) { $logNode = $doc.CreateElement('logpath'); [void]$doc.service.AppendChild($logNode) }
+    $logNode.InnerText = $JenkinsHome
+    $xml = $doc.OuterXml
     [System.IO.File]::WriteAllText($jenkinsXml, $xml, (New-Object System.Text.UTF8Encoding($false)))
     Log "updated $jenkinsXml (backup at $jenkinsXml.bak)"
 
@@ -105,13 +118,20 @@ if (Test-Path $jenkinsXml) {
 # ---------------------------------------------------------------- ACL for JENKINS_HOME
 Log '== grant JENKINS_HOME access =='
 $prev = $ErrorActionPreference; $ErrorActionPreference = 'Continue'
-& icacls $JenkinsHome /grant '*S-1-5-21-3789162972-3392256280-2151059446-1005:(OI)(CI)M' /t /c /q 2>&1 | Out-Null
+$serviceSid = (New-Object System.Security.Principal.NTAccount($env:COMPUTERNAME, 'svc-jenkins')).Translate([System.Security.Principal.SecurityIdentifier]).Value
+& icacls $JenkinsHome /grant ('*' + $serviceSid + ':(OI)(CI)M') /t /c /q 2>&1 | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Jenkins home ACL failed' }
+& icacls 'C:\Program Files\Jenkins' /grant ('*' + $serviceSid + ':(OI)(CI)RX') /t /c /q 2>&1 | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Jenkins program ACL failed' }
+& icacls $javaHome /grant ('*' + $serviceSid + ':(OI)(CI)RX') /t /c /q 2>&1 | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Java program ACL failed' }
 & icacls $JenkinsHome /grant '*S-1-5-32-544:(OI)(CI)F' /t /c /q 2>&1 | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Jenkins administrator ACL failed' }
 $ErrorActionPreference = $prev
 Log "granted svc-jenkins modify and Administrators full on $JenkinsHome"
 
 # ---------------------------------------------------------------- identity reminder
-if ($ci.StartName -ieq 'CLOUDSVR\svc-jenkins') {
+if ($ci.StartName -ieq ($env:COMPUTERNAME + '\svc-jenkins') -or $ci.StartName -ieq '.\svc-jenkins') {
     Log 'RESULT: service runs under the least-privilege account as required'
     if ($StartService) {
         Start-Service -Name 'Jenkins'

@@ -89,14 +89,28 @@ try {
     Write-Step "== validate target =="
     Assert-ReleaseLayout -ReleaseDir $target.FullName
 
-    Write-Step "== stop service =="
-    Stop-GvaService
+    try {
+        Write-Step "== stop service =="
+        Stop-GvaService
 
-    Write-Step "== switch current =="
-    Set-CurrentRelease -TargetPath $target.FullName
+        Write-Step "== switch current =="
+        Set-CurrentRelease -TargetPath $target.FullName
 
-    Write-Step "== start service =="
-    Start-GvaService
+        Write-Step "== start service =="
+        Start-GvaService
+    } catch {
+        $switchError = $_
+        if ($currentTarget) {
+            try {
+                Stop-GvaService
+                Set-CurrentRelease -TargetPath $currentTarget
+                Start-GvaService
+            } catch {
+                Write-Warn2 "failed to restore original release: $($_.Exception.Message)"
+            }
+        }
+        throw $switchError
+    }
 
     if ($SkipHealthCheck) {
         Write-Warn2 'health check skipped by request (-SkipHealthCheck)'
