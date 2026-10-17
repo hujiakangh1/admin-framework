@@ -53,7 +53,10 @@ $statusLabel = @{ success = 'SUCCESS'; failure = 'FAILED'; rollback = 'ROLLED BA
 if (-not $Subject) { $Subject = "[gva-production] $statusLabel - release $ReleaseVersion (build $BuildNumber)" }
 
 # ---------------------------------------------------------------- body
-$current = Get-ReleaseVersionFromTarget -TargetPath (Get-CurrentReleaseTarget)
+$currentTarget = Get-CurrentReleaseTarget
+$current = Get-ReleaseVersionFromTarget -TargetPath $currentTarget
+$currentInfo = if ($currentTarget) { Get-BuildInfo -ReleaseDir $currentTarget } else { $null }
+if ($Status -eq 'rollback' -and -not $ReleaseVersion) { $ReleaseVersion = $current }
 $recordDir = $script:GvaRecords
 $latestRecord = $null
 if (Test-Path $recordDir) {
@@ -71,6 +74,7 @@ $body += "git commit      : $GitCommit"
 $body += "jenkins build   : $BuildNumber"
 $body += "build url       : $BuildUrl"
 $body += "current release : $current"
+if ($currentInfo) { $body += "current commit  : " + $currentInfo.gitCommit }
 $body += "finished at     : " + (Get-Date -Format 'yyyy-MM-dd HH:mm:ss')
 if ($latestRecord) { $body += "audit record    : " + $latestRecord.FullName }
 if ($ExtraDetail)  { $body += ""; $body += "detail          : $ExtraDetail" }

@@ -415,18 +415,25 @@ pipeline {
         always {
             script {
                 env.BUILD_RESULT = currentBuild.currentResult
+                env.OPERATION_VERSION = (params.ACTION == 'rollback') ? params.TARGET_VERSION : env.RELEASE_VERSION
                 withCredentials([usernamePassword(credentialsId: 'gva-smtp', usernameVariable: 'GVA_SMTP_USER', passwordVariable: 'GVA_SMTP_PASSWORD')]) {
                     powershell label: 'Email notification', script: '''
                         $status = if ($env:BUILD_RESULT -eq 'SUCCESS') { 'success' } else { 'failure' }
-                        & 'D:\\gva\\scripts\\notify.ps1' -Status $status -ReleaseVersion $env:RELEASE_VERSION -GitCommit $env:GIT_COMMIT_FULL -BuildNumber $env:BUILD_NUMBER -BuildUrl $env:BUILD_URL
+                        if ($env:ACTION -eq 'rollback' -and $status -eq 'success') { $status = 'rollback' }
+                        & 'D:\\gva\\scripts\\notify.ps1' -Status $status -ReleaseVersion $env:OPERATION_VERSION -GitCommit $env:GIT_COMMIT_FULL -BuildNumber $env:BUILD_NUMBER -BuildUrl $env:BUILD_URL -ExtraDetail ("action=" + $env:ACTION + "; requested target=" + $env:TARGET_VERSION + "; pipeline execution=" + $env:RELEASE_VERSION)
                     '''
                 }
             }
             powershell label: 'Audit record', script: '''
+                $activeInfo = Get-Content 'D:\\gva\\app\\current\\build-info.json' -Raw | ConvertFrom-Json
                 $record = [ordered]@{
                     buildUrl       = $env:BUILD_URL
                     buildNumber    = $env:BUILD_NUMBER
-                    releaseVersion = $env:RELEASE_VERSION
+                    releaseVersion = $env:OPERATION_VERSION
+                    pipelineExecution = $env:RELEASE_VERSION
+                    requestedTarget = $env:TARGET_VERSION
+                    currentRelease = $activeInfo.version
+                    currentGitCommit = $activeInfo.gitCommit
                     gitCommit      = $env:GIT_COMMIT_FULL
                     gitBranch      = $env:GIT_BRANCH_NAME
                     action         = $env:ACTION
@@ -440,7 +447,7 @@ pipeline {
                 ($record | ConvertTo-Json -Depth 4) | Set-Content -LiteralPath $file -Encoding UTF8
                 Write-Output "audit record: $file"
             '''
-            echo "Pipeline finished: ${currentBuild.currentResult} (release ${env.RELEASE_VERSION})"
+            echo "Pipeline finished: ${currentBuild.currentResult} (action ${params.ACTION}, target ${env.OPERATION_VERSION}; execution ${env.RELEASE_VERSION})"
         }
     }
 }

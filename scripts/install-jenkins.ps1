@@ -130,6 +130,16 @@ if ($LASTEXITCODE -ne 0) { throw 'Jenkins administrator ACL failed' }
 $ErrorActionPreference = $prev
 Log "granted svc-jenkins modify and Administrators full on $JenkinsHome"
 
+# Inspect the persistent uploads junction target without granting content access.
+# No inheritance flags and no /T: this ACE applies only to the directory itself.
+$uploadsRoot = 'D:\gva\data\uploads'
+if (-not (Test-Path -LiteralPath $uploadsRoot)) {
+    New-Item -ItemType Directory -Path $uploadsRoot -Force | Out-Null
+}
+& icacls $uploadsRoot /grant ('*' + $serviceSid + ':(RA,X,RC,S)') | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Uploads root metadata ACL failed' }
+Log 'granted svc-jenkins uploads root attributes/traverse only (non-inheriting)'
+
 # ---------------------------------------------------------------- identity reminder
 if ($ci.StartName -ieq ($env:COMPUTERNAME + '\svc-jenkins') -or $ci.StartName -ieq '.\svc-jenkins') {
     Log 'RESULT: service runs under the least-privilege account as required'
