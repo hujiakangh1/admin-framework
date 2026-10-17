@@ -19,22 +19,3 @@ declare module '*.vue' {
   const component: DefineComponent<Record<string, unknown>, Record<string, unknown>, unknown>
   export default component
 }
-
-declare module 'vite-auto-import-svg' {
-  import type { PluginOption } from 'vite'
-
-  export function svgBuilder(
-    includes: string[],
-    base: string,
-    outDir: string,
-    assetDir: string,
-    mode: string
-  ): PluginOption
-}
-
-declare module 'vite-check-multiple-dom' {
-  import type { PluginOption } from 'vite'
-
-  const vueRootValidator: () => PluginOption
-  export default vueRootValidator
-}
