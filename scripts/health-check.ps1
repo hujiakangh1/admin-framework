@@ -154,6 +154,21 @@ if ($activeTarget -and $procPath) {
     $norm = $procPath.ToLowerInvariant()
     $ok = $norm.StartsWith('d:\gva\app\current\') -or $norm.StartsWith(($activeTarget.ToLowerInvariant() + '\'))
     Add-Result 'backend.process' $ok ("exe=" + $procPath + " current=" + $activeTarget)
+} elseif (-not $procPath -and $activeTarget) {
+    # A non-admin cannot read another service account's ExecutablePath via WMI.
+    # Verify the service -> WinSW child -> listening PID chain instead of skipping.
+    try {
+        $wrapper = Get-CimInstance Win32_Service -Filter "Name='gva-server'" -ErrorAction Stop
+        [xml]$serviceXml = Get-Content 'D:\gva\service\gva-server-service.xml' -Raw -ErrorAction Stop
+        $expectedExe = 'D:\gva\app\current\server\gva-server.exe'
+        $children = @(Get-CimInstance Win32_Process -Filter "Name='gva-server.exe'" -ErrorAction Stop | Where-Object { $_.ParentProcessId -eq $wrapper.ProcessId })
+        $listeners = @(Get-NetTCPConnection -LocalPort $BackendPort -State Listen -ErrorAction Stop)
+        $linked = @($children | Where-Object { $listeners.OwningProcess -contains $_.ProcessId })
+        $ok = ([string]$serviceXml.service.executable -ieq $expectedExe) -and ($wrapper.PathName -match 'gva-server-service\.exe') -and $linked.Count -eq 1
+        Add-Result 'backend.process' $ok ("verified service wrapper/child/listener chain; child count=" + $linked.Count + " current=" + $activeTarget)
+    } catch {
+        Add-Result 'backend.process' $false ("could not verify service process chain: " + $_.Exception.Message)
+    }
 } elseif (-not $procPath) {
     Add-Result 'backend.process' $false 'no gva-server.exe process found'
 } else {
