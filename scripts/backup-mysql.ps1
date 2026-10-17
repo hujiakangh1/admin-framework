@@ -56,7 +56,7 @@ if (-not (Test-Path -LiteralPath $script:GvaBackupMysql)) {
     New-Item -ItemType Directory -Path $script:GvaBackupMysql -Force | Out-Null
 }
 
-$stamp   = Get-Date -Format 'yyyyMMdd-HHMMSS'
+$stamp   = Get-Date -Format 'yyyyMMdd-HHmmss-fffffff'
 $baseName = '{0}_{1}_{2}' -f $database, $stamp, $Reason
 $gzPath  = Join-Path $script:GvaBackupMysql ($baseName + '.sql.gz')
 $sqlPath = Join-Path $env:TEMP ($baseName + '.sql')
