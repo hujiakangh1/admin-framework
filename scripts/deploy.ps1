@@ -149,7 +149,7 @@ try {
     $poolIdentity = 'IIS AppPool\gva-production'
     $prevEap = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
-    $aclOut = & icacls $destDir /grant ($poolIdentity + ':(OI)(CI)RX') /t /c /q 2>&1
+    $aclOut = & icacls (Join-Path $destDir 'web') /grant ($poolIdentity + ':(OI)(CI)RX') /t /c /q 2>&1
     $aclCode = $LASTEXITCODE
     $ErrorActionPreference = $prevEap
     if ($aclCode -ne 0) {
