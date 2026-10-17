@@ -58,12 +58,14 @@ function Write-Warn2 {
 }
 
 function New-TempFileSecure {
-    <# Creates a temp file whose ACL allows only Administrators + SYSTEM. #>
+    <# Creates a private temp directory for the caller, Administrators and SYSTEM. #>
     param([Parameter(Mandatory=$true)][string]$Suffix)
     $dir = Join-Path $env:TEMP ('gva-sec-' + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $dir -Force | Out-Null
     & icacls $dir /inheritance:r | Out-Null
-    & icacls $dir /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' | Out-Null
+    $callerSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    & icacls $dir /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' ('*' + $callerSid + ':(OI)(CI)F') | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Failed to secure temporary directory' }
     return (Join-Path $dir $Suffix)
 }
 
