@@ -7,9 +7,7 @@ import { defineConfig, loadEnv } from 'vite'
 import vuePlugin from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import VueFilePathPlugin from './vitePlugin/componentName/index.js'
-import { svgBuilder } from 'vite-auto-import-svg'
-import vueRootValidator from 'vite-check-multiple-dom'
-import { AddSecret } from './vitePlugin/secret'
+import { svgBuilder } from './vitePlugin/svg.js'
 import UnoCSS from '@unocss/vite'
 
 const rootDir = fileURLToPath(new URL('.', import.meta.url))
@@ -29,7 +27,6 @@ function getPackageName(id: string): string | null {
 }
 
 export default defineConfig(({ mode }) => {
-  AddSecret('')
   const env = loadEnv(mode, process.cwd()) as ImportMetaEnv
   viteLogo(env)
 
@@ -168,13 +165,12 @@ export default defineConfig(({ mode }) => {
         ]
       }),
       vuePlugin(),
-      svgBuilder(['./src/plugin/', './src/assets/icons/'], base, outDir, 'assets', mode),
+      svgBuilder(['./src/plugin/', './src/assets/icons/']),
       Banner(
         `\n Product : gva-framework-admin \n Includes Apache-2.0 gin-vue-admin derived code \n Time : ${timestamp}`
       ),
       VueFilePathPlugin('./src/pathInfo.json'),
-      UnoCSS(),
-      vueRootValidator()
+      UnoCSS()
     ]
   }
 })
