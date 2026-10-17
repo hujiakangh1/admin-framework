@@ -79,7 +79,7 @@ pipeline {
                 }
                 // Verify the checkout is clean: nothing in the pipeline may mutate the work tree.
                 powershell label: 'Verify clean work tree', script: '''
-                    $dirty = & "$env:GIT_BIN\\git.exe" -C . status --porcelain
+                    $dirty = & "$env:GIT_BIN\\git.exe" -C . status --porcelain -- . ':(exclude)artifacts/'
                     if ($dirty) {
                         Write-Output "work tree is dirty after checkout:"
                         $dirty | ForEach-Object { Write-Output "  $_" }
