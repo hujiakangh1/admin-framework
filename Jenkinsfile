@@ -35,7 +35,7 @@ pipeline {
         choice(name: 'ACTION', choices: ['deploy', 'build-only', 'rollback'],
                description: 'deploy = build and promote; build-only = build and package, no production change; rollback = restore a previous release')
         string(name: 'TARGET_VERSION', defaultValue: '',
-               description: 'Only for ACTION=rollback: release version to restore (leave empty to use the previous release)')
+               description: 'Required for ACTION=rollback: specify the exact release version to restore')
     }
 
     environment {
@@ -366,7 +366,7 @@ pipeline {
                     $ErrorActionPreference = 'Stop'
                     $rb = 'D:\\gva\\scripts\\rollback.ps1'
                     if ([string]::IsNullOrWhiteSpace($env:TARGET_VERSION)) {
-                        & $rb -UsePrevious -ConfigPath $env:GVA_CONFIG -TriggeredBy "jenkins:${env.BUILD_URL}" -Reason 'manual rollback'
+                        throw 'TARGET_VERSION is required for rollback; directory timestamps are not deployment history'
                     } else {
                         & $rb -TargetVersion $env:TARGET_VERSION -ConfigPath $env:GVA_CONFIG -TriggeredBy "jenkins:${env.BUILD_URL}" -Reason 'manual rollback'
                     }
