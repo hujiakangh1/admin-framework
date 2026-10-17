@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    WinSW service definition for the Go backend.
+
+    Installed with:
+        D:\gva\service\gva-server-service.exe install
+        D:\gva\service\gva-server-service.exe start
+
+    SECURITY NOTE
+    -------------
+    This file deliberately contains NO <serviceaccount> element. WinSW would then
+    install the service under LocalSystem, which is forbidden by the deployment
+    requirements. The logon identity is therefore switched to CLOUDSVR\svc-gva
+    immediately after install, via Win32_Service.Change, so that the service
+    password never has to be stored in a readable file.
+
+    Re-running 'gva-server-service.exe install' would reset the identity back to
+    LocalSystem. scripts/install-service.ps1 always re-applies the identity, so
+    use that script instead of calling WinSW directly.
+-->
+<service>
+
+  <id>gva-server</id>
+  <name>gva-server</name>
+  <description>GVA Framework production API server (Go/Gin). Managed by WinSW.</description>
+
+  <!-- Runs the executable through D:\gva\app\current, so a release switch is atomic. -->
+  <executable>D:\gva\app\current\server\gva-server.exe</executable>
+  <arguments>-c "D:\gva\data\config\config.production.yaml"</arguments>
+  <workingdirectory>D:\gva\app\current\server</workingdirectory>
+
+  <!-- Wrapper logs are kept separate from the application's own zap logs. -->
+  <logpath>D:\gva\data\logs\service</logpath>
+  <log mode="roll-by-size-time">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>10</keepFiles>
+    <pattern>yyyyMMdd</pattern>
+    <autoRollAtTime>00:00:00</autoRollAtTime>
+  </log>
+
+  <startmode>Automatic</startmode>
+  <delayedAutoStart>false</delayedAutoStart>
+  <priority>Normal</priority>
+  <stoptimeout>20 sec</stoptimeout>
+  <stopparentprocessfirst>false</stopparentprocessfirst>
+
+  <!-- Restart policy: 3 escalating attempts, counter reset after an hour of health. -->
+  <onfailure action="restart" delay="10 sec" />
+  <onfailure action="restart" delay="20 sec" />
+  <onfailure action="restart" delay="30 sec" />
+  <resetfailure>1 hour</resetfailure>
+
+  <!-- Production mode: avoids gin debug logging and debug-only defaults. -->
+  <env name="GIN_MODE" value="release" />
+
+  <prestart>
+    <workingdirectory>D:\gva\app\current\server</workingdirectory>
+  </prestart>
+
+</service>

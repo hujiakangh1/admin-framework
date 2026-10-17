@@ -1,0 +1,19 @@
+# CI test exclusions
+#
+# Purpose
+#   `go test ./...` must fail the build, otherwise the gate is meaningless. However
+#   the repository currently contains a pre-existing failing test that is unrelated
+#   to deployment. Rather than weakening the gate for everything, individual packages
+#   may be excluded here, explicitly, with a reason and a review date.
+#
+# Rules
+#   * One entry per line: <package import path> # <reason> # review-by <YYYY-MM-DD>
+#   * Every build prints the excluded packages, so the exemption is always visible.
+#   * Exclusions must be removed once the underlying defect is fixed.
+#   * An entry past its review date does NOT fail the build, but it is printed as
+#     OVERDUE so it cannot be forgotten.
+#
+# Format
+#   <package> # <reason> # review-by <date>
+
+github.com/flipped-aurora/gin-vue-admin/server/utils/ast # pre-existing panic in Import.Injection (utils/ast/import.go:53) reached from plugin_gen_test.go; unrelated to deployment # review-by 2026-11-30

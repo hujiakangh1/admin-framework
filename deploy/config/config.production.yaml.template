@@ -1,0 +1,123 @@
+# =============================================================================
+#  config.production.yaml.template
+#
+#  Template for D:\gva\data\config\config.production.yaml
+#
+#  The real file is generated on the server by scripts/install-config.ps1 and is
+#  NEVER committed. Every value below that is marked __PLACEHOLDER__ is replaced
+#  with a freshly generated secret at install time.
+#
+#  Only the keys this deployment actually uses are listed. The application's
+#  viper loader ignores unknown keys, so this file is intentionally smaller than
+#  the development config.yaml.
+# =============================================================================
+
+system:
+  db-type: mysql
+  oss-type: local
+  router-prefix: ""
+  addr: 8888
+  # Production hardening: all four of these are mandatory per the deployment plan.
+  enable-initdb: false
+  disable-auto-migrate: true
+  enable-swagger: false
+  enable-cors: false
+  # Redis is intentionally NOT installed in this environment.
+  use-redis: false
+  use-multipoint: false
+  use-mongo: false
+  iplimit-count: 15000
+  iplimit-time: 3600
+  use-strict-auth: false
+
+mysql:
+  path: 127.0.0.1
+  port: "3306"
+  config: charset=utf8mb4&parseTime=True&loc=Local
+  db-name: gva_framework_prod
+  username: gva_app
+  password: __MYSQL_APP_PASSWORD__
+  engine: InnoDB
+  log-mode: error
+  max-idle-conns: 10
+  max-open-conns: 100
+  singular: false
+  log-zap: false
+
+redis:
+  name: ""
+  addr: 127.0.0.1:6379
+  password: ""
+  db: 0
+  useCluster: false
+
+jwt:
+  signing-key: __JWT_SIGNING_KEY__
+  expires-time: 7d
+  buffer-time: 1d
+  issuer: gva-framework-admin
+
+# Persistent upload storage: outside every release directory.
+#
+# IMPORTANT - these two keys have different roles in the application code:
+#   local.path       filesystem location uploads are written to (utils/upload/local.go:47)
+#   local.store-path URL prefix AND the root passed to gin's StaticFS
+#                    (initialize/router.go:54) and http.Dir (utils/upload/local.go:40,92)
+#
+# gin rejects a StaticFS path containing ':' ("URL parameters can not be used when
+# serving a static folder"), so store-path MUST be a URL-safe relative path. It is
+# resolved against the process working directory, and the deploy script creates
+#   <release>\server\uploads  ->  D:\gva\data\uploads
+# as a directory junction, which makes the relative path land on the persistent data
+# directory. Uploads are then reachable through IIS as /api/uploads/... .
+local:
+  path: D:/gva/data/uploads
+  store-path: uploads
+
+zap:
+  level: info
+  prefix: '[gva-framework-admin]'
+  format: console
+  director: D:/gva/data/logs/app
+  encode-level: LowercaseColorLevelEncoder
+  stacktrace-key: stacktrace
+  show-line: true
+  log-in-console: true
+  # Log retention in days. -1 would mean "never delete"; production must bound it.
+  retention-day: 30
+
+# Object storage is not used in this deployment; local storage is selected above.
+aliyun-oss:
+  endpoint: ""
+  access-key-id: ""
+  access-key-secret: ""
+  bucket-name: ""
+  bucket-url: ""
+  base-path: ""
+
+captcha:
+  key-long: 6
+  img-width: 240
+  img-height: 80
+  open-captcha: 0
+  open-captcha-timeout: 3600
+
+email:
+  to: ""
+  from: ""
+  host: ""
+  secret: ""
+  nickname: ""
+  port: 465
+  is-ssl: true
+  is-loginauth: false
+
+excel:
+  dir: D:/gva/data/uploads/excel/
+
+mcp:
+  name: GVA_MCP
+  version: v1.0.0
+  path: ""
+  addr: 8889
+  separate: false

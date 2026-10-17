@@ -29,3 +29,11 @@ go.sum
 /server/latest_log
 
 *.iml
+
+# --- deployment: never commit production secrets or generated configuration ---
+*.cnf
+id_rsa
+id_ed25519
+deploy/config/config.production.yaml
+deploy/secrets/
+server/config.production.yaml
