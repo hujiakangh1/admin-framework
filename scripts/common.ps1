@@ -40,6 +40,7 @@ $script:GvaBackupMysql = 'D:\gva\data\backups\mysql'
 $script:GvaBackupRel   = 'D:\gva\data\backups\releases'
 $script:GvaRecords     = 'D:\gva\artifacts\records'
 $script:ServiceName    = 'gva-server'
+$script:GvaAppPoolName = 'gva-production'
 $script:MysqlClient    = 'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysql.exe'
 $script:MysqldumpExe   = 'C:\Program Files\MySQL\MySQL Server 8.4\bin\mysqldump.exe'
 
@@ -124,6 +125,45 @@ function Start-GvaService {
         throw "service did not reach Running within ${TimeoutSeconds}s"
     }
     Write-Step "service running"
+}
+
+function Restart-GvaAppPool {
+    <#
+        Recycles the IIS application pool that serves the frontend.
+
+        Why this exists: repointing the 'current' junction does NOT invalidate the
+        w3wp worker process's per-URI file resolution cache. After a junction
+        switch the site can keep serving the previous release's index.html (with
+        HTTP 200 and correct headers) for hours, while fresh asset URLs resolve
+        into the new release. Recycling the pool forces a clean re-resolution.
+    #>
+    param([string]$PoolName = $script:GvaAppPoolName)
+
+    $recycled = $false
+    try {
+        Import-Module WebAdministration -ErrorAction Stop
+        if (Test-Path ("IIS:\AppPools\$PoolName")) {
+            Restart-WebAppPool -Name $PoolName
+            $recycled = $true
+        }
+    } catch {
+        Write-Warn2 ("WebAdministration recycle failed, falling back to appcmd: " + $_.Exception.Message)
+    }
+    if (-not $recycled) {
+        $appcmd = Join-Path $env:windir 'system32\inetsrv\appcmd.exe'
+        if (Test-Path -LiteralPath $appcmd) {
+            $prevEap = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue'
+            & $appcmd recycle apppool /apppool.name:"$PoolName" 2>&1 | Out-Null
+            $code = $LASTEXITCODE
+            $ErrorActionPreference = $prevEap
+            if ($code -eq 0) { $recycled = $true }
+        }
+    }
+    if (-not $recycled) {
+        throw "could not recycle IIS application pool '$PoolName' (WebAdministration and appcmd both unavailable or pool missing)"
+    }
+    Write-Step "IIS application pool recycled: $PoolName"
 }
 
 # --------------------------------------------------------------------------

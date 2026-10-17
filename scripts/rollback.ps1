@@ -98,6 +98,10 @@ try {
 
         Write-Step "== start service =="
         Start-GvaService
+
+        # Same reason as deploy.ps1: the junction repoint alone does not
+        # invalidate w3wp's per-URI file cache for the HTML entry point.
+        Restart-GvaAppPool
     } catch {
         $switchError = $_
         if ($currentTarget) {
@@ -105,6 +109,7 @@ try {
                 Stop-GvaService
                 Set-CurrentRelease -TargetPath $currentTarget
                 Start-GvaService
+                Restart-GvaAppPool
             } catch {
                 Write-Warn2 "failed to restore original release: $($_.Exception.Message)"
             }

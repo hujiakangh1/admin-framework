@@ -11,6 +11,9 @@
       5  stop the gva-server service
       6  repoint D:\gva\app\current at the new release
       7  start the gva-server service
+      7b recycle the IIS application pool (junction repoint does not
+         invalidate w3wp's per-URI file cache; without this the site can
+         keep serving the previous release's index.html)
       8  run the layered health check
       9  on failure: automatically restore the previous release and fail the build
      10  prune old releases (current + previous + N newest are always kept)
@@ -178,6 +181,11 @@ try {
 
         Write-Step "== stage 7: start service =="
         Start-GvaService
+
+        # The junction repoint alone does not invalidate w3wp's per-URI file cache;
+        # without this the site keeps serving the previous release's index.html.
+        Write-Step "== stage 7b: recycle IIS application pool =="
+        Restart-GvaAppPool
     } catch {
         Fail-Deploy 'switch-or-start' $_.Exception.Message
         if ($previousTarget) {
@@ -186,6 +194,7 @@ try {
                 Stop-GvaService
                 Set-CurrentRelease -TargetPath $previousTarget
                 Start-GvaService
+                Restart-GvaAppPool
                 $record.rolledBack = $true
             } catch {
                 Write-Warn2 "automatic restore failed: $($_.Exception.Message)"
