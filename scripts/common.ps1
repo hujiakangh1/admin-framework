@@ -176,6 +176,78 @@ function Set-CurrentRelease {
     Write-Step "current -> $(Get-ReleaseVersionFromTarget -TargetPath $verify)"
 }
 
+function Invoke-GvaVerifiedHealth {
+    param(
+        [Parameter(Mandatory=$true)][string]$ExpectedVersion,
+        [Parameter(Mandatory=$true)][string]$ConfigPath,
+        [switch]$SkipIisChecks
+    )
+
+    $target = Get-CurrentReleaseTarget
+    if (-not $target -or (Get-ReleaseVersionFromTarget -TargetPath $target) -ne $ExpectedVersion) {
+        throw "current junction does not match expected release '$ExpectedVersion'"
+    }
+
+    $resultLines = New-Object System.Collections.Generic.List[string]
+    $global:LASTEXITCODE = -1
+    & (Join-Path $PSScriptRoot 'health-check.ps1') -ConfigPath $ConfigPath `
+        -ExpectedVersion $ExpectedVersion -SkipIisChecks:$SkipIisChecks 2>&1 |
+        ForEach-Object {
+            $line = [string]$_
+            if ($line -match '^GVA_HEALTH_RESULT ') {
+                $resultLines.Add($line)
+            } else {
+                Write-Information -MessageData $line -InformationAction Continue
+            }
+        }
+    $healthCode = $LASTEXITCODE
+    if ($healthCode -ne 0) { throw "health check failed with exit code $healthCode" }
+    if ($resultLines.Count -ne 1) { throw 'health check must report exactly one structured result' }
+
+    try {
+        $health = $resultLines[0].Substring('GVA_HEALTH_RESULT '.Length) | ConvertFrom-Json -ErrorAction Stop
+    } catch {
+        throw "malformed health result JSON: $($_.Exception.Message)"
+    }
+    if ($null -eq $health -or $health -isnot [pscustomobject] -or
+        -not $health.PSObject.Properties['ok'] -or $health.ok -isnot [bool] -or
+        -not $health.PSObject.Properties['expectedVersion'] -or $health.expectedVersion -isnot [string] -or
+        -not $health.PSObject.Properties['currentRelease'] -or $health.currentRelease -isnot [string] -or
+        -not $health.PSObject.Properties['checks'] -or $health.checks -isnot [System.Array] -or
+        $health.checks.Count -eq 0) {
+        throw 'malformed health result structure'
+    }
+    if (-not $health.ok) { throw 'health result reports ok=false' }
+    foreach ($check in $health.checks) {
+        if ($null -eq $check -or -not $check.PSObject.Properties['pass'] -or
+            $check.pass -isnot [bool] -or -not $check.pass) {
+            throw 'health result contains a malformed or failed check'
+        }
+    }
+    $verifiedTarget = Get-CurrentReleaseTarget
+    if ($health.expectedVersion -ne $ExpectedVersion -or $health.currentRelease -ne $target -or
+        $verifiedTarget -ne $target -or
+        (Get-ReleaseVersionFromTarget -TargetPath $verifiedTarget) -ne $ExpectedVersion) {
+        throw "health result or current junction does not match expected release '$ExpectedVersion'"
+    }
+    return $health
+}
+
+function Restore-GvaVerifiedRelease {
+    param(
+        [Parameter(Mandatory=$true)][string]$TargetPath,
+        [Parameter(Mandatory=$true)][string]$ConfigPath,
+        [switch]$SkipIisChecks
+    )
+
+    $version = Get-ReleaseVersionFromTarget -TargetPath $TargetPath
+    if ([string]::IsNullOrWhiteSpace($version)) { throw 'restore target has no release version' }
+    Stop-GvaService | ForEach-Object { Write-Information -MessageData $_ -InformationAction Continue }
+    Set-CurrentRelease -TargetPath $TargetPath | ForEach-Object { Write-Information -MessageData $_ -InformationAction Continue }
+    Start-GvaService | ForEach-Object { Write-Information -MessageData $_ -InformationAction Continue }
+    return (Invoke-GvaVerifiedHealth -ExpectedVersion $version -ConfigPath $ConfigPath -SkipIisChecks:$SkipIisChecks)
+}
+
 # --------------------------------------------------------------------------
 # Connectivity / build-info
 # --------------------------------------------------------------------------

@@ -61,6 +61,8 @@ $record = [ordered]@{
     result          = 'unknown'
     failedStage     = $null
     rolledBack      = $false
+    restoreError    = $null
+    error           = $null
 }
 
 function Fail-Deploy {
@@ -167,64 +169,45 @@ try {
     if (-not $prevLabel) { $prevLabel = '<none>' }
     Write-Step ("previous release: " + $prevLabel)
 
-    Write-Step "== stage 5: stop service =="
-    Stop-GvaService
-
-    $switched = $false
+    $failureStage = 'switch-or-start'
     try {
+        Write-Step "== stage 5: stop service =="
+        Stop-GvaService
+
         Write-Step "== stage 6: switch current =="
         Set-CurrentRelease -TargetPath $destDir
-        $switched = $true
 
         Write-Step "== stage 7: start service =="
         Start-GvaService
+
+        $failureStage = 'health-check'
+        if ($SkipHealthCheck) {
+            Write-Warn2 'health check skipped by request (-SkipHealthCheck)'
+        } else {
+            Write-Step "== stage 8: health check =="
+            $record.healthCheck = Invoke-GvaVerifiedHealth -ExpectedVersion $ReleaseVersion `
+                -ConfigPath $ConfigPath -SkipIisChecks:$SkipIisChecks
+            Write-Step 'health check passed'
+        }
     } catch {
-        Fail-Deploy 'switch-or-start' $_.Exception.Message
+        $deployError = $_
+        $record.error = $deployError.Exception.Message
+        Fail-Deploy $failureStage $record.error
         if ($previousTarget) {
-            Write-Warn2 'restoring previous release after switch/start failure'
+            Write-Warn2 'restoring and verifying previous release after deployment failure'
             try {
-                Stop-GvaService
-                Set-CurrentRelease -TargetPath $previousTarget
-                Start-GvaService
+                Restore-GvaVerifiedRelease -TargetPath $previousTarget -ConfigPath $ConfigPath `
+                    -SkipIisChecks:$SkipIisChecks | Out-Null
                 $record.rolledBack = $true
             } catch {
-                Write-Warn2 "automatic restore failed: $($_.Exception.Message)"
+                $record.restoreError = $_.Exception.Message
+                Write-Warn2 "automatic restore failed: $($record.restoreError)"
             }
+        } else {
+            $record.restoreError = 'no previous release available; manual action required'
+            Write-Warn2 $record.restoreError
         }
-        throw
-    }
-
-    # ------------------------------------------------------------------ 8
-    if ($SkipHealthCheck) {
-        Write-Warn2 'health check skipped by request (-SkipHealthCheck)'
-    } else {
-        Write-Step "== stage 8: health check =="
-        $hcArgs = @{
-            ConfigPath       = $ConfigPath
-            ExpectedVersion  = $ReleaseVersion
-            SkipIisChecks    = $SkipIisChecks
-        }
-        $hcOut = & (Join-Path $scriptDir 'health-check.ps1') @hcArgs 2>&1
-        $hcCode = $LASTEXITCODE
-        $hcOut | Where-Object { $_ -notmatch '^GVA_HEALTH_RESULT ' } | ForEach-Object { Write-Output $_ }
-        $hcLine = $hcOut | Where-Object { $_ -match '^GVA_HEALTH_RESULT ' } | Select-Object -Last 1
-        if ($hcLine) {
-            $record.healthCheck = ($hcLine -replace '^GVA_HEALTH_RESULT ', '') | ConvertFrom-Json
-        }
-
-        if ($hcCode -ne 0) {
-            Fail-Deploy 'health-check' 'one or more health checks failed'
-            if ($previousTarget) {
-                Write-Warn2 "rolling back to previous release: $(Get-ReleaseVersionFromTarget -TargetPath $previousTarget)"
-                $rbOut = & (Join-Path $scriptDir 'rollback.ps1') -TargetVersion (Get-ReleaseVersionFromTarget -TargetPath $previousTarget) -ConfigPath $ConfigPath -SkipIisChecks:$SkipIisChecks 2>&1
-                $rbOut | ForEach-Object { Write-Output $_ }
-                $record.rolledBack = $true
-            } else {
-                Write-Warn2 'no previous release available; production is left on the failed release and the service is running - manual action required'
-            }
-            throw 'health check failed'
-        }
-        Write-Step 'health check passed'
+        throw $deployError
     }
 
     # ------------------------------------------------------------------ 10
@@ -240,6 +223,7 @@ try {
 catch {
     if ($record.result -eq 'unknown') { $record.result = 'failed' }
     if (-not $record.failedStage) { $record.failedStage = 'unexpected' }
+    if (-not $record.error) { $record.error = $_.Exception.Message }
     Write-Output ("[{0}] DEPLOY FAILED: {1}" -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $_.Exception.Message)
 }
 finally {
