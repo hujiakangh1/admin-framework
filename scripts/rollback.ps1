@@ -89,6 +89,11 @@ try {
         Write-Step "== start service =="
         Start-GvaService
 
+        # Same reason as deploy.ps1: the junction repoint alone does not
+        # invalidate w3wp's per-URI file cache for the HTML entry point.
+        $failureStage = 'pool-recycle'
+        Restart-GvaAppPool
+
         $failureStage = 'health-check'
         if ($SkipHealthCheck) {
             Write-Warn2 'health check skipped by request (-SkipHealthCheck)'

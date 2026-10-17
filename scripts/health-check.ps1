@@ -8,6 +8,9 @@
       3  backend /health returns 200 and body "ok"
       4  the running gva-server.exe process belongs to the active release
       5  IIS serves the SPA index page            (skippable)
+      5b the served index page is the ACTIVE release's index.html (skippable);
+         a junction repoint does not invalidate w3wp's per-URI file cache, so a
+         stale previous-release page can otherwise pass as HTTP 200
       6  IIS proxies /api/health through to Go    (skippable)
       7  MySQL port 3306 is reachable and the application account can query
       8  build-info.json matches the expected release version
@@ -186,6 +189,40 @@ if (-not $SkipIisChecks) {
     $idxDetail = 'GET / (Host: ' + $PublicHostName + ') -> HTTP ' + $idx.StatusCode
     if ($idx.Error) { $idxDetail += ' error=' + $idx.Error }
     Add-Result 'iis.static' $idxOk $idxDetail
+
+    # ---- 5b. static freshness: served / must be the active release's page ----
+    # A junction repoint does not invalidate the w3wp worker process cache, so a
+    # 200 response can still be the PREVIOUS release's index.html. Compare the
+    # served body against the release on disk; retry across the pool-recycle
+    # window (a few seconds) before declaring the content stale.
+    $freshOk = $false
+    $freshDetail = ''
+    if ($activeTarget) {
+        $releaseIndex = Join-Path $activeTarget 'web\index.html'
+        if (Test-Path -LiteralPath $releaseIndex) {
+            $diskBody = (Get-Content -LiteralPath $releaseIndex -Raw -Encoding UTF8).Trim()
+            for ($attempt = 1; $attempt -le 5; $attempt++) {
+                if ($attempt -gt 1) { Start-Sleep -Seconds 5 }
+                $probe = Invoke-HttpProbe -Url ($base + '/') -HostHeader $PublicHostName -IgnoreCertificate:(-not $UseHttpForPublic) -TimeoutSeconds 30
+                if ($probe.StatusCode -ne 200) {
+                    $freshDetail = 'GET / -> HTTP ' + $probe.StatusCode
+                    if ($probe.Error) { $freshDetail += ' error=' + $probe.Error }
+                    continue
+                }
+                if ($probe.Body.Trim() -eq $diskBody) {
+                    $freshOk = $true
+                    $freshDetail = "served page matches release index.html ($($diskBody.Length) bytes)"
+                    break
+                }
+                $freshDetail = "served page ($($probe.Body.Length) bytes) != release index.html ($($diskBody.Length) bytes)"
+            }
+        } else {
+            $freshDetail = "release index.html not found: $releaseIndex"
+        }
+    } else {
+        $freshDetail = 'no active release junction to compare against'
+    }
+    Add-Result 'iis.static-fresh' $freshOk $freshDetail
 
     $api = Invoke-HttpProbe -Url ($base + '/api/health') -HostHeader $PublicHostName -IgnoreCertificate:(-not $UseHttpForPublic) -TimeoutSeconds 30
     $apiOk = ($api.StatusCode -eq 200 -and $api.Body -match 'ok')
