@@ -1,6 +1,9 @@
 <template>
   <div>
-    <selectComponent :rounded="rounded" v-if="!props.multiple" :model="singleImage" @chooseItem="openChooseImg" @deleteItem="openChooseImg" />
+    <selectComponent
+      :rounded="rounded" v-if="!props.multiple" :model="singleImage"
+      @chooseItem="openChooseImg" @deleteItem="openChooseImg"
+    />
     <div v-else class="w-full gap-4 flex flex-wrap">
       <draggable 
         v-model="imageList"
@@ -14,7 +17,10 @@
       >
         <template #item="{element, index}">
           <div class="relative group">
-            <div class="drag-handle absolute left-2 top-2 w-8 h-8 flex items-center justify-center cursor-move z-10 opacity-0 group-hover:opacity-100 rounded-full">
+            <div
+              class="drag-handle absolute left-2 top-2 w-8 h-8 flex items-center justify-center
+                cursor-move z-10 opacity-0 group-hover:opacity-100 rounded-full"
+            >
               <el-icon :size="18"><Menu /></el-icon>
             </div>
             <selectComponent :rounded="rounded" :model="element" @chooseItem="openChooseImg"
@@ -39,7 +45,7 @@
                 @node-click="handleNodeClick"
                 default-expand-all
             >
-              <template #default="{ node, data }">
+              <template #default="{ data }">
                 <div class="w-36" :class="search.classId === data.ID ? 'text-blue-500 font-bold' : ''">{{ data.name }}
                 </div>
                 <el-dropdown>
@@ -63,18 +69,32 @@
             <el-button type="primary" icon="search" @click="onSubmit"></el-button>
           </div>
           <div class="gva-btn-list gap-2">
-            <el-button @click="useSelectedImages" type="danger" :disabled="selectedImages.length === 0" :icon="ArrowLeftBold">选定</el-button>
+            <el-button
+              @click="useSelectedImages" type="danger" :disabled="selectedImages.length === 0" :icon="ArrowLeftBold"
+            >选定</el-button>
             <upload-common :image-common="imageCommon" :classId="search.classId" @on-success="onSuccess" />
             <cropper-image :classId="search.classId" @on-success="onSuccess" />
             <QRCodeUpload :classId="search.classId" @on-success="onSuccess" />
-            <upload-image :image-url="imageUrl" :file-size="2048" :max-w-h="1080" :classId="search.classId" @on-success="onSuccess" />
+            <upload-image
+              :image-url="imageUrl" :file-size="2048" :max-w-h="1080"
+              :classId="search.classId" @on-success="onSuccess"
+            />
           </div>
           <div class="flex flex-wrap gap-4">
             <div v-for="(item,key) in picList" :key="key" class="w-40">
-              <div class="w-40 h-40 border rounded overflow-hidden border-dashed border-gray-300 cursor-pointer relative group">
-                <el-image :key="key" :src="getUrl(item.url)" fit="cover" class="w-full h-full relative" @click="toggleImageSelection(item)" :class="{ selected: isSelected(item) }">
+              <div
+                class="w-40 h-40 border rounded overflow-hidden border-dashed
+                  border-gray-300 cursor-pointer relative group"
+              >
+                <el-image
+                  :key="key" :src="getUrl(item.url)" fit="cover" class="w-full h-full relative"
+                  @click="toggleImageSelection(item)" :class="{ selected: isSelected(item) }"
+                >
                   <template #error>
-                    <el-icon v-if="isVideoExt(item.url || '')" :size="32" class="absolute top-[calc(50%-16px)] left-[calc(50%-16px)]">
+                    <el-icon
+                      v-if="isVideoExt(item.url || '')" :size="32"
+                      class="absolute top-[calc(50%-16px)] left-[calc(50%-16px)]"
+                    >
                       <VideoPlay />
                     </el-icon>
                     <video v-if="isVideoExt(item.url || '')"
@@ -100,7 +120,10 @@
                   </el-icon>
                 </div>
               </div>
-              <div class="overflow-hidden text-nowrap overflow-ellipsis text-center w-full cursor-pointer" @click="editFileNameFunc(item)">
+              <div
+                class="overflow-hidden text-nowrap overflow-ellipsis text-center w-full cursor-pointer"
+                @click="editFileNameFunc(item)"
+              >
                 {{ item.name }}
               </div>
             </div>
@@ -169,7 +192,7 @@ import { addCategory, deleteCategory, getCategoryList } from '@/api/attachmentCa
 import CropperImage from '@/components/upload/cropper.vue'
 import QRCodeUpload from '@/components/upload/QR-code.vue'
 import draggable from 'vuedraggable'
-import type { ApiResponse, RecordPayload } from '@/types/api'
+import type { ApiResponse } from '@/types/api'
 import type { FileRecord } from '@/types/file'
 
 type ImageValue = string | string[]
@@ -187,17 +210,10 @@ interface CategoryFormData {
   name: string
 }
 
-const getCategoryListTyped = (): Promise<ApiResponse<AttachmentCategory[]>> =>
-  getCategoryList() as unknown as Promise<ApiResponse<AttachmentCategory[]>>
-const addCategoryTyped = (data: RecordPayload): Promise<ApiResponse<RecordPayload>> =>
-  addCategory(data) as unknown as Promise<ApiResponse<RecordPayload>>
-const deleteCategoryTyped = (data: RecordPayload): Promise<ApiResponse<RecordPayload>> =>
-  deleteCategory(data) as unknown as Promise<ApiResponse<RecordPayload>>
-
 const imageUrl = ref('')
 const imageCommon = ref('')
 
-const search = ref({
+const search = ref<{ keyword: string | null; classId: number }>({
   keyword: null,
   classId: 0
 })
@@ -358,7 +374,7 @@ const defaultProps = {
 
 const categories = ref<AttachmentCategory[]>([])
 const fetchCategories = async () => {
-  const res = await getCategoryListTyped()
+  const res = await getCategoryList() as unknown as ApiResponse<AttachmentCategory[]>
   const data: AttachmentCategory = {
     name: '全部分类',
     ID: 0,
@@ -415,7 +431,7 @@ const editCategory = (category: AttachmentCategory) => {
 }
 
 const deleteCategoryFun = async (id: number) => {
-  const res = await deleteCategoryTyped({ id })
+  const res = await deleteCategory({ id })
   if (res.code === 0) {
     ElMessage.success({ type: 'success', message: '删除成功' })
     await fetchCategories()
@@ -425,7 +441,7 @@ const deleteCategoryFun = async (id: number) => {
 const confirmAddCategory = async() => {
   categoryForm.value?.validate(async (valid: boolean) => {
     if (valid) {
-      const res = await addCategoryTyped(categoryFormData.value)
+      const res = await addCategory({ ...categoryFormData.value })
       if (res.code === 0) {
         ElMessage({ type: 'success', message: '操作成功' })
         await fetchCategories()

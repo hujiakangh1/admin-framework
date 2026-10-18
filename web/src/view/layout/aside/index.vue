@@ -19,18 +19,13 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import NormalMode from './normalMode.vue'
   import HeadMode from './headMode.vue'
   import CombinationMode from './combinationMode.vue'
   import SidebarMode from './sidebarMode.vue'
 
-  defineProps({
-    mode: {
-      type: String,
-      default: 'normal'
-    }
-  })
+  withDefaults(defineProps<{ mode?: string }>(), { mode: 'normal' })
 
   import { storeToRefs } from 'pinia'
   import { useAppStore } from '@/pinia'

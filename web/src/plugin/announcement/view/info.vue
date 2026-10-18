@@ -25,7 +25,7 @@
             type="datetime"
             placeholder="开始日期"
             :disabled-date="
-              (time) =>
+              (time: Date) =>
                 searchInfo.endCreatedAt
                   ? time.getTime() > searchInfo.endCreatedAt.getTime()
                   : false
@@ -37,7 +37,7 @@
             type="datetime"
             placeholder="结束日期"
             :disabled-date="
-              (time) =>
+              (time: Date) =>
                 searchInfo.startCreatedAt
                   ? time.getTime() < searchInfo.startCreatedAt.getTime()
                   : false
@@ -222,7 +222,9 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+  import type { Info, InfoDataSource, InfoQuery } from '@/plugin/announcement/api/info'
+  import type { FormInstance, FormRules } from 'element-plus'
   import {
     getInfoDataSource,
     createInfo,
@@ -251,13 +253,13 @@
   const showAllQuery = ref(false)
 
   // 自动化生成的字典（可能为空）以及字段
-  const formData = ref({
+  const formData = ref<Info>({
     title: '',
     content: '',
     userID: undefined,
     attachments: []
   })
-  const dataSource = ref([])
+  const dataSource = ref<InfoDataSource>({})
   const getDataSourceFunc = async () => {
     const res = await getInfoDataSource()
     if (res.code === 0) {
@@ -269,7 +271,7 @@
   // 验证规则
   const rule = reactive({})
 
-  const searchRule = reactive({
+  const searchRule = reactive<FormRules>({
     createdAt: [
       {
         validator: (rule, value, callback) => {
@@ -301,15 +303,15 @@
     ]
   })
 
-  const elFormRef = ref()
-  const elSearchFormRef = ref()
+  const elFormRef = ref<FormInstance>()
+  const elSearchFormRef = ref<FormInstance>()
 
   // =========== 表格控制部分 ===========
   const page = ref(1)
   const total = ref(0)
   const pageSize = ref(10)
-  const tableData = ref([])
-  const searchInfo = ref({})
+  const tableData = ref<(Info & { ID: number })[]>([])
+  const searchInfo = ref<Pick<InfoQuery, 'startCreatedAt' | 'endCreatedAt'>>({})
 
   // 重置
   const onReset = () => {
@@ -327,13 +329,13 @@
   }
 
   // 分页
-  const handleSizeChange = (val) => {
+  const handleSizeChange = (val: number) => {
     pageSize.value = val
     getTableData()
   }
 
   // 修改页面容量
-  const handleCurrentChange = (val) => {
+  const handleCurrentChange = (val: number) => {
     page.value = val
     getTableData()
   }
@@ -364,14 +366,14 @@
   setOptions()
 
   // 多选数据
-  const multipleSelection = ref([])
+  const multipleSelection = ref<(Info & { ID: number })[]>([])
   // 多选
-  const handleSelectionChange = (val) => {
+  const handleSelectionChange = (val: (Info & { ID: number })[]) => {
     multipleSelection.value = val
   }
 
   // 删除行
-  const deleteRow = (row) => {
+  const deleteRow = (row: Info & { ID: number }) => {
     ElMessageBox.confirm('确定要删除吗?', '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
@@ -388,7 +390,7 @@
       cancelButtonText: '取消',
       type: 'warning'
     }).then(async () => {
-      const IDs = []
+      const IDs: number[] = []
       if (multipleSelection.value.length === 0) {
         ElMessage({
           type: 'warning',
@@ -418,7 +420,7 @@
   const type = ref('')
 
   // 更新行
-  const updateInfoFunc = async (row) => {
+  const updateInfoFunc = async (row: Info & { ID: number }) => {
     const res = await findInfo({ ID: row.ID })
     type.value = 'update'
     if (res.code === 0) {
@@ -428,7 +430,7 @@
   }
 
   // 删除行
-  const deleteInfoFunc = async (row) => {
+  const deleteInfoFunc = async (row: Info & { ID: number }) => {
     const res = await deleteInfo({ ID: row.ID })
     if (res.code === 0) {
       ElMessage({
@@ -488,7 +490,7 @@
     })
   }
 
-  const downloadFile = (url) => {
+  const downloadFile = (url: string) => {
     window.open(getUrl(url), '_blank')
   }
 </script>

@@ -16,7 +16,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import { useUserStore } from '@/pinia/modules/user'
   import { useRouter } from 'vue-router'
   import { emitter } from '@/utils/bus'

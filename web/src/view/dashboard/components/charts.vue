@@ -25,7 +25,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import chartsPeopleNumber from './charts-people-numbers.vue'
   import chartsContentNumber from './charts-content-numbers.vue'
   defineProps({

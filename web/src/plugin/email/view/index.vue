@@ -28,9 +28,9 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import WarningBar from '@/components/warningBar/warningBar.vue'
-  import { emailTest } from '@/plugin/email/api/email.js'
+  import { emailTest } from '@/plugin/email/api/email'
   import { ElMessage } from 'element-plus'
   import { reactive, ref } from 'vue'
 

@@ -10,17 +10,21 @@
     />
   </div>
 </template>
-<script setup>
+<script setup lang="ts">
   import '@wangeditor/editor/dist/css/style.css' // 引入 css
 
   import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
   import { Editor } from '@wangeditor/editor-for-vue'
+  import type { IDomEditor, IEditorConfig } from '@wangeditor/editor'
 
-  const emits = defineEmits(['change', 'update:modelValue'])
-  const editorConfig = ref({
+  const emits = defineEmits<{
+    change: [editor: IDomEditor]
+    'update:modelValue': [value: string]
+  }>()
+  const editorConfig = ref<Partial<IEditorConfig>>({
     readOnly: true
   })
-  const change = (editor) => {
+  const change = (editor: IDomEditor) => {
     emits('change', editor)
     emits('update:modelValue', valueHtml.value)
   }
@@ -32,7 +36,7 @@
     }
   })
 
-  const editorRef = shallowRef()
+  const editorRef = shallowRef<IDomEditor>()
   const valueHtml = ref('')
 
   // 组件销毁时，也及时销毁编辑器
@@ -42,7 +46,7 @@
     editor.destroy()
   })
 
-  const handleCreated = (editor) => {
+  const handleCreated = (editor: IDomEditor) => {
     editorRef.value = editor
     valueHtml.value = props.modelValue
   }

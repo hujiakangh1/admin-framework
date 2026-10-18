@@ -22,7 +22,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { Sunny, Moon, Monitor } from '@element-plus/icons-vue'
@@ -32,21 +32,17 @@ defineOptions({
   name: 'ThemeModeSelector'
 })
 
-defineProps({
-  modelValue: {
-    type: String,
-    default: 'auto'
-  }
-})
+type ThemeMode = Parameters<ReturnType<typeof useAppStore>['toggleDarkMode']>[0]
+withDefaults(defineProps<{ modelValue?: ThemeMode }>(), { modelValue: 'auto' })
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits<{ 'update:modelValue': [mode: ThemeMode] }>()
 
 const appStore = useAppStore()
 const { config } = storeToRefs(appStore)
 
 const primaryColor = computed(() => config.value.primaryColor)
 
-const themeModes = [
+const themeModes: Array<{ value: ThemeMode; label: string; icon: typeof Sunny }> = [
   {
     value: 'light',
     label: '浅色',
@@ -64,7 +60,7 @@ const themeModes = [
   }
 ]
 
-const handleModeChange = (mode) => {
+const handleModeChange = (mode: ThemeMode) => {
   emit('update:modelValue', mode)
 }
 </script>

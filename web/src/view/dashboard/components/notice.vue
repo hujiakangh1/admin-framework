@@ -5,7 +5,9 @@
         <div
           v-for="(item, index) in notices"
           :key="index"
-          class="group rounded-lg border border-black/10 bg-white/70 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-black/20 hover:shadow-sm dark:border-white/10 dark:bg-white/[0.02] dark:hover:border-white/20"
+          class="group rounded-lg border border-black/10 bg-white/70 p-3 transition-all duration-200
+            hover:-translate-y-0.5 hover:border-black/20 hover:shadow-sm dark:border-white/10
+            dark:bg-white/[0.02] dark:hover:border-white/20"
         >
           <div class="flex items-start gap-3">
             <span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" :class="item.dotClass" />
@@ -29,7 +31,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 
   const notices = [
     {

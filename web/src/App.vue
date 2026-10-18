@@ -10,8 +10,8 @@
   </div>
 </template>
 
-<script setup>
-  import zhCn from 'element-plus/dist/locale/zh-cn.mjs'
+<script setup lang="ts">
+  import zhCn from 'element-plus/es/locale/lang/zh-cn'
   import Application from '@/components/application/index.vue'
   import { useAppStore } from '@/pinia'
 

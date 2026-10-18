@@ -55,7 +55,7 @@
   </el-drawer>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import { ref, computed, watch } from 'vue'
   import { storeToRefs } from 'pinia'
   import { ElMessage } from 'element-plus'
@@ -72,9 +72,10 @@
   const appStore = useAppStore()
   const { config, device } = storeToRefs(appStore)
 
-  const activeTab = ref('appearance')
+  type SettingsTab = 'appearance' | 'layout' | 'general'
+  const activeTab = ref<SettingsTab>('appearance')
 
-  const tabs = [
+  const tabs: Array<{ key: SettingsTab; label: string }> = [
     { key: 'appearance', label: '外观' },
     { key: 'layout', label: '布局' },
     { key: 'general', label: '通用' }
@@ -84,13 +85,10 @@
     return device.value === 'mobile' ? '100%' : '500px'
   })
 
-  const drawer = defineModel('drawer', {
-    default: true,
-    type: Boolean
-  })
+  const drawer = defineModel<boolean>('drawer', { default: true })
 
   const saveConfig = async () => {
-    const res = await setSelfSetting(config.value)
+    const res = await setSelfSetting({ ...config.value })
     if (res.code === 0) {
       localStorage.setItem('originSetting', JSON.stringify(config.value))
       ElMessage.success('保存成功')

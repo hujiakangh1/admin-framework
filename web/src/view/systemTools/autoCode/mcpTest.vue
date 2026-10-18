@@ -26,7 +26,7 @@
               size="small"
               :icon="RefreshRight"
               :loading="statusLoading"
-              @click="refreshMcpOverview"
+              @click="refreshMcpOverview()"
             >
               刷新
             </el-button>
@@ -200,12 +200,14 @@
         >
           <el-input
             v-if="propDetails.type === 'string' && !propDetails.enum"
-            v-model="testParamsForm[propName]"
+            :model-value="textParameter(propName)"
+            @update:model-value="testParamsForm[propName] = $event"
             :placeholder="propDetails.description || `请输入 ${propName}`"
           />
           <el-input
             v-else-if="propDetails.type === 'number'"
-            v-model.number="testParamsForm[propName]"
+            :model-value="textParameter(propName)"
+            @update:model-value="setNumberParameter(propName, $event)"
             type="number"
             :placeholder="propDetails.description || `请输入数字 ${propName}`"
           />
@@ -231,7 +233,8 @@
           </el-select>
           <el-input
             v-else
-            v-model="testParamsForm[propName]"
+            :model-value="textParameter(propName)"
+            @update:model-value="testParamsForm[propName] = $event"
             type="textarea"
             :placeholder="`${propDetails.description || propName}（请输入 JSON 格式）`"
             :autosize="{ minRows: 2, maxRows: 6 }"
@@ -250,7 +253,7 @@
           >{{ apiDialogResponse }}</pre>
         </div>
         <div
-          v-else-if="apiDialogResponse.type === 'image' && apiDialogResponse.content"
+          v-else-if="!Array.isArray(apiDialogResponse) && apiDialogResponse.type === 'image' && apiDialogResponse.content"
         >
           <el-image
             class="max-h-[300px] max-w-full"
@@ -260,7 +263,7 @@
           />
         </div>
         <div
-          v-else-if="apiDialogResponse.type === 'text' && apiDialogResponse.content"
+          v-else-if="!Array.isArray(apiDialogResponse) && apiDialogResponse.type === 'text' && apiDialogResponse.content"
         >
           <pre
             class="overflow-y-auto whitespace-pre-wrap break-words rounded bg-gray-100 p-2.5"
@@ -285,9 +288,12 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import type { FormInstance } from 'element-plus'
+import type { RecordPayload } from '@/types/api'
+import type { MCPContent, MCPOverview, MCPServerConfig, MCPServiceStatus, MCPTool } from './types'
 import {
   DocumentCopy,
   RefreshRight,
@@ -308,7 +314,7 @@ defineOptions({
 
 const userStore = useUserStore()
 
-const emptyStatus = () => ({
+const emptyStatus = (): MCPServiceStatus => ({
   state: 'stopped',
   managed: false,
   reachable: false,
@@ -323,7 +329,7 @@ const emptyStatus = () => ({
   message: 'MCP 独立服务未启动'
 })
 
-const defaultServerConfig = {
+const defaultServerConfig: MCPServerConfig = {
   mcpServers: {
     gva: {
       url: 'http://127.0.0.1:8889/mcp',
@@ -334,20 +340,29 @@ const defaultServerConfig = {
   }
 }
 
-const mcpTools = ref([])
+const mcpTools = ref<MCPTool[]>([])
 const testDialogVisible = ref(false)
-const currentTestingTool = ref(null)
-const testParamsForm = reactive({})
-const testParamsFormRef = ref(null)
-const apiDialogResponse = ref(null)
+const currentTestingTool = ref<MCPTool | null>(null)
+const testParamsForm = reactive<RecordPayload>({})
+const testParamsFormRef = ref<FormInstance | null>(null)
+const apiDialogResponse = ref<MCPContent[] | string | { type: string; content: string } | null>(null)
+
+const textParameter = (name: string): string | number => {
+  const value = testParamsForm[name]
+  return typeof value === 'string' || typeof value === 'number' ? value : ''
+}
+const setNumberParameter = (name: string, value: string) => {
+  const number = Number.parseFloat(value)
+  testParamsForm[name] = Number.isNaN(number) ? value : number
+}
 const statusLoading = ref(false)
 const actionLoading = reactive({ start: false, stop: false })
 const mcpServiceStatus = ref(emptyStatus())
 
-const buildMcpServerConfig = (config) => {
+const buildMcpServerConfig = (config?: MCPServerConfig) => {
   const nextConfig = JSON.parse(
     JSON.stringify(config || defaultServerConfig)
-  )
+  ) as MCPServerConfig
   const serverName = Object.keys(nextConfig.mcpServers || {})[0]
 
   if (serverName) {
@@ -414,7 +429,7 @@ const statusHint = computed(
   () => mcpServiceStatus.value.message || 'MCP 独立服务未启动'
 )
 
-const applyMcpOverview = (payload = {}) => {
+const applyMcpOverview = (payload: MCPOverview = {}) => {
   if (payload.status) {
     mcpServiceStatus.value = {
       ...emptyStatus(),
@@ -433,9 +448,10 @@ const fetchMcpTools = async ({ silent = false } = {}) => {
   }
 
   const res = await mcpList()
-  if (res.code === 0 && res.data?.list?.tools) {
+  const data = res.data
+  if (res.code === 0 && data?.list?.tools) {
     applyMcpOverview(res.data)
-    mcpTools.value = res.data.list.tools
+    mcpTools.value = data.list.tools
     return
   }
 
@@ -518,7 +534,7 @@ const copyMcpConfig = async () => {
   }
 }
 
-const openTestDialog = (tool) => {
+const openTestDialog = (tool: MCPTool) => {
   currentTestingTool.value = tool
   apiDialogResponse.value = null
 
@@ -526,9 +542,10 @@ const openTestDialog = (tool) => {
     delete testParamsForm[key]
   }
 
-  if (tool.inputSchema?.properties) {
-    Object.keys(tool.inputSchema.properties).forEach((propName) => {
-      const propDetails = tool.inputSchema.properties[propName]
+  const properties = tool.inputSchema?.properties
+  if (properties) {
+    Object.keys(properties).forEach((propName) => {
+      const propDetails = properties[propName]
       if (typeof propDetails.default !== 'undefined') {
         testParamsForm[propName] = propDetails.default
       } else if (propDetails.type === 'boolean') {
@@ -545,16 +562,17 @@ const openTestDialog = (tool) => {
   testParamsFormRef.value?.clearValidate()
 }
 
-const handleCloseDialog = (done) => {
+const handleCloseDialog = (done: () => void) => {
   apiDialogResponse.value = null
   done()
 }
 
-const normalizeToolPayload = (tool, payload) => {
-  if (!tool?.inputSchema?.properties) return payload
+const normalizeToolPayload = (tool: MCPTool, payload: RecordPayload) => {
+  const properties = tool.inputSchema?.properties
+  if (!properties) return payload
 
-  Object.keys(tool.inputSchema.properties).forEach((propName) => {
-    const propDetails = tool.inputSchema.properties[propName]
+  Object.keys(properties).forEach((propName) => {
+    const propDetails = properties[propName]
     const value = payload[propName]
 
     if (
@@ -602,13 +620,13 @@ const handleDialogTestTool = async () => {
     apiDialogResponse.value = res.data
     ElMessage.success('API 调用成功')
   } catch (error) {
-    if (error?.message) {
+    if (error instanceof Error) {
       ElMessage.error(error.message)
     }
   }
 }
 
-const formatTime = (value) => {
+const formatTime = (value: string) => {
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? String(value || '-') : date.toLocaleString()
 }

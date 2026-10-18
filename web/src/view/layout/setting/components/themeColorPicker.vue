@@ -14,7 +14,7 @@
             :style="modelValue === colorItem.color ? {
               borderColor: colorItem.color,
               ringColor: colorItem.color + '40'
-            } : {}"
+            } as CSSProperties : {}"
             @click="handleColorChange(colorItem.color)"
           >
             <div
@@ -70,22 +70,17 @@
   </div>
 </template>
 
-<script setup>
-import { ref, watch } from 'vue'
+<script setup lang="ts">
+import { ref, watch, type CSSProperties } from 'vue'
 import { Check } from '@element-plus/icons-vue'
 
 defineOptions({
   name: 'ThemeColorPicker'
 })
 
-const props = defineProps({
-  modelValue: {
-    type: String,
-    default: '#3b82f6'
-  }
-})
+const props = withDefaults(defineProps<{ modelValue?: string }>(), { modelValue: '#3b82f6' })
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits<{ 'update:modelValue': [color: string] }>()
 
 const customColor = ref(props.modelValue)
 
@@ -105,12 +100,12 @@ const presetColors = [
   { color: '#c8d8a8', name: '抹茶绿' }
 ]
 
-const handleColorChange = (color) => {
+const handleColorChange = (color: string) => {
   customColor.value = color
   emit('update:modelValue', color)
 }
 
-const handleCustomColorChange = (color) => {
+const handleCustomColorChange = (color: string | null) => {
   if (color) {
     emit('update:modelValue', color)
   }

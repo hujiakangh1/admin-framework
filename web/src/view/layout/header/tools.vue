@@ -49,24 +49,27 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import { onUnmounted, ref } from 'vue'
   import { useAppStore } from '@/pinia'
   import GvaSetting from '@/view/layout/setting/index.vue'
-  import { emitter } from '@/utils/bus.js'
+  import { emitter } from '@/utils/bus'
   import CommandMenu from '@/components/commandMenu/index.vue'
 
   const appStore = useAppStore()
   const showSettingDrawer = ref(false)
   const showRefreshAnmite = ref(false)
-  const command = ref()
+  const command = ref<InstanceType<typeof CommandMenu>>()
+  const refreshTimers = new Set<ReturnType<typeof setTimeout>>()
 
   const toggleRefresh = () => {
     showRefreshAnmite.value = true
     emitter.emit('reload')
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       showRefreshAnmite.value = false
+      refreshTimers.delete(timer)
     }, 1000)
+    refreshTimers.add(timer)
   }
 
   const toggleSetting = () => {
@@ -77,7 +80,7 @@
     command.value?.open()
   }
 
-  const handleKeyDown = (e) => {
+  const handleKeyDown = (e: KeyboardEvent) => {
     if (e.ctrlKey && e.key === 'k') {
       e.preventDefault()
       handleCommand()
@@ -88,6 +91,7 @@
 
   onUnmounted(() => {
     window.removeEventListener('keydown', handleKeyDown)
+    refreshTimers.forEach(clearTimeout)
   })
 </script>
 

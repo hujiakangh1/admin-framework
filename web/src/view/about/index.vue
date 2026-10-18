@@ -43,7 +43,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import packageInfo from '../../../package.json'
   import Logo from '@/components/logo/index.vue'
 

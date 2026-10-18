@@ -555,7 +555,7 @@
                       >{{ item.content || '...' }}</pre
                     >
                   </template>
-                  <template v-else>
+                  <template v-else-if="item.display">
                   <div
                     class="rounded-xl border border-dashed border-slate-200 bg-white px-3 py-2 text-xs leading-5 text-slate-500 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-400"
                   >
@@ -980,16 +980,14 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Delete,
   DocumentCopy,
   MagicStick,
   Plus,
-  Promotion,
   RefreshRight
 } from '@element-plus/icons-vue'
 import {
@@ -1001,12 +999,29 @@ import {
   getAIWorkflowSessionList,
   saveAIWorkflowSession
 } from '@/api/autoCode'
+import type { LLMStreamMessage } from '@/api/autoCode'
+import type {
+  AnalysisForm,
+  AnalysisModule,
+  AnalysisResult,
+  ChatResult,
+  ClientPage,
+  ModuleField,
+  MessageRole,
+  SendChatOptions,
+  SessionListItem,
+  WorkflowForm,
+  WorkflowMessage,
+  WorkflowResult,
+  WorkflowSession,
+  WorkflowStep,
+  WorkflowTab
+} from './types'
 import WarningBar from '@/components/warningBar/warningBar.vue'
 import { useUserStore } from '@/pinia/modules/user'
 
 defineOptions({ name: 'AIWorkflow' })
 
-const router = useRouter()
 const userStore = useUserStore()
 const SETTINGS_KEY = 'gva_ai_workflow_settings'
 const ACTIVE_SESSION_KEY = 'gva_ai_workflow_active_session_ids'
@@ -1020,7 +1035,7 @@ const FLOW_TYPE_LABEL_MAP = {
   mcp_assist: 'MCP 使用指导'
 }
 const defaultSettings = { extraPayload: '' }
-const newAnalysisForm = () => ({
+const newAnalysisForm = (): AnalysisForm => ({
   requirement: '',
   packageType: 'auto',
   businessScene: '',
@@ -1029,12 +1044,12 @@ const newAnalysisForm = () => ({
   clientPageDescription: '',
   clientPageConstraints: ''
 })
-const newWorkflowForm = () => ({
+const newWorkflowForm = (): WorkflowForm => ({
   source: '',
   flowType: 'gva_codegen',
   extraConstraints: ''
 })
-const emptyAnalysis = () => ({
+const emptyAnalysis = (): AnalysisResult => ({
   summary: '',
   recommendedPackageType: '',
   missingInfo: [],
@@ -1044,13 +1059,13 @@ const emptyAnalysis = () => ({
   rawText: '',
   rawJson: ''
 })
-const emptyWorkflow = () => ({
+const emptyWorkflow = (): WorkflowResult => ({
   summary: '',
   steps: [],
   rawText: '',
   rawJson: ''
 })
-const newSession = (tab) => ({
+const newSession = (tab: WorkflowTab): WorkflowSession => ({
   id: 0,
   tab,
   title: '',
@@ -1062,60 +1077,80 @@ const newSession = (tab) => ({
   resultData: {},
   messages: []
 })
-const parseJSON = (value) => {
+const parseJSON = (value: string): unknown => {
   try {
-    return JSON.parse(value)
+    return JSON.parse(value) as unknown
   } catch (error) {
     return null
   }
 }
-const clone = (value, fallback = {}) => {
+const clone = (
+  value: unknown,
+  fallback: Record<string, unknown> = {}
+): Record<string, unknown> => {
   try {
-    return JSON.parse(JSON.stringify(value ?? fallback))
+    return asRecord(JSON.parse(JSON.stringify(value ?? fallback)))
   } catch (error) {
     return fallback
   }
 }
-const firstText = (...values) =>
-  values.find((item) => typeof item === 'string' && item.trim()) || ''
-const firstParagraph = (text) =>
+const firstText = (...values: unknown[]): string =>
+  values.find(
+    (item): item is string => typeof item === 'string' && Boolean(item.trim())
+  ) || ''
+const firstParagraph = (text: unknown) =>
   String(text || '')
     .split(/\n{2,}/)
     .map((item) => item.trim())
     .find(Boolean) || ''
-const formatPayload = (payload) => {
+const formatPayload = (payload: unknown): string => {
   try {
-    return JSON.stringify(payload, null, 2)
+    return JSON.stringify(payload, null, 2) ?? ''
   } catch (error) {
     return String(payload || '')
   }
 }
-const normalizeText = (value) =>
+const normalizeText = (value: unknown) =>
   String(value || '')
     .replace(/\r\n/g, '\n')
     .trim()
-const toArray = (value) => (Array.isArray(value) ? value : [])
-const loadStorage = (key, fallback) => {
+const toArray = (value: unknown): unknown[] => (Array.isArray(value) ? value : [])
+const asRecord = (value: unknown): Record<string, unknown> =>
+  value !== null && typeof value === 'object'
+    ? (value as Record<string, unknown>)
+    : {}
+const toRecords = (value: unknown) => toArray(value).map(asRecord)
+const loadStorage = <T extends Record<string, string | number>>(
+  key: string,
+  fallback: T
+): T => {
   try {
-    return { ...fallback, ...JSON.parse(localStorage.getItem(key) || '{}') }
+    const stored = asRecord(parseJSON(localStorage.getItem(key) || '{}'))
+    const valid = Object.entries(fallback).every(
+      ([name, value]) => !(name in stored) || typeof stored[name] === typeof value
+    )
+    return valid ? { ...fallback, ...stored } : { ...fallback }
   } catch (error) {
     return { ...fallback }
   }
 }
-const activeTab = ref('analysis')
+const activeTab = ref<WorkflowTab>('analysis')
 const followUpInput = ref('')
 const historyLoading = ref(false)
 const analysisLoading = ref(false)
 const workflowLoading = ref(false)
 const dumpLoading = reactive({ analysis: false, workflow: false })
-const conversationListRef = ref(null)
+const conversationListRef = ref<HTMLElement | null>(null)
 const settings = reactive(loadStorage(SETTINGS_KEY, defaultSettings))
 const activeSessionIds = reactive(
   loadStorage(ACTIVE_SESSION_KEY, { analysis: 0, workflow: 0 })
 )
 const historyKeywords = reactive({ analysis: '', workflow: '' })
-const sessionLists = reactive({ analysis: [], workflow: [] })
-const sessions = reactive({
+const sessionLists = reactive<Record<WorkflowTab, SessionListItem[]>>({
+  analysis: [],
+  workflow: []
+})
+const sessions = reactive<Record<WorkflowTab, WorkflowSession>>({
   analysis: newSession('analysis'),
   workflow: newSession('workflow')
 })
@@ -1129,11 +1164,11 @@ const currentLoading = computed(() =>
   activeTab.value === 'analysis' ? analysisLoading.value : workflowLoading.value
 )
 const streamingPreviewText = ref('')
-const streamingPreviewRef = ref(null)
+const streamingPreviewRef = ref<HTMLElement | null>(null)
 const drawerVisible = ref(false)
 const drawerTitle = ref('')
 const drawerContent = ref('')
-const openDrawer = (title, content) => {
+const openDrawer = (title: string, content: string) => {
   drawerTitle.value = title
   drawerContent.value = content
   drawerVisible.value = true
@@ -1182,11 +1217,11 @@ const canDumpCurrentMarkdown = computed(() =>
   activeTab.value === 'analysis' ? hasAnalysisResult.value : hasWorkflowResult.value
 )
 const currentDumpLoading = computed(() => dumpLoading[activeTab.value])
-const isSessionActive = (item) =>
+const isSessionActive = (item: SessionListItem) =>
   Number(item.ID || item.id || 0) ===
   Number(activeSessionIds[activeTab.value] || 0)
-const formatTime = (value) => {
-  const date = new Date(value)
+const formatTime = (value: string | undefined) => {
+  const date = new Date(value ?? '')
   return Number.isNaN(date.getTime())
     ? String(value || '-')
     : date.toLocaleString()
@@ -1243,7 +1278,7 @@ watch(
   { flush: 'post' }
 )
 
-const extractJson = (text) => {
+const extractJson = (text: unknown): unknown => {
   if (!text || typeof text !== 'string') return null
   const direct = parseJSON(text.trim())
   if (direct) return direct
@@ -1261,7 +1296,7 @@ const extractJson = (text) => {
     : null
 }
 
-const normalizeStrings = (value) => {
+const normalizeStrings = (value: unknown): string[] => {
   if (!value) return []
   if (Array.isArray(value))
     return value
@@ -1269,9 +1304,9 @@ const normalizeStrings = (value) => {
         typeof item === 'string'
           ? item.trim()
           : firstText(
-              item?.label,
-              item?.name,
-              item?.title,
+              asRecord(item).label,
+              asRecord(item).name,
+              asRecord(item).title,
               JSON.stringify(item)
             )
       )
@@ -1284,12 +1319,13 @@ const normalizeStrings = (value) => {
   return []
 }
 
-const normalizeFields = (value) =>
-  toArray(value).map((field, index) =>
-    typeof field === 'string'
+const normalizeFields = (value: unknown): ModuleField[] =>
+  toArray(value).map((item, index) => {
+    const field = asRecord(item)
+    return typeof item === 'string'
       ? {
-          name: field,
-          label: field,
+          name: item,
+          label: item,
           type: 'string',
           required: false,
           description: ''
@@ -1322,14 +1358,15 @@ const normalizeFields = (value) =>
             field.association
           )
         }
-  )
+  })
 
-const normalizeModules = (value) =>
-  toArray(value).map((module, index) =>
-    typeof module === 'string'
+const normalizeModules = (value: unknown): AnalysisModule[] =>
+  toArray(value).map((item, index) => {
+    const module = asRecord(item)
+    return typeof item === 'string'
       ? {
           name: `module_${index + 1}`,
-          label: module,
+          label: item,
           description: '',
           fields: []
         }
@@ -1355,10 +1392,10 @@ const normalizeModules = (value) =>
             module.fields || module.fieldList || module.columns || []
           )
         }
-  )
+  })
 
-const normalizeClientPages = (value) =>
-  toArray(value).map((page, index) => ({
+const normalizeClientPages = (value: unknown): ClientPage[] =>
+  toRecords(value).map((page, index) => ({
     name: firstText(page.name, page.pageName, `page_${index + 1}`),
     label: firstText(page.label, page.title, page.name, `页面 ${index + 1}`),
     description: firstText(page.description, page.summary, page.goal),
@@ -1366,7 +1403,7 @@ const normalizeClientPages = (value) =>
     targetModules: normalizeStrings(
       page.targetModules || page.modules || page.relatedModules
     ),
-    fields: toArray(page.fields).map((field, fieldIndex) => ({
+    fields: toRecords(page.fields).map((field, fieldIndex) => ({
       name: firstText(field.name, field.fieldName, `page_field_${fieldIndex + 1}`),
       label: firstText(
         field.label,
@@ -1388,7 +1425,7 @@ const normalizeClientPages = (value) =>
     )
   }))
 
-const normalizeSteps = (value, fallback) => {
+const normalizeSteps = (value: unknown, fallback: string): WorkflowStep[] => {
   const list = toArray(value)
   if (!list.length) {
     return String(fallback || '')
@@ -1404,12 +1441,13 @@ const normalizeSteps = (value, fallback) => {
         autoExecutable: false
       }))
   }
-  return list.map((step, index) =>
-    typeof step === 'string'
+  return list.map((item, index) => {
+    const step = asRecord(item)
+    return typeof item === 'string'
       ? {
           title: `步骤 ${index + 1}`,
           goal: '',
-          prompt: step,
+          prompt: item,
           expectedOutput: '',
           suggestedTool: '',
           autoExecutable: false
@@ -1436,66 +1474,72 @@ const normalizeSteps = (value, fallback) => {
           suggestedTool: firstText(step.suggestedTool, step.tool, step.action),
           autoExecutable: Boolean(step.autoExecutable)
         }
-  )
+  })
 }
 
-const normalizeAnalysis = (payload, rawText = '') => ({
-  summary: firstText(
-    payload?.summary,
-    payload?.overview,
-    payload?.analysisSummary,
-    firstParagraph(rawText)
-  ),
-  recommendedPackageType: firstText(
-    payload?.recommendedPackageType,
-    payload?.packageType,
-    payload?.targetType
-  ),
-  missingInfo: normalizeStrings(
-    payload?.missingInfo ||
-      payload?.missing_info ||
-      payload?.questions ||
-      payload?.clarifyQuestions
-  ),
-  suggestions: normalizeStrings(
-    payload?.suggestions ||
-      payload?.recommendations ||
-      payload?.advice ||
-      payload?.tips
-  ),
-  clientPages: normalizeClientPages(
-    payload?.clientPages || payload?.pages || payload?.client_pages
-  ),
-  modules: normalizeModules(
-    payload?.modules ||
-      payload?.moduleList ||
-      payload?.entities ||
-      payload?.items
-  ),
-  rawText,
-  rawJson: formatPayload(payload || rawText)
-})
+const normalizeAnalysis = (value: unknown, rawText = ''): AnalysisResult => {
+  const payload = asRecord(value)
+  return {
+    summary: firstText(
+      payload?.summary,
+      payload?.overview,
+      payload?.analysisSummary,
+      firstParagraph(rawText)
+    ),
+    recommendedPackageType: firstText(
+      payload?.recommendedPackageType,
+      payload?.packageType,
+      payload?.targetType
+    ),
+    missingInfo: normalizeStrings(
+      payload?.missingInfo ||
+        payload?.missing_info ||
+        payload?.questions ||
+        payload?.clarifyQuestions
+    ),
+    suggestions: normalizeStrings(
+      payload?.suggestions ||
+        payload?.recommendations ||
+        payload?.advice ||
+        payload?.tips
+    ),
+    clientPages: normalizeClientPages(
+      payload?.clientPages || payload?.pages || payload?.client_pages
+    ),
+    modules: normalizeModules(
+      payload?.modules ||
+        payload?.moduleList ||
+        payload?.entities ||
+        payload?.items
+    ),
+    rawText,
+    rawJson: formatPayload(value || rawText)
+  }
+}
 
-const normalizeWorkflow = (payload, rawText = '') => ({
-  summary: firstText(
-    payload?.summary,
-    payload?.overview,
-    payload?.workflowSummary,
-    firstParagraph(rawText)
-  ),
-  steps: normalizeSteps(
-    payload?.steps ||
-      payload?.workflow ||
-      payload?.prompts ||
-      payload?.promptFlow ||
-      payload?.promptList,
-    rawText
-  ),
-  rawText,
-  rawJson: formatPayload(payload || rawText)
-})
+const normalizeWorkflow = (value: unknown, rawText = ''): WorkflowResult => {
+  const payload = asRecord(value)
+  return {
+    summary: firstText(
+      payload?.summary,
+      payload?.overview,
+      payload?.workflowSummary,
+      firstParagraph(rawText)
+    ),
+    steps: normalizeSteps(
+      payload?.steps ||
+        payload?.workflow ||
+        payload?.prompts ||
+        payload?.promptFlow ||
+        payload?.promptList,
+      rawText
+    ),
+    rawText,
+    rawJson: formatPayload(value || rawText)
+  }
+}
 
-const parseDisplay = (content) => {
+const parseDisplay = (content: string) => {
   const text = normalizeText(content)
   const think = normalizeText(
     text.match(/<think(?:ing)?>\s*([\s\S]*?)<\/think(?:ing)?>/i)?.[1]
@@ -1561,7 +1605,7 @@ const STRUCTURED_RESULT_KEYS = [
   'promptList'
 ]
 
-const hasStructuredResultShape = (value) =>
+const hasStructuredResultShape = (value: unknown) =>
   Boolean(
     value &&
       typeof value === 'object' &&
@@ -1570,16 +1614,16 @@ const hasStructuredResultShape = (value) =>
       )
   )
 
-const unwrapStructuredResult = (value, depth = 0) => {
-  if (depth > 4 || value == null) return null
-  if (typeof value === 'string') {
-    const parsed = extractJson(value)
-    return parsed?.payload && typeof parsed.payload === 'object'
-      ? parsed.payload
-      : parsed
+const unwrapStructuredResult = (input: unknown, depth = 0): unknown => {
+  const value = asRecord(input)
+  if (depth > 4 || input == null) return null
+  if (typeof input === 'string') {
+    const parsed = extractJson(input)
+    const payload = asRecord(parsed).payload
+    return payload && typeof payload === 'object' ? payload : parsed
   }
-  if (Array.isArray(value)) return value
-  if (typeof value !== 'object') return null
+  if (Array.isArray(input)) return input
+  if (typeof input !== 'object') return null
   if (hasStructuredResultShape(value)) return value
 
   const candidates = [
@@ -1589,10 +1633,10 @@ const unwrapStructuredResult = (value, depth = 0) => {
     value?.output,
     value?.result,
     value?.results,
-    value?.data?.outputs,
-    value?.data?.output,
-    value?.data?.result,
-    value?.data?.payload,
+    asRecord(value.data).outputs,
+    asRecord(value.data).output,
+    asRecord(value.data).result,
+    asRecord(value.data).payload,
     value?.data,
     value?.answer,
     value?.text,
@@ -1607,34 +1651,34 @@ const unwrapStructuredResult = (value, depth = 0) => {
   return null
 }
 
-const fallbackAnswerText = (value) => {
+const fallbackAnswerText = (value: unknown) => {
   if (typeof value === 'string') return value
   if (value && typeof value === 'object') return formatPayload(value)
   return ''
 }
 
-const unwrap = (response) => {
-  if (!response) return {}
-  if (typeof response.code !== 'undefined') return response.data || {}
+const unwrap = (input: unknown): Record<string, unknown> => {
+  if (!input) return {}
+  const response = asRecord(input)
+  if (typeof response.code !== 'undefined') return asRecord(response.data)
   if (
     typeof response.status !== 'undefined' &&
     typeof response.data !== 'undefined'
   )
-    return response.data
+    return asRecord(response.data)
   return response
 }
 
-const resolveChat = (response) => {
+const resolveChat = (response: unknown): ChatResult => {
   const raw = unwrap(response)
   const structuredCandidate = unwrapStructuredResult(raw)
   const answerText =
     firstText(raw.answer, raw.text, raw.output, raw.content) ||
     fallbackAnswerText(structuredCandidate)
   const parsed = extractJson(answerText)
+  const payload = asRecord(parsed).payload
   const structuredFromText =
-    parsed?.payload && typeof parsed.payload === 'object'
-      ? parsed.payload
-      : parsed
+    payload && typeof payload === 'object' ? payload : parsed
   return {
     answerText,
     structured: structuredFromText || structuredCandidate,
@@ -1643,29 +1687,41 @@ const resolveChat = (response) => {
   }
 }
 
-const messageSnapshot = (tab, message) => {
+const messageSnapshot = (
+  tab: WorkflowTab,
+  message: WorkflowMessage
+): AnalysisResult | WorkflowResult => {
   const payload = Object.keys(message.snapshot || {}).length
     ? message.snapshot
     : extractJson(message.content)
   return tab === 'analysis'
-    ? normalizeAnalysis(payload, firstText(payload?.rawText, message.content))
-    : normalizeWorkflow(payload, firstText(payload?.rawText, message.content))
+    ? normalizeAnalysis(
+        payload,
+        firstText(asRecord(payload).rawText, message.content)
+      )
+    : normalizeWorkflow(
+        payload,
+        firstText(asRecord(payload).rawText, message.content)
+      )
 }
 
-const applyMessage = (tab, message) => {
+const applyMessage = (
+  tab: WorkflowTab,
+  message: WorkflowMessage | null | undefined
+) => {
   if (!message) {
     if (tab === 'analysis') analysisResult.value = emptyAnalysis()
     else workflowResult.value = emptyWorkflow()
     return
   }
   const snapshot = messageSnapshot(tab, message)
-  if (tab === 'analysis') analysisResult.value = snapshot
+  if ('modules' in snapshot) analysisResult.value = snapshot
   else workflowResult.value = snapshot
   sessions[tab].resultData = clone(snapshot)
   sessions[tab].summary = firstText(snapshot.summary)
 }
 
-const applySession = (tab) => {
+const applySession = (tab: WorkflowTab) => {
   const session = sessions[tab]
   if (tab === 'analysis')
     Object.assign(analysisForm, {
@@ -1702,7 +1758,7 @@ const applySession = (tab) => {
   }
 }
 
-const sessionTitle = (tab) => {
+const sessionTitle = (tab: WorkflowTab) => {
   const firstUser = sessions[tab].messages.find(
     (item) => item.role === 'user'
   )?.content
@@ -1715,10 +1771,10 @@ const sessionTitle = (tab) => {
   ).slice(0, 120)
 }
 
-const normalizeInlineText = (value) =>
+const normalizeInlineText = (value: unknown) =>
   normalizeText(value).replace(/\s+/g, ' ').trim()
 
-const formatModuleFieldForTransfer = (field) => {
+const formatModuleFieldForTransfer = (field: ModuleField) => {
   const meta = [field.type || 'string']
   if (field.required) meta.push('必填')
   if (field.dictionary) meta.push(`字典:${field.dictionary}`)
@@ -1849,7 +1905,7 @@ const buildAnalysisTransferText = () => {
   return blocks.join('\n\n')
 }
 
-const sessionPayload = (tab) => ({
+const sessionPayload = (tab: WorkflowTab) => ({
   id: sessions[tab].id,
   tab,
   title: sessions[tab].title || sessionTitle(tab),
@@ -1893,7 +1949,7 @@ const dumpCurrentMarkdown = async () => {
   dumpLoading[tab] = true
   try {
     const data = unwrap(await dumpAIWorkflowMarkdown(sessionPayload(tab)))
-    const result = data.result || data
+    const result = asRecord(data.result || data)
     const path = firstText(result.filePath, result.relativePath)
     await ElMessageBox.alert(
       path || 'Markdown 已落盘完成',
@@ -1907,7 +1963,7 @@ const dumpCurrentMarkdown = async () => {
   }
 }
 
-const startNewConversation = (tab = activeTab.value) => {
+const startNewConversation = (tab: WorkflowTab = activeTab.value) => {
   sessions[tab] = newSession(tab)
   activeSessionIds[tab] = 0
   if (tab === 'analysis') {
@@ -1923,25 +1979,26 @@ const startNewConversation = (tab = activeTab.value) => {
   )
 }
 
-const hydrateSession = (tab, raw) => {
+const hydrateSession = (tab: WorkflowTab, value: unknown) => {
+  const raw = asRecord(value)
   sessions[tab] = {
     ...newSession(tab),
     id: Number(raw?.ID || raw?.id || 0),
-    tab: firstText(raw?.tab) || tab,
+    tab: raw.tab === 'analysis' || raw.tab === 'workflow' ? raw.tab : tab,
     title: firstText(raw?.title),
     summary: firstText(raw?.summary),
     conversationId: firstText(raw?.conversationId, raw?.conversation_id),
     messageId: firstText(raw?.messageId, raw?.message_id),
     currentNodeId: firstText(raw?.currentNodeId),
-    formData: clone(raw?.formData),
-    resultData: clone(raw?.resultData),
-    messages: toArray(raw?.messages).map((item) => ({
+    formData: clone(asRecord(raw?.formData)),
+    resultData: clone(asRecord(raw?.resultData)),
+    messages: toRecords(raw?.messages).map((item) => ({
       id:
         firstText(item?.id) ||
         `msg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      role: firstText(item?.role) || 'assistant',
+      role: item.role === 'user' ? 'user' : 'assistant',
       content: firstText(item?.content),
-      snapshot: clone(item?.snapshot),
+      snapshot: clone(asRecord(item?.snapshot)),
       conversationId: firstText(item?.conversationId, item?.conversation_id),
       messageId: firstText(item?.messageId, item?.message_id),
       createdAt: firstText(item?.createdAt)
@@ -1951,7 +2008,7 @@ const hydrateSession = (tab, raw) => {
   if (activeTab.value === tab) applySession(tab)
 }
 
-const loadSessionList = async (tab = activeTab.value) => {
+const loadSessionList = async (tab: WorkflowTab = activeTab.value) => {
   historyLoading.value = true
   try {
     const data = unwrap(
@@ -1962,13 +2019,21 @@ const loadSessionList = async (tab = activeTab.value) => {
         keyword: historyKeywords[tab]
       })
     )
-    sessionLists[tab] = toArray(data.list)
+    sessionLists[tab] = toRecords(data.list).map((item) => ({
+      ID: Number(item.ID || 0),
+      id: Number(item.id || 0),
+      tab: firstText(item.tab),
+      title: firstText(item.title),
+      summary: firstText(item.summary),
+      UpdatedAt: firstText(item.UpdatedAt),
+      updatedAt: firstText(item.updatedAt)
+    }))
   } finally {
     historyLoading.value = false
   }
 }
 
-const openSession = async (item) => {
+const openSession = async (item: SessionListItem) => {
   const data = unwrap(
     await getAIWorkflowSessionDetail({ id: Number(item.ID || item.id || 0) })
   )
@@ -1976,7 +2041,7 @@ const openSession = async (item) => {
   followUpInput.value = ''
 }
 
-const persistSession = async (tab, refreshList = true) => {
+const persistSession = async (tab: WorkflowTab, refreshList = true) => {
   const hasResult =
     tab === 'analysis' ? hasAnalysisResult.value : hasWorkflowResult.value
   if (!sessions[tab].messages.length && !hasResult) return null
@@ -1986,7 +2051,7 @@ const persistSession = async (tab, refreshList = true) => {
   return data.session || null
 }
 
-const removeSession = async (item) => {
+const removeSession = async (item: SessionListItem) => {
   await ElMessageBox.confirm(
     '删除后将无法恢复这条历史需求，是否继续？',
     '删除会话',
@@ -2002,7 +2067,7 @@ const removeSession = async (item) => {
   ElMessage.success('已删除会话')
 }
 
-const selectMessageNode = async (messageId) => {
+const selectMessageNode = async (messageId: string) => {
   const message = currentSession.value.messages.find(
     (item) => item.role === 'assistant' && item.id === messageId
   )
@@ -2012,7 +2077,7 @@ const selectMessageNode = async (messageId) => {
   if (currentSession.value.id) await persistSession(activeTab.value, false)
 }
 
-const rollbackToMessage = async (messageId) => {
+const rollbackToMessage = async (messageId: string) => {
   const idx = currentSession.value.messages.findIndex(
     (item) => item.role === 'assistant' && item.id === messageId
   )
@@ -2039,19 +2104,19 @@ const rollbackToMessage = async (messageId) => {
   ElMessage.success('已回滚到所选节点，后续追问会从这里重新开始')
 }
 
-const parseExtraPayload = () => {
+const parseExtraPayload = (): Record<string, unknown> => {
   if (!settings.extraPayload.trim()) return {}
   try {
-    const parsed = JSON.parse(settings.extraPayload)
-    return parsed && typeof parsed === 'object' ? parsed : {}
+    const parsed: unknown = JSON.parse(settings.extraPayload)
+    return asRecord(parsed)
   } catch (error) {
     ElMessage.error('额外透传参数不是有效 JSON')
     throw error
   }
 }
 
-const sendChat = async ({ tab, query, inputs, onProgress }) => {
-  let extra = {}
+const sendChat = async ({ tab, query, inputs, onProgress }: SendChatOptions) => {
+  let extra: Record<string, unknown> = {}
   try {
     extra = parseExtraPayload()
   } catch (error) {
@@ -2064,7 +2129,7 @@ const sendChat = async ({ tab, query, inputs, onProgress }) => {
   delete safeExtra.user
   delete safeExtra.response_mode
   delete safeExtra.conversation_id
-  const requestData = {
+  const requestData: Record<string, unknown> = {
     ...safeExtra,
     mode: TAB_MODE_MAP[tab],
     query:
@@ -2096,17 +2161,24 @@ const sendChat = async ({ tab, query, inputs, onProgress }) => {
           }))
     )
   } catch (error) {
-    ElMessage.error(error?.message || 'AI 请求失败')
+    ElMessage.error(firstText(asRecord(error).message) || 'AI 请求失败')
     return null
   }
 }
 
-const addMessage = (tab, role, content, extras = {}) => {
-  const message = {
+const addMessage = (
+  tab: WorkflowTab,
+  role: MessageRole,
+  content: string,
+  extras: Partial<
+    Pick<WorkflowMessage, 'snapshot' | 'conversationId' | 'messageId'>
+  > = {}
+): WorkflowMessage => {
+  const message: WorkflowMessage = {
     id: `${role}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     role,
     content,
-    snapshot: clone(extras.snapshot),
+    snapshot: clone(extras.snapshot ?? {}),
     conversationId: firstText(extras.conversationId),
     messageId: firstText(extras.messageId),
     createdAt: new Date().toISOString()
@@ -2115,7 +2187,7 @@ const addMessage = (tab, role, content, extras = {}) => {
   return message
 }
 
-const removeMessages = (tab, messageIds = []) => {
+const removeMessages = (tab: WorkflowTab, messageIds: string[] = []) => {
   const idSet = new Set(messageIds.filter(Boolean))
   sessions[tab].messages = sessions[tab].messages.filter(
     (item) => !idSet.has(item.id)
@@ -2129,7 +2201,11 @@ const scrollConversationToBottom = async () => {
   }
 }
 
-const updateStreamMessage = (tab, message, payload = {}) => {
+const updateStreamMessage = (
+  tab: WorkflowTab,
+  message: WorkflowMessage | null | undefined,
+  payload: LLMStreamMessage
+) => {
   if (!message) return
   if (payload.text) {
     message.content = payload.text
@@ -2325,7 +2401,7 @@ const sendFollowUp = async () => {
     streamAssistant.messageId = result.messageId || streamAssistant.messageId
     sessions[tab].currentNodeId = streamAssistant.id
     sessions[tab].title = sessionTitle(tab)
-    if (tab === 'analysis') analysisResult.value = snapshot
+    if ('modules' in snapshot) analysisResult.value = snapshot
     else workflowResult.value = snapshot
     followUpInput.value = ''
     await persistSession(tab)
@@ -2337,7 +2413,7 @@ const sendFollowUp = async () => {
   }
 }
 
-const copyText = async (text, successMessage = '复制成功') => {
+const copyText = async (text: string, successMessage = '复制成功') => {
   if (!text) return ElMessage.warning('没有可复制的内容')
   try {
     await navigator.clipboard.writeText(text)
@@ -2377,7 +2453,7 @@ const copyWorkflowRaw = async () =>
     workflowResult.value.rawText || workflowResult.value.rawJson,
     '已复制原始结果'
   )
-const switchTab = async (tab) => {
+const switchTab = async (tab: WorkflowTab) => {
   activeTab.value = tab
   followUpInput.value = ''
   applySession(tab)
@@ -2400,11 +2476,10 @@ const fillExample = () => {
   workflowForm.flowType = 'gva_codegen'
   workflowForm.extraConstraints = '每一步都给出可复制 Prompt，并说明预期输出。'
 }
-const goAutoCode = () => router.push({ name: 'autoCode' })
 
 onMounted(async () => {
   await Promise.all([loadSessionList('analysis'), loadSessionList('workflow')])
-  for (const tab of ['analysis', 'workflow']) {
+  for (const tab of ['analysis', 'workflow'] as const) {
     const preferred = Number(activeSessionIds[tab] || 0)
     const target = preferred ? { ID: preferred } : sessionLists[tab][0]
     if (target?.ID || target?.id) {

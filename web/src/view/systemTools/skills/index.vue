@@ -507,7 +507,9 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+  import { isAxiosError } from "axios"
+  import type { SkillTool, SkillSaveRequest } from "@/api/skills"
   import { computed, onMounted, reactive, ref } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { QuestionFilled, Document, Plus, Search, Check, Edit } from '@element-plus/icons-vue'
@@ -547,7 +549,26 @@
     name: 'Skills'
   })
 
-  const tools = ref([
+  type EditorType = 'script' | 'resource' | 'reference' | 'template' | 'constraint'
+  interface OnlineSkill {
+    ID: number
+    name: string
+    actVersion: string
+    picture?: string
+    resume?: string
+    downloadCount?: number
+    money: number
+  }
+
+  const isOnlineSkill = (
+    item: Record<string, unknown>
+  ): item is Record<string, unknown> & OnlineSkill =>
+    typeof item.ID === 'number' &&
+    typeof item.name === 'string' &&
+    typeof item.actVersion === 'string' &&
+    typeof item.money === 'number'
+
+  const tools = ref<SkillTool[]>([
     { key: 'copilot', label: 'Copilot' },
     { key: 'claude', label: 'Claude' },
     { key: 'cursor', label: 'Cursor' },
@@ -555,13 +576,13 @@
     { key: 'codex', label: 'Codex' }
   ])
   const activeTool = ref('claude')
-  const skills = ref([])
+  const skills = ref<string[]>([])
   const activeSkill = ref('')
   const skillFilter = ref('')
   const activeTab = ref('config')
   const globalConstraintExists = ref(false)
 
-  const toolDirMap = {
+  const toolDirMap: Record<string, string> = {
     copilot: '.aone_copilot',
     claude: '.claude',
     cursor: '.cursor',
@@ -600,10 +621,10 @@
     { label: '调用脚本', content: '\n如需自动化，执行 scripts/your-script.py "{输入}"。\n' }
   ]
 
-  const scripts = ref([])
-  const resources = ref([])
-  const references = ref([])
-  const templates = ref([])
+  const scripts = ref<string[]>([])
+  const resources = ref<string[]>([])
+  const references = ref<string[]>([])
+  const templates = ref<string[]>([])
 
   const scriptRows = computed(() => skillsFilesToRows(scripts.value))
   const resourceRows = computed(() => skillsFilesToRows(resources.value))
@@ -641,7 +662,7 @@
   const editorVisible = ref(false)
   const editorContent = ref('')
   const editorFileName = ref('')
-  const editorType = ref('script')
+  const editorType = ref<EditorType>('script')
   const editorLang = ref('text')
 
   const editorTitle = computed(() => {
@@ -692,7 +713,7 @@
     }
   }
 
-  async function loadSkillDetail(skillName) {
+  async function loadSkillDetail(skillName: string) {
     if (!activeTool.value || !skillName) return
     try {
       const res = await getSkillDetail({ tool: activeTool.value, skill: skillName })
@@ -749,18 +770,18 @@
     activeTab.value = 'config'
   }
 
-  function handleToolSelect(key) {
+  function handleToolSelect(key: string) {
     activeTool.value = key
     resetDetail()
     globalConstraintExists.value = false
     loadSkills()
   }
 
-  function handleSkillSelect(skillName) {
+  function handleSkillSelect(skillName: string) {
     loadSkillDetail(skillName)
   }
 
-  async function handleDeleteSkill(skillName) {
+  async function handleDeleteSkill(skillName: string) {
     if (!activeTool.value || !skillName) return
     try {
       await ElMessageBox.confirm(
@@ -802,7 +823,7 @@
       ElMessage.warning('请输入 Skill 名称')
       return
     }
-    const payload = {
+    const payload: SkillSaveRequest = {
       tool: activeTool.value,
       skill: newSkill.name.trim(),
       meta: {
@@ -833,7 +854,7 @@
       ElMessage.warning('Name 不能为空')
       return
     }
-    const payload = {
+    const payload: SkillSaveRequest = {
       tool: activeTool.value,
       skill: activeSkill.value,
       meta: {
@@ -846,7 +867,7 @@
       markdown: form.markdown
     }
 
-    let syncTools = []
+    let syncTools: string[] = []
     try {
       await ElMessageBox.confirm('是否同步到其他 AI 客户端工具？', '同步提示', {
         confirmButtonText: '同步',
@@ -874,7 +895,7 @@
     }
   }
 
-  function extractFileNameFromDisposition(disposition) {
+  function extractFileNameFromDisposition(disposition: string) {
     if (!disposition) return ''
     const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/i)
     if (utf8Match?.[1]) {
@@ -937,11 +958,11 @@
     }
   }
 
-  function appendMarkdown(content) {
+  function appendMarkdown(content: string) {
     form.markdown = `${form.markdown || ''}${content}`
   }
 
-  function insertFileSnippet(kind, fileName) {
+  function insertFileSnippet(kind: EditorType, fileName: string) {
     if (!fileName) return
     let snippet = ''
     switch (kind) {
@@ -1006,7 +1027,7 @@
     }
   }
 
-  async function openScriptEditor(fileName) {
+  async function openScriptEditor(fileName: string) {
     if (!fileName) return
     try {
       const res = await getSkillScript({
@@ -1052,7 +1073,7 @@
     }
   }
 
-  async function openResourceEditor(fileName) {
+  async function openResourceEditor(fileName: string) {
     if (!fileName) return
     try {
       const res = await getSkillResource({
@@ -1098,7 +1119,7 @@
     }
   }
 
-  async function openReferenceEditor(fileName) {
+  async function openReferenceEditor(fileName: string) {
     if (!fileName) return
     try {
       const res = await getSkillReference({
@@ -1144,7 +1165,7 @@
     }
   }
 
-  async function openTemplateEditor(fileName) {
+  async function openTemplateEditor(fileName: string) {
     if (!fileName) return
     try {
       const res = await getSkillTemplate({
@@ -1160,7 +1181,7 @@
     }
   }
 
-  function openEditor(type, fileName, content) {
+  function openEditor(type: EditorType, fileName: string, content: string) {
     editorType.value = type
     editorFileName.value = fileName
     editorContent.value = content || ''
@@ -1212,7 +1233,7 @@
           ElMessage.success('保存成功')
         }
       } else if (editorType.value === 'constraint') {
-        let syncTools = []
+        let syncTools: string[] = []
         if (tools.value.length > 1) {
           try {
             await ElMessageBox.confirm('是否同步到其他 AI 客户端工具？', '同步提示', {
@@ -1245,7 +1266,7 @@
     }
   }
 
-  function detectLang(fileName) {
+  function detectLang(fileName: string) {
     if (!fileName) return 'text'
     const lower = fileName.toLowerCase()
     if (lower.endsWith('.py')) return 'python'
@@ -1265,20 +1286,20 @@
     )
   }
 
-  function skillsFilesToRows(list) {
+  function skillsFilesToRows(list: string[]) {
     return (list || []).map((name) => ({ name }))
   }
 
   // ===== 在线 Skills =====
   const onlineDrawerVisible = ref(false)
-  const onlineSkillList = ref([])
+  const onlineSkillList = ref<OnlineSkill[]>([])
   const onlineTotal = ref(0)
   const onlineSearchInfo = reactive({ page: 1, pageSize: 10, name: '' })
   const onlineLoading = ref(false)
-  const downloadingIds = reactive(new Set())
+  const downloadingIds = reactive(new Set<number>())
   const downloadTargetDialogVisible = ref(false)
   const downloadTarget = ref('')
-  const downloadRow = ref(null)
+  const downloadRow = ref<OnlineSkill | null>(null)
 
   const ALL_TOOLS_DOWNLOAD_TARGET = '__all__'
 
@@ -1294,7 +1315,7 @@
     return options
   })
 
-  const isPluginMarketAuthError = (message) => {
+  const isPluginMarketAuthError = (message: string) => {
     const msg = (message || '').toString()
     return msg.includes('插件市场登录') || msg.includes('401')
   }
@@ -1329,7 +1350,7 @@
       updateTime: 1
     })
     if (res.code === 0) {
-      onlineSkillList.value = res.data.list
+      onlineSkillList.value = res.data.list.filter(isOnlineSkill)
       onlineTotal.value = res.data.total
     }
     onlineLoading.value = false
@@ -1346,18 +1367,18 @@
     getOnlineSkills()
   }
 
-  const handleOnlinePageChange = (page) => {
+  const handleOnlinePageChange = (page: number) => {
     onlineSearchInfo.page = page
     getOnlineSkills()
   }
 
-  const handleOnlineSizeChange = (size) => {
+  const handleOnlineSizeChange = (size: number) => {
     onlineSearchInfo.pageSize = size
     onlineSearchInfo.page = 1
     getOnlineSkills()
   }
 
-  const getToolLabel = (key) => {
+  const getToolLabel = (key: string) => {
     return tools.value.find((item) => item.key === key)?.label || key
   }
 
@@ -1366,7 +1387,7 @@
     downloadRow.value = null
   }
 
-  const handleDownloadSkill = (row) => {
+  const handleDownloadSkill = (row: OnlineSkill) => {
     downloadRow.value = row
     downloadTarget.value = activeTool.value || tools.value[0]?.key || ''
     downloadTargetDialogVisible.value = true
@@ -1388,8 +1409,8 @@
     const row = downloadRow.value
     closeDownloadTargetDialog()
     downloadingIds.add(row.ID)
-    const successTools = []
-    const failedTools = []
+    const successTools: string[] = []
+    const failedTools: string[] = []
     try {
       for (const tool of targetTools) {
         try {
@@ -1404,8 +1425,9 @@
           }
           failedTools.push(`${getToolLabel(tool)}: ${res.msg || '下载失败'}`)
         } catch (e) {
-          const msg = e?.response?.data?.msg || e?.message || ''
-          if (e?.response?.status === 401 || isPluginMarketAuthError(msg)) {
+          const response = isAxiosError<{ msg?: string }>(e) ? e.response : undefined
+          const msg = response?.data?.msg || (e instanceof Error ? e.message : '')
+          if (response?.status === 401 || isPluginMarketAuthError(msg)) {
             await promptPluginMarketLogin()
             return
           }

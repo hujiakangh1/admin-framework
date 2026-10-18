@@ -597,7 +597,7 @@
     hidden: boolean
     parentId: number
     component: string
-    meta: MenuMeta
+    meta: MenuMeta & { icon: string }
     parameters: MenuParameter[]
     menuBtn: MenuButton[]
     [key: string]: unknown

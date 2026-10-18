@@ -10,8 +10,9 @@
   </el-upload>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import { ElMessage } from 'element-plus'
+  import type { ApiResponse } from '@/types/api'
   import { useUserStore } from "@/pinia";
 
   let baseUrl = import.meta.env.VITE_BASE_API
@@ -30,11 +31,11 @@
 
   const token = userStore.token
 
-  const emit = defineEmits(['on-success'])
+  const emit = defineEmits<{ 'on-success': [] }>()
 
   const url = `${baseUrl}/sysExportTemplate/importExcel?templateID=${props.templateId}`
 
-  const handleSuccess = (res) => {
+  const handleSuccess = (res: ApiResponse<unknown>) => {
     if (res.code === 0) {
       ElMessage.success('导入成功')
       emit('on-success')

@@ -18,7 +18,7 @@
             'min-w-fit'
           "
         >
-          {{ $GIN_VUE_ADMIN.appName }}
+          {{ appConfig.appName }}
         </div>
       </div>
 
@@ -31,7 +31,7 @@
           v-for="item in matched.slice(1, matched.length)"
           :key="item.path"
         >
-          {{ fmtTitle(item.meta.title, route) }}
+          {{ fmtTitle(item.meta.title ?? '', route) }}
         </el-breadcrumb-item>
       </el-breadcrumb>
       <gva-aside
@@ -70,7 +70,7 @@
             </el-dropdown-item>
             <template v-if="userStore.userInfo.authorities">
               <el-dropdown-item
-                v-for="item in userStore.userInfo.authorities.filter(
+                v-for="item in authorities.filter(
                   (i) => i.authorityId !== userStore.userInfo.authorityId
                 )"
                 :key="item.authorityId"
@@ -92,7 +92,10 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+  import type { Authority } from '@/types/user'
+  import type { RouteRecordNormalized } from 'vue-router'
+  import { config as appConfig } from '@/core/config'
   import tools from './tools.vue'
   import CustomPic from '@/components/customPic/index.vue'
   import { useUserStore } from '@/pinia/modules/user'
@@ -116,9 +119,10 @@
   const toPerson = () => {
     router.push({ name: 'person' })
   }
-  const matched = computed(() => route.meta.matched)
+  const matched = computed(() => (route.meta.matched || []) as RouteRecordNormalized[])
+  const authorities = computed(() => (userStore.userInfo.authorities || []) as Authority[])
 
-  const changeUserAuth = async (id) => {
+  const changeUserAuth = async (id: Authority['authorityId']) => {
     const res = await setUserAuthority({
       authorityId: id
     })

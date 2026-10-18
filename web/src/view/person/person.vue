@@ -356,9 +356,10 @@
   </div>
 </template>
 
-<script setup>
-  import { setSelfInfo, changePassword } from '@/api/user.js'
-  import { reactive, ref, watch } from 'vue'
+<script setup lang="ts">
+  import type { FormInstance, FormRules, TimelineItemProps } from 'element-plus'
+  import { setSelfInfo, changePassword } from '@/api/user'
+  import { reactive, ref, watch, onUnmounted } from 'vue'
   import { ElMessage } from 'element-plus'
   import { useUserStore } from '@/pinia/modules/user'
   import SelectImage from '@/components/selectImage/selectImage.vue'
@@ -367,13 +368,14 @@
   })
 
   const userStore = useUserStore()
-  const modifyPwdForm = ref(null)
+  const modifyPwdForm = ref<FormInstance>()
   const showPassword = ref(false)
-  const pwdModify = ref({})
+  type PasswordForm = { password?: string; newPassword?: string; confirmPassword?: string }
+  const pwdModify = ref<PasswordForm>({})
   const nickName = ref('')
   const editFlag = ref(false)
 
-  const rules = reactive({
+  const rules = reactive<FormRules<PasswordForm>>({
     password: [
       { required: true, message: '请输入密码', trigger: 'blur' },
       { min: 6, message: '最少6个字符', trigger: 'blur' }
@@ -386,7 +388,7 @@
       { required: true, message: '请输入确认密码', trigger: 'blur' },
       { min: 6, message: '最少6个字符', trigger: 'blur' },
       {
-        validator: (rule, value, callback) => {
+        validator: (_rule, value: unknown, callback) => {
           if (value !== pwdModify.value.newPassword) {
             callback(new Error('两次密码不一致'))
           } else {
@@ -399,7 +401,7 @@
   })
 
   const savePassword = async () => {
-    modifyPwdForm.value.validate((valid) => {
+    modifyPwdForm.value?.validate((valid) => {
       if (valid) {
         changePassword({
           password: pwdModify.value.password,
@@ -452,15 +454,18 @@
     code: ''
   })
 
+  const codeTimers = new Set<ReturnType<typeof setInterval>>()
+  onUnmounted(() => codeTimers.forEach(clearInterval))
   const getCode = async () => {
     time.value = 60
-    let timer = setInterval(() => {
+    const timer = setInterval(() => {
       time.value--
       if (time.value <= 0) {
         clearInterval(timer)
-        timer = null
+        codeTimers.delete(timer)
       }
     }, 1000)
+    codeTimers.add(timer)
   }
 
   const closeChangePhone = () => {
@@ -487,13 +492,14 @@
 
   const getEmailCode = async () => {
     emailTime.value = 60
-    let timer = setInterval(() => {
+    const timer = setInterval(() => {
       emailTime.value--
       if (emailTime.value <= 0) {
         clearInterval(timer)
-        timer = null
+        codeTimers.delete(timer)
       }
     }, 1000)
+    codeTimers.add(timer)
   }
 
   const closeChangeEmail = () => {
@@ -523,7 +529,12 @@
   })
 
   // 添加活动数据
-  const activities = [
+  const activities: Array<{
+    timestamp: string
+    title: string
+    content: string
+    type: TimelineItemProps['type']
+  }> = [
     {
       timestamp: '2024-01-10',
       title: '完成项目里程碑',

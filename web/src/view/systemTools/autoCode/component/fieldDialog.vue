@@ -290,60 +290,47 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import { toLowerCase, toSQLLine } from '@/utils/stringFun'
   import { getSysDictionaryList } from '@/api/sysDictionary'
   import WarningBar from '@/components/warningBar/warningBar.vue'
   import { ref, onMounted } from 'vue'
   import { ElMessageBox } from 'element-plus'
+  import type { FormInstance, FormItemRule, FormRules } from 'element-plus'
+  import type { SysDictionary } from '@/types/dictionary'
+  import type { AutoCodeField, AutoCodeOption, BusinessDatabase, DatabaseTable } from '../types'
   import { getColumn, getDB, getTable } from '@/api/autoCode'
 
   defineOptions({
     name: 'FieldDialog'
   })
 
-  const props = defineProps({
-    dialogMiddle: {
-      type: Object,
-      default: function () {
-        return {}
-      }
-    },
-    typeOptions: {
-      type: Array,
-      default: function () {
-        return []
-      }
-    },
-    typeSearchOptions: {
-      type: Array,
-      default: function () {
-        return []
-      }
-    },
-    typeIndexOptions: {
-      type: Array,
-      default: function () {
-        return []
-      }
-    }
+  const props = withDefaults(defineProps<{
+    dialogMiddle: AutoCodeField
+    typeOptions?: AutoCodeOption[]
+    typeSearchOptions?: AutoCodeOption[]
+    typeIndexOptions?: AutoCodeOption[]
+  }>(), {
+    typeOptions: () => [],
+    typeSearchOptions: () => [],
+    typeIndexOptions: () => []
   })
 
-  const activeNames = ref([])
+  const activeNames = ref<string[]>([])
 
-  const middleDate = ref({})
-  const dictOptions = ref([])
+  const middleDate = ref<AutoCodeField>(props.dialogMiddle)
+  const dictOptions = ref<SysDictionary[]>([])
 
-  const dbList = ref([])
+  const dbList = ref<BusinessDatabase[]>([])
 
   const getDbFunc = async () => {
     const res = await getDB()
     if (res.code === 0) {
-      dbList.value = res.data.dbList
+      dbList.value = res.data.dbList ?? []
     }
   }
 
-  const validateDataTypeLong = (rule, value, callback) => {
+  const validateDataTypeLong: NonNullable<FormItemRule['validator']> = (_rule, value: string, callback) => {
     const regex = /^('([^']*)'(?:,'([^']+)'*)*)$/
     if (middleDate.value.fieldType == 'enum' && !regex.test(value)) {
       callback(new Error('枚举值校验错误'))
@@ -352,7 +339,7 @@
     }
   }
 
-  const rules = ref({
+  const rules = ref<FormRules<AutoCodeField>>({
     fieldName: [
       { required: true, message: '请输入字段英文名', trigger: 'blur' }
     ],
@@ -385,7 +372,7 @@
     middleDate.value.columnName = toSQLLine(middleDate.value.fieldJson)
   }
 
-  const canSelect = (item) => {
+  const canSelect = (item: string) => {
     const fieldType = middleDate.value.fieldType;
 
     if (fieldType === 'richtext') {
@@ -409,7 +396,7 @@
     middleDate.value.dictType = ''
   }
 
-  const associationChange = (val) => {
+  const associationChange = (val: number) => {
     if (val === 2) {
       ElMessageBox.confirm(
         '一对多关联模式下，数据类型会改变为数组，后端表现为json，具体表现为数组模式，是否继续？',
@@ -444,14 +431,14 @@
     clearAccress()
   }
 
-  const dbTableList = ref([])
+  const dbTableList = ref<Array<DatabaseTable & { value: string }>>([])
 
   const getDBTableList = async () => {
     const res = await getTable({
       businessDB: middleDate.value.dataSource.dbName
     })
     if (res.code === 0) {
-      let list = res.data.tables // 确保这里正确获取到 tables 数组
+      const list = res.data.tables ?? []
       dbTableList.value = list.map((item) => ({
         tableName: item.tableName,
         value: item.tableName // 这里假设 value 也是 tableName，如果不同请调整
@@ -460,8 +447,8 @@
     clearAccress()
   }
 
-  const dbColumnList = ref([])
-  const selectDB = async (val, isInit) => {
+  const dbColumnList = ref<Array<{ columnName: string; value: string; type: string; isPrimary: boolean; comment: string }>>([])
+  const selectDB = async (val: string, isInit = false) => {
     middleDate.value.dataSource.hasDeletedAt = false
     middleDate.value.dataSource.table = val
     const res = await getColumn({
@@ -470,7 +457,7 @@
     })
 
     if (res.code === 0) {
-      let list = res.data.columns // 确保这里正确获取到 tables 数组
+      const list = res.data.columns ?? []
       dbColumnList.value = list.map((item) => {
         if (item.columnName === 'deleted_at') {
           middleDate.value.dataSource.hasDeletedAt = true
@@ -490,7 +477,7 @@
     }
   }
 
-  const fieldDialogForm = ref(null)
+  const fieldDialogForm = ref<FormInstance | null>(null)
   defineExpose({ fieldDialogForm })
 
   onMounted(() => {
