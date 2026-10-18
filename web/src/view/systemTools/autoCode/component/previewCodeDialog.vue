@@ -15,7 +15,7 @@
   </el-tabs>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import { Marked } from 'marked'
   import { markedHighlight } from 'marked-highlight'
   import hljs from 'highlight.js'
@@ -25,7 +25,7 @@
 
   const appStore = useAppStore()
 
-  const useCode = ref({})
+  const useCode = ref<Record<string, string>>({})
 
   const createKey = [
     'enter.go',
@@ -46,18 +46,10 @@
     }
   })
 
-  const props = defineProps({
-    previewCode: {
-      type: Object,
-      default() {
-        return {}
-      }
-    },
-    isAdd: {
-      type: Boolean,
-      default: false
-    }
-  })
+  const props = withDefaults(defineProps<{
+    previewCode?: Record<string, string>
+    isAdd?: boolean
+  }>(), { previewCode: () => ({}), isAdd: false })
 
   watchEffect(() => {
     for (const key in props.previewCode) {
@@ -89,22 +81,25 @@
       if (activeName.value === '') {
         activeName.value = key
       }
-      document.getElementById(key).innerHTML = marked.parse(useCode.value[key])
+      document.getElementById(key)!.innerHTML = marked.parse(useCode.value[key], { async: false })
     }
   })
 
   const selectText = () => {
-    const element = document.getElementById(activeName.value)
-    if (document.body.createTextRange) {
-      const range = document.body.createTextRange()
+    const element = document.getElementById(activeName.value)!
+    const body = document.body as HTMLBodyElement & {
+      createTextRange?: () => { moveToElementText: (element: HTMLElement) => void; select: () => void }
+    }
+    if (body.createTextRange) {
+      const range = body.createTextRange()
       range.moveToElementText(element)
       range.select()
     } else if (window.getSelection) {
       const selection = window.getSelection()
       const range = document.createRange()
       range.selectNodeContents(element)
-      selection.removeAllRanges()
-      selection.addRange(range)
+      selection!.removeAllRanges()
+      selection!.addRange(range)
     } else {
       alert('none')
     }

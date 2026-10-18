@@ -84,7 +84,9 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+type LoginLog = { ID: number; username: string; ip: string; status: boolean; errorMessage: string; agent: string; CreatedAt: string; visible?: boolean }
+type LoginLogPage = { list: LoginLog[]; total: number; page: number; pageSize: number }
 import {
   getLoginLogList,
   deleteLoginLog,
@@ -97,25 +99,25 @@ import { formatDate } from '@/utils/format'
 const page = ref(1)
 const total = ref(0)
 const pageSize = ref(10)
-const tableData = ref([])
-const searchInfo = ref({})
-const multipleSelection = ref([])
+const tableData = ref<LoginLog[]>([])
+const searchInfo = ref<{ username?: string; status?: boolean }>({})
+const multipleSelection = ref<LoginLog[]>([])
 
-const handleSelectionChange = (val) => {
+const handleSelectionChange = (val: LoginLog[]) => {
   multipleSelection.value = val
 }
 
 const getTableData = async () => {
   const table = await getLoginLogList({ page: page.value, pageSize: pageSize.value, ...searchInfo.value })
   if (table.code === 0) {
-    tableData.value = table.data.list
-    total.value = table.data.total
-    page.value = table.data.page
-    pageSize.value = table.data.pageSize
+    tableData.value = (table.data as LoginLogPage).list
+    total.value = (table.data as LoginLogPage).total
+    page.value = (table.data as LoginLogPage).page
+    pageSize.value = (table.data as LoginLogPage).pageSize
   }
 }
 
-const deleteRow = async (row) => {
+const deleteRow = async (row: LoginLog) => {
   row.visible = false
   const res = await deleteLoginLog(row)
   if (res.code === 0) {
@@ -162,12 +164,12 @@ const onReset = () => {
   getTableData()
 }
 
-const handleSizeChange = (val) => {
+const handleSizeChange = (val: number) => {
   pageSize.value = val
   getTableData()
 }
 
-const handleCurrentChange = (val) => {
+const handleCurrentChange = (val: number) => {
   page.value = val
   getTableData()
 }

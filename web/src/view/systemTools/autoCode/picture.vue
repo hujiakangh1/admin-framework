@@ -172,9 +172,10 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { llmAuto } from '@/api/autoCode'
-import { ref, reactive, markRaw } from 'vue'
+import { ref, markRaw, defineComponent } from 'vue'
+import type { Component } from 'vue'
 import * as Vue from "vue";
 import WarningBar from '@/components/warningBar/warningBar.vue'
 import { ElMessage } from 'element-plus'
@@ -194,14 +195,14 @@ const handleBlur = () => {
   document.removeEventListener('keydown', handleKeydown);
 }
 
-const handleKeydown = (event) => {
+const handleKeydown = (event: KeyboardEvent) => {
   if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
     llmAutoFunc()
   }
 }
 
 // 复制方法：把某个字符串写进剪贴板
-const copySnippet = (vueString) => {
+const copySnippet = (vueString: string) => {
   navigator.clipboard.writeText(vueString)
       .then(() => {
         ElMessage({
@@ -209,7 +210,7 @@ const copySnippet = (vueString) => {
           type: 'success',
         })
       })
-      .catch(err => {
+      .catch(() => {
         ElMessage({
           message: '复制失败',
           type: 'warning',
@@ -230,7 +231,7 @@ const colorScheme = ref('蓝色系')
 const colorSchemeCustom = ref('')
 
 // 页面用途与内容板块的推荐映射关系
-const pageTypeContentMap = {
+const pageTypeContentMap: Record<string, string[]> = {
   '企业官网': ['Banner轮播图', '产品/服务介绍', '功能特点展示', '客户案例', '联系表单'],
   '电商页面': ['Banner轮播图', '商品列表', '商品卡片', '购物车', '商品分类', '热门推荐', '限时特惠', '结算页面', '用户评价'],
   '个人博客': ['Banner轮播图', '新闻/博客列表', '用户评价', '联系表单'],
@@ -246,9 +247,9 @@ const outPut = ref(false)
 const htmlFromLLM = ref("")
 
 // 存储加载的组件
-const loadedComponents = ref(null)
+const loadedComponents = ref<Component | null>(null)
 
-const loadVueComponent = async (vueCode) => {
+const loadVueComponent = async (vueCode: string) => {
   try {
     // 使用内存中的虚拟路径
     const fakePath = `virtual:component-0.vue`
@@ -260,10 +261,10 @@ const loadVueComponent = async (vueCode) => {
             moduleCache: {
               vue: Vue,
             },
-            getFile(url) {
+            getFile(url: string) {
               // 处理所有可能的URL格式，包括相对路径、绝对路径等
               // 提取路径的最后部分，忽略查询参数
-              const fileName = url.split('/').pop().split('?')[0]
+              const fileName = url.split('/').pop()?.split('?')[0]
               const componentFileName = fakePath.split('/').pop()
               
               // 如果文件名包含我们的组件名称，或者url完全匹配fakePath
@@ -278,23 +279,23 @@ const loadVueComponent = async (vueCode) => {
               console.warn('请求未知文件:', url)
               return Promise.reject(new Error(`找不到文件: ${url}`))
             },
-            addStyle(textContent) {
+            addStyle(textContent: string) {
               // 不再将样式添加到document.head，而是返回样式内容
               // 稍后会将样式添加到Shadow DOM中
               return textContent
             },
-            handleModule(type, source, path, options) {
+            handleModule() {
               // 默认处理器
               return undefined
             },
-            log(type, ...args) {
+            log(type: string, ...args: unknown[]) {
               console.log(`[vue3-sfc-loader] [${type}]`, ...args)
             }
           }
           
           // 尝试加载组件
           const comp = await loadModule(fakePath, options)
-          return comp.default || comp
+          return 'default' in comp ? comp.default : comp
         } catch (error) {
           console.error('组件加载详细错误:', error)
           throw error
@@ -322,7 +323,7 @@ const loadVueComponent = async (vueCode) => {
     })
 
     // 创建一个包装组件，使用Shadow DOM隔离样式
-    const ShadowWrapper = {
+    const ShadowWrapper = defineComponent({
       name: 'ShadowWrapper',
       setup() {
         return {}
@@ -355,7 +356,7 @@ const loadVueComponent = async (vueCode) => {
         })
         app.mount(container)
       }
-    }
+    })
 
     loadedComponents.value = markRaw(ShadowWrapper)
     return ShadowWrapper
@@ -366,7 +367,8 @@ const loadVueComponent = async (vueCode) => {
 }
 
 // 当页面用途改变时，更新内容板块的选择
-const handlePageTypeChange = (value) => {
+const handlePageTypeChange = (value: string | number | boolean | undefined) => {
+  if (typeof value !== 'string') return
   if (value !== '其他' && pageTypeContentMap[value]) {
     contentBlocks.value = [...pageTypeContentMap[value]]
   }
@@ -402,7 +404,7 @@ const llmAutoFunc = async () => {
   }
   
   const res = await llmAuto({web: fullPrompt, mode: 'createWeb'})
-  if (res.code === 0) {
+  if (res.code === 0 && typeof res.data.text === 'string') {
     outPut.value = true
     // 添加返回的Vue组件代码到数组
     htmlFromLLM.value = res.data.text

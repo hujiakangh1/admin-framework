@@ -208,7 +208,7 @@
       :before-close="closeDetailShow"
       title="查看"
     >
-      <el-descriptions :column="2" border direction="vertical">
+      <el-descriptions v-if="detailForm" :column="2" border direction="vertical">
         <el-descriptions-item label="错误来源">
           {{ detailForm.form }}
         </el-descriptions-item>
@@ -239,7 +239,9 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+  import type { FormInstance, TagProps } from 'element-plus'
+  import type { SysError } from '@/api/system/sysError'
   import {
     deleteSysError,
     deleteSysErrorByIds,
@@ -262,21 +264,25 @@
   // 控制更多查询条件显示/隐藏状态
   const showAllQuery = ref(false)
 
-  const elSearchFormRef = ref()
+  const elSearchFormRef = ref<FormInstance>()
 
   // =========== 表格控制部分 ===========
   const page = ref(1)
   const total = ref(0)
   const pageSize = ref(10)
-  const tableData = ref([])
-  const searchInfo = ref({})
+  const tableData = ref<SysError[]>([])
+  const searchInfo = ref<{
+    createdAtRange?: [Date, Date]
+    form?: string
+    info?: string
+  }>({})
   // 重置
   const onReset = () => {
     searchInfo.value = {}
     getTableData()
   }
 
-  const getSolution = async (id) => {
+  const getSolution = async (id: number) => {
     const confirmed = await ElMessageBox.confirm(
       '日志将通过 AI-PATH 传输至 AI 助手用于错误分析，并在服务端短暂存储作为 AI 上下文。是否确认进行 AI 处理？（此功能仅向授权用户开放）',
       '提示(Beta)',
@@ -303,13 +309,13 @@
   }
 
   // 分页
-  const handleSizeChange = (val) => {
+  const handleSizeChange = (val: number) => {
     pageSize.value = val
     getTableData()
   }
 
   // 修改页面容量
-  const handleCurrentChange = (val) => {
+  const handleCurrentChange = (val: number) => {
     page.value = val
     getTableData()
   }
@@ -340,14 +346,14 @@
   setOptions()
 
   // 多选数据
-  const multipleSelection = ref([])
+  const multipleSelection = ref<SysError[]>([])
   // 多选
-  const handleSelectionChange = (val) => {
+  const handleSelectionChange = (val: SysError[]) => {
     multipleSelection.value = val
   }
 
   // 删除行
-  const deleteRow = (row) => {
+  const deleteRow = (row: SysError) => {
     ElMessageBox.confirm('确定要删除吗?', '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
@@ -364,7 +370,6 @@
       cancelButtonText: '取消',
       type: 'warning'
     }).then(async () => {
-      const IDs = []
       if (multipleSelection.value.length === 0) {
         ElMessage({
           type: 'warning',
@@ -372,10 +377,7 @@
         })
         return
       }
-      multipleSelection.value &&
-        multipleSelection.value.map((item) => {
-          IDs.push(item.ID)
-        })
+      const IDs = multipleSelection.value.map((item) => item.ID)
       const res = await deleteSysErrorByIds({ IDs })
       if (res.code === 0) {
         ElMessage({
@@ -391,7 +393,7 @@
   }
 
   // 删除行
-  const deleteSysErrorFunc = async (row) => {
+  const deleteSysErrorFunc = async (row: SysError) => {
     const res = await deleteSysError({ ID: row.ID })
     if (res.code === 0) {
       ElMessage({
@@ -405,7 +407,7 @@
     }
   }
 
-  const detailForm = ref({})
+  const detailForm = ref<SysError | null>(null)
 
   // 查看详情控制标记
   const detailShow = ref(false)
@@ -416,7 +418,7 @@
   }
 
   // 打开详情
-  const getDetails = async (row) => {
+  const getDetails = async (row: SysError) => {
     // 打开弹窗
     const res = await findSysError({ ID: row.ID })
     if (res.code === 0) {
@@ -428,16 +430,16 @@
   // 关闭详情弹窗
   const closeDetailShow = () => {
     detailShow.value = false
-    detailForm.value = {}
+    detailForm.value = null
   }
 
-  const statusLabelMap = {
+  const statusLabelMap: Record<string, string> = {
     未处理: '未处理',
     处理中: '处理中',
     处理完成: '处理完成',
     处理失败: '处理失败'
   }
-  const statusTagMap = {
+  const statusTagMap: Record<string, TagProps['type']> = {
     未处理: 'info',
     处理中: 'warning',
     处理完成: 'success',
@@ -445,11 +447,11 @@
   }
   const defaultStatusLabel = '未处理'
 
-  const levelLabelMap = {
+  const levelLabelMap: Record<string, string> = {
     fatal: '致命错误',
     error: '一般错误'
   }
-  const levelTagMap = {
+  const levelTagMap: Record<string, TagProps['type']> = {
     fatal: 'danger',
     error: 'warning'
   }

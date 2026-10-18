@@ -12,7 +12,7 @@
       @select="selectMenuItem"
       ref="menuRef"
     >
-      <template v-for="item in routerStore.asyncRouters[0].children">
+      <template v-for="item in menus">
         <aside-component
           v-if="!item.hidden"
           :key="item.name"
@@ -24,9 +24,11 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+  import type { MenuInstance } from 'element-plus'
+  import type { LocationQueryRaw, RouteParamsRaw } from 'vue-router'
   import AsideComponent from '@/view/layout/aside/asideComponent/index.vue'
-  import { ref, provide, watchEffect, onMounted, nextTick } from 'vue'
+  import { ref, provide, watchEffect, onMounted, onUnmounted, nextTick, computed } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { useRouterStore } from '@/pinia/modules/router'
   import { useAppStore } from '@/pinia'
@@ -41,9 +43,15 @@
   const router = useRouter()
   const routerStore = useRouterStore()
   const isCollapse = ref(false)
+  type NavigationMenu = (typeof routerStore.routeMap)[string] & {
+    parameters?: Array<{ type: string; key: string; value: string }>
+  }
+  const menus = computed(() =>
+    (routerStore.asyncRouters[0]?.children || []) as unknown as NavigationMenu[]
+  )
   const active = ref('')
-  const menuRef = ref(null)
-  const menuContainer = ref(null)
+  const menuRef = ref<MenuInstance>()
+  const menuContainer = ref<HTMLDivElement>()
   const shouldEllipsis = ref(false)
 
   // 计算是否需要启用省略功能
@@ -51,7 +59,8 @@
     await nextTick()
     if (!menuRef.value || !menuContainer.value) return
 
-    const menuItems = menuRef.value.$el.querySelectorAll('.el-menu-item, .el-sub-menu')
+    const menuElement = menuRef.value.$el as HTMLElement
+    const menuItems = menuElement.querySelectorAll<HTMLElement>('.el-menu-item, .el-sub-menu')
     let totalWidth = 0
 
     menuItems.forEach(item => {
@@ -64,10 +73,10 @@
 
   watchEffect(() => {
     if (route.name === 'gvaLayoutIframe') {
-      active.value = decodeURIComponent(route.query.url)
+      active.value = decodeURIComponent(String(route.query.url))
       return
     }
-    active.value = route.meta.activeName || route.name
+    active.value = route.meta.activeName || String(route.name ?? '')
   })
 
   watchEffect(() => {
@@ -94,11 +103,15 @@
     window.addEventListener('resize', calculateEllipsis)
   })
 
-  const selectMenuItem = (index) => {
-    const query = {}
-    const params = {}
-    routerStore.routeMap[index]?.parameters &&
-      routerStore.routeMap[index]?.parameters.forEach((item) => {
+  onUnmounted(() => {
+    window.removeEventListener('resize', calculateEllipsis)
+  })
+
+  const selectMenuItem = (index: string) => {
+    const query: LocationQueryRaw = {}
+    const params: RouteParamsRaw = {}
+    const menu = routerStore.routeMap[index] as NavigationMenu | undefined
+    menu?.parameters?.forEach((item) => {
         if (item.type === 'query') {
           query[item.key] = item.value
         } else {

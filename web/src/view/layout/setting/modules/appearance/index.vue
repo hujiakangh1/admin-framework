@@ -88,7 +88,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { storeToRefs } from 'pinia'
 import { useAppStore } from '@/pinia'
 import ThemeModeSelector from '../../components/themeModeSelector.vue'

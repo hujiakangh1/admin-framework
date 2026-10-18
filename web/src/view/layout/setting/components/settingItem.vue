@@ -10,7 +10,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useAppStore } from '@/pinia'
@@ -19,12 +19,7 @@ defineOptions({
   name: 'SettingItem'
 })
 
-defineProps({
-  label: {
-    type: String,
-    required: true
-  }
-})
+defineProps<{ label: string }>()
 
 const appStore = useAppStore()
 const { config } = storeToRefs(appStore)

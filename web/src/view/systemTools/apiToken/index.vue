@@ -150,7 +150,11 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+type Authority = { authorityId: number; authorityName: string }
+type TokenUser = { ID: number; nickName: string; userName: string; authorities?: Authority[] }
+type TokenRow = { ID: number; user: TokenUser; authorityId: number; status: boolean; expiresAt: string; remark: string; token: string; visible?: boolean }
+type TokenPage = { list: TokenRow[]; total: number; page: number; pageSize: number }
 import {
   getApiTokenList,
   createApiToken,
@@ -164,8 +168,8 @@ import { formatDate } from '@/utils/format'
 const page = ref(1)
 const total = ref(0)
 const pageSize = ref(10)
-const tableData = ref([])
-const searchInfo = ref({})
+const tableData = ref<TokenRow[]>([])
+const searchInfo = ref<{ userId?: string | number; status?: boolean }>({})
 
 const drawerVisible = ref(false)
 const tokenDialogVisible = ref(false)
@@ -174,23 +178,23 @@ const curlDrawerVisible = ref(false)
 const curlHeader = ref('')
 const curlCookie = ref('')
 
-const form = ref({
+const form = ref<{ userId: number | string; authorityId: number | string; days: number; remark: string }>({
     userId: '',
     authorityId: '',
     days: 30,
     remark: ''
 })
 
-const userOptions = ref([])
-const authorityOptions = ref([])
+const userOptions = ref<TokenUser[]>([])
+const authorityOptions = ref<Authority[]>([])
 
 const getTableData = async () => {
   const table = await getApiTokenList({ page: page.value, pageSize: pageSize.value, ...searchInfo.value })
   if (table.code === 0) {
-    tableData.value = table.data.list
-    total.value = table.data.total
-    page.value = table.data.page
-    pageSize.value = table.data.pageSize
+    tableData.value = (table.data as TokenPage).list
+    total.value = (table.data as TokenPage).total
+    page.value = (table.data as TokenPage).page
+    pageSize.value = (table.data as TokenPage).pageSize
   }
 }
 
@@ -201,12 +205,12 @@ const openDrawer = async () => {
     if (userOptions.value.length === 0) {
         const res = await getUserList({ page: 1, pageSize: 999 })
         if (res.code === 0) {
-            userOptions.value = res.data.list
+            userOptions.value = res.data.list as TokenUser[]
         }
     }
 }
 
-const handleUserChange = (val) => {
+const handleUserChange = (val: string | number) => {
     form.value.authorityId = ''
     const user = userOptions.value.find(u => u.ID === val)
     if (user) {
@@ -227,14 +231,14 @@ const submitIssuer = async () => {
     }
     const res = await createApiToken(form.value)
     if (res.code === 0) {
-        tokenResult.value = res.data.token
+        tokenResult.value = res.data.token as string
         drawerVisible.value = false
         tokenDialogVisible.value = true
         getTableData()
     }
 }
 
-const invalidateToken = async (row) => {
+const invalidateToken = async (row: TokenRow) => {
     row.visible = false
     const res = await deleteApiToken({ ID: row.ID })
     if (res.code === 0) {
@@ -243,7 +247,7 @@ const invalidateToken = async (row) => {
     }
 }
 
-const openCurl = (row) => {
+const openCurl = (row: TokenRow) => {
     // 假设 API Host 为当前 origin
     const origin = window.location.origin
     // 构造示例 URL
@@ -260,7 +264,7 @@ const openCurl = (row) => {
     curlDrawerVisible.value = true
 }
 
-const copyText = (text) => {
+const copyText = (text: string) => {
     if (!text) return
     const input = document.createElement('textarea')
     input.value = text
@@ -282,12 +286,12 @@ const onReset = () => {
   getTableData()
 }
 
-const handleSizeChange = (val) => {
+const handleSizeChange = (val: number) => {
   pageSize.value = val
   getTableData()
 }
 
-const handleCurrentChange = (val) => {
+const handleCurrentChange = (val: number) => {
   page.value = val
   getTableData()
 }

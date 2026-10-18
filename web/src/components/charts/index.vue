@@ -7,30 +7,22 @@
   />
 </template>
 
-<script setup>
+<script setup lang="ts">
   import { ref, nextTick } from 'vue'
   import VCharts from 'vue-echarts'
+  import type { EChartsOption } from 'echarts'
   import { useWindowResize } from '@/hooks/use-windows-resize'
 
-  defineProps({
-    options: {
-      type: Object,
-      default() {
-        return {}
-      }
-    },
-    autoResize: {
-      type: Boolean,
-      default: true
-    },
-    width: {
-      type: String,
-      default: '100%'
-    },
-    height: {
-      type: String,
-      default: '100%'
-    }
+  withDefaults(defineProps<{
+    options?: EChartsOption
+    autoResize?: boolean
+    width?: string
+    height?: string
+  }>(), {
+    options: () => ({}),
+    autoResize: true,
+    width: '100%',
+    height: '100%'
   })
   const renderChart = ref(false)
   nextTick(() => {

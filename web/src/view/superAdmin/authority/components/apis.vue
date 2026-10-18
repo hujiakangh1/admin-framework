@@ -69,7 +69,6 @@
     path: string
     method: string
     onlyId?: string
-    [key: string]: unknown
   }
 
   interface ApiGroup {
@@ -96,7 +95,7 @@
   const activeUserId = ref<number | string>('')
   const init = async () => {
     const res2 = await getAllApis()
-    const apis = res2.data.apis
+    const apis = res2.data.apis ?? []
 
     apiTreeData.value = buildApiTree(apis)
     const res = await getPolicyPathByAuthorityId({

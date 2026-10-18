@@ -153,7 +153,7 @@
     </el-row>
   </div>
 </template>
-<script setup>
+<script setup lang="ts">
   import { getSystemState } from '@/api/system'
   import { onUnmounted, ref } from 'vue'
 
@@ -161,8 +161,21 @@
     name: 'State'
   })
 
-  const timer = ref(null)
-  const state = ref({})
+  interface ServerState {
+    os?: { goos: string; numCpu: number; compiler: string; goVersion: string; numGoroutine: number }
+    cpu?: { cores: number; cpus: number[] }
+    ram?: { totalMb: number; usedMb: number; usedPercent: number }
+    disk?: Array<{
+      mountPoint: string
+      totalMb: number
+      usedMb: number
+      totalGb: number
+      usedGb: number
+      usedPercent: number
+    }>
+  }
+  const timer = ref<ReturnType<typeof setInterval> | null>(null)
+  const state = ref<ServerState>({})
   const colors = ref([
     { color: '#5cb87a', percentage: 20 },
     { color: '#e6a23c', percentage: 40 },
@@ -171,7 +184,7 @@
 
   const reload = async () => {
     const { data } = await getSystemState()
-    state.value = data.server
+    state.value = data.server as ServerState
   }
 
   reload()
@@ -180,7 +193,7 @@
   }, 1000 * 10)
 
   onUnmounted(() => {
-    clearInterval(timer.value)
+    if (timer.value !== null) clearInterval(timer.value)
     timer.value = null
   })
 </script>

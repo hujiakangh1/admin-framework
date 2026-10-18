@@ -33,7 +33,7 @@
                   : 'text-gray-600 dark:text-slate-400'
               "
             />
-            {{ fmtTitle(item.meta.title, item) }}</span
+            {{ fmtTitle(item.meta.title ?? '', { ...route, ...item }) }}</span
           >
         </template>
       </el-tab-pane>
@@ -64,8 +64,15 @@
   </div>
 </template>
 
-<script setup>
-  import { emitter } from '@/utils/bus.js'
+<script setup lang="ts">
+  import type {
+    LocationQuery,
+    RouteLocationNormalizedLoaded,
+    RouteMeta,
+    RouteParams
+  } from 'vue-router'
+  import type { TabsPaneContext, TabPaneName } from 'element-plus'
+  import { emitter } from '@/utils/bus'
   import { computed, onUnmounted, ref, watch, nextTick } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { useUserStore } from '@/pinia/modules/user'
@@ -78,11 +85,23 @@
   const route = useRoute()
   const router = useRouter()
 
-  const getFmtString = (item) => {
-    return item.name + JSON.stringify(item.query) + JSON.stringify(item.params)
+  interface HistoryTab {
+    name: string
+    meta: RouteMeta
+    query: LocationQuery
+    params: RouteParams
+  }
+  type TabRoute = Pick<RouteLocationNormalizedLoaded, 'name' | 'query' | 'params'>
+  interface SwitchTabPayload {
+    name: string
+    query?: LocationQuery
+    params?: RouteParams
+  }
+  const getFmtString = (item: TabRoute) => {
+    return String(item.name) + JSON.stringify(item.query) + JSON.stringify(item.params)
   }
 
-  const historys = ref([])
+  const historys = ref<HistoryTab[]>([])
   const activeValue = ref('')
   const contextMenuVisible = ref(false)
 
@@ -94,21 +113,18 @@
   const isMobile = ref(false)
   const rightActive = ref('')
   const defaultRouter = computed(
-    () => userStore.userInfo.authority.defaultRouter
+    () => userStore.userInfo.authority.defaultRouter ?? ''
   )
   const canCloseTabs = computed(
     () => !(historys.value.length === 1 && route.name === defaultRouter.value)
   )
-  const openContextMenu = (e) => {
+  const openContextMenu = (e: MouseEvent) => {
     if (historys.value.length === 1 && route.name === defaultRouter.value) {
       return false
     }
-    let id = ''
-    if (e.srcElement.nodeName === 'SPAN') {
-      id = e.srcElement.offsetParent.id
-    } else {
-      id = e.srcElement.id
-    }
+    const target = e.target
+    if (!(target instanceof HTMLElement)) return false
+    const id = target.nodeName === 'SPAN' ? target.offsetParent?.id : target.id
     if (id) {
       contextMenuVisible.value = true
 
@@ -133,7 +149,7 @@
     sessionStorage.setItem('historys', JSON.stringify(historys.value))
   }
   const closeLeft = () => {
-    let right
+    let right: HistoryTab | undefined
     const rightIndex = historys.value.findIndex((item) => {
       if (getFmtString(item) === rightActive.value) {
         right = item
@@ -145,12 +161,12 @@
     )
     historys.value.splice(0, rightIndex)
     if (rightIndex > activeIndex) {
-      router.push(right)
+      if (right) router.push(right)
     }
     sessionStorage.setItem('historys', JSON.stringify(historys.value))
   }
   const closeRight = () => {
-    let right
+    let right: HistoryTab | undefined
     const leftIndex = historys.value.findIndex((item) => {
       if (getFmtString(item) === rightActive.value) {
         right = item
@@ -162,22 +178,22 @@
     )
     historys.value.splice(leftIndex + 1, historys.value.length)
     if (leftIndex < activeIndex) {
-      router.push(right)
+      if (right) router.push(right)
     }
     sessionStorage.setItem('historys', JSON.stringify(historys.value))
   }
   const closeOther = () => {
-    let right
+    let right: HistoryTab | undefined
     historys.value = historys.value.filter((item) => {
       if (getFmtString(item) === rightActive.value) {
         right = item
       }
       return getFmtString(item) === rightActive.value
     })
-    router.push(right)
+    if (right) router.push(right)
     sessionStorage.setItem('historys', JSON.stringify(historys.value))
   }
-  const isSame = (route1, route2) => {
+  const isSame = (route1: TabRoute, route2: TabRoute) => {
     if (route1.name !== route2.name) {
       return false
     }
@@ -199,22 +215,23 @@
     }
     return true
   }
-  const setTab = (route) => {
+  const setTab = (route: RouteLocationNormalizedLoaded) => {
     if (!historys.value.some((item) => isSame(item, route))) {
-      const obj = {}
-      obj.name = route.name
-      obj.meta = { ...route.meta }
+      const obj: HistoryTab = {
+        name: String(route.name ?? ''),
+        meta: { ...route.meta },
+        query: route.query,
+        params: route.params
+      }
       delete obj.meta.matched
-      obj.query = route.query
-      obj.params = route.params
       historys.value.push(obj)
     }
     window.sessionStorage.setItem('activeValue', getFmtString(route))
   }
 
-  const historyMap = ref({})
+  const historyMap = ref<Record<string, HistoryTab>>({})
 
-  const changeTab = (TabsPaneContext) => {
+  const changeTab = (TabsPaneContext: TabsPaneContext) => {
     const name = TabsPaneContext?.props?.name
     if (!name) return
     const tab = historyMap.value[name]
@@ -224,7 +241,7 @@
       params: tab.params
     })
   }
-  const removeTab = (tab) => {
+  const removeTab = (tab: TabPaneName) => {
     const index = historys.value.findIndex((item) => getFmtString(item) === tab)
     if (getFmtString(route) === tab) {
       if (historys.value.length === 1) {
@@ -248,20 +265,16 @@
     historys.value.splice(index, 1)
   }
 
-  watch(
-    () => contextMenuVisible.value,
-    () => {
-      if (contextMenuVisible.value) {
-        document.body.addEventListener('click', () => {
-          contextMenuVisible.value = false
-        })
-      } else {
-        document.body.removeEventListener('click', () => {
-          contextMenuVisible.value = false
-        })
-      }
+  const hideContextMenu = () => {
+    contextMenuVisible.value = false
+  }
+  watch(contextMenuVisible, (visible) => {
+    if (visible) {
+      document.body.addEventListener('click', hideContextMenu)
+    } else {
+      document.body.removeEventListener('click', hideContextMenu)
     }
-  )
+  })
 
   watch(
     () => route,
@@ -272,7 +285,7 @@
       historys.value = historys.value.filter((item) => !item.meta.closeTab)
       setTab(to)
       sessionStorage.setItem('historys', JSON.stringify(historys.value))
-      activeValue.value = window.sessionStorage.getItem('activeValue')
+      activeValue.value = (window.sessionStorage.getItem('activeValue') ?? '')
     },
     { deep: true }
   )
@@ -292,23 +305,29 @@
     }
   )
 
+  const tabHandlers = new Map<string, (_payload: unknown) => void>()
+  const onTabEvent = (event: string, handler: (_payload: unknown) => void) => {
+    tabHandlers.set(event, handler)
+    emitter.on(event, handler)
+  }
   const initPage = () => {
     // 全局监听 关闭当前页面函数
-    emitter.on('closeThisPage', () => {
+    onTabEvent('closeThisPage', () => {
       removeTab(getFmtString(route))
     })
     // 全局监听 关闭所有页面函数
-    emitter.on('closeAllPage', () => {
+    onTabEvent('closeAllPage', () => {
       closeAll()
     })
-    emitter.on('mobile', (data) => {
-      isMobile.value = data
+    onTabEvent('mobile', (data) => {
+      isMobile.value = Boolean(data)
     })
-    emitter.on('collapse', (data) => {
-      isCollapse.value = data
+    onTabEvent('collapse', (data) => {
+      isCollapse.value = Boolean(data)
     })
 
-    emitter.on('setQuery', (data) => {
+    onTabEvent('setQuery', (payload) => {
+      const data = payload as Record<string, string>
       const index = historys.value.findIndex(
         (item) => getFmtString(item) === activeValue.value
       )
@@ -324,16 +343,17 @@
       sessionStorage.setItem('historys', JSON.stringify(historys.value))
     })
 
-    emitter.on('switchTab', async (data) => {
+    onTabEvent('switchTab', async (payload) => {
+      const data = payload as SwitchTabPayload
       const index = historys.value.findIndex((item) => item.name === data.name)
       if (index < 0) {
         return
       }
-      for (const key in data.query) {
-        data.query[key] = String(data.query[key])
+      if (data.query) {
+        for (const key in data.query) data.query[key] = String(data.query[key])
       }
-      for (const key in data.params) {
-        data.params[key] = String(data.params[key])
+      if (data.params) {
+        for (const key in data.params) data.params[key] = String(data.params[key])
       }
 
       historys.value[index].query = data.query || {}
@@ -353,11 +373,11 @@
     ]
     setTab(route)
     historys.value =
-      JSON.parse(sessionStorage.getItem('historys')) || initHistorys
-    if (!window.sessionStorage.getItem('activeValue')) {
+      (JSON.parse(sessionStorage.getItem('historys') ?? 'null') as HistoryTab[] | null) || initHistorys
+    if (!(window.sessionStorage.getItem('activeValue') ?? '')) {
       activeValue.value = getFmtString(route)
     } else {
-      activeValue.value = window.sessionStorage.getItem('activeValue')
+      activeValue.value = (window.sessionStorage.getItem('activeValue') ?? '')
     }
     if (window.sessionStorage.getItem('needCloseAll') === 'true') {
       closeAll()
@@ -367,20 +387,17 @@
   initPage()
 
   onUnmounted(() => {
-    emitter.off('collapse')
-    emitter.off('mobile')
+    tabHandlers.forEach((handler, event) => emitter.off(event, handler))
+    document.body.removeEventListener('click', hideContextMenu)
   })
 
-  const middleCloseTab = (e) => {
+  const middleCloseTab = (e: MouseEvent) => {
     if (historys.value.length === 1 && route.name === defaultRouter.value) {
       return false
     }
-    let id = ''
-    if (e.srcElement.nodeName === 'SPAN') {
-      id = e.srcElement.offsetParent.id
-    } else {
-      id = e.srcElement.id
-    }
+    const target = e.target
+    if (!(target instanceof HTMLElement)) return false
+    const id = target.nodeName === 'SPAN' ? target.offsetParent?.id : target.id
     if (id) {
       removeTab(id.substring(4))
     }

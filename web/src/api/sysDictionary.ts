@@ -3,12 +3,7 @@ import type { ApiResponse, PageInfo, RecordPayload } from '@/types/api'
 import type { SysDictionary } from '@/types/dictionary'
 
 type MessageResponse = ApiResponse<RecordPayload>
-type DictionaryListResponse = ApiResponse<{
-  list: SysDictionary[]
-  total: number
-  page: number
-  pageSize: number
-}>
+type DictionaryListResponse = ApiResponse<SysDictionary[]>
 
 export const createSysDictionary = (data: SysDictionary): Promise<MessageResponse> =>
   request({ url: '/sysDictionary/createSysDictionary', method: 'post', data })

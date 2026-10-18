@@ -4,9 +4,11 @@
   >
 </template>
 
-<script setup>
+<script setup lang="ts">
 
 import { exportExcel } from '@/api/exportTemplate'
+import type { ApiResponse } from '@/types/api'
+import type { PropType } from 'vue'
 
   const props = defineProps({
     filterDeleted: {
@@ -18,7 +20,7 @@ import { exportExcel } from '@/api/exportTemplate'
       required: true
     },
     condition: {
-      type: Object,
+      type: Object as PropType<Record<string, unknown>>,
       default: () => ({})
     },
     limit: {
@@ -46,7 +48,7 @@ import { exportExcel } from '@/api/exportTemplate'
     if (baseUrl === "/"){
       baseUrl = ""
     }
-    const paramsCopy = JSON.parse(JSON.stringify(props.condition))
+    const paramsCopy = JSON.parse(JSON.stringify(props.condition)) as Record<string, unknown>
 
     if (props.filterDeleted) {
       paramsCopy.filterDeleted = 'true'
@@ -64,14 +66,14 @@ import { exportExcel } from '@/api/exportTemplate'
     const params = Object.entries(paramsCopy)
       .map(
         ([key, value]) =>
-          `${encodeURIComponent(key)}=${encodeURIComponent(value)}`
+          `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`
       )
       .join('&')
 
     const res = await exportExcel({
       templateID: props.templateId,
       params
-    })
+    }) as unknown as ApiResponse<string>
 
     if(res.code === 0){
       ElMessage.success('创建导出任务成功，开始下载')

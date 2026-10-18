@@ -2,16 +2,17 @@
   <error-preview v-if="showError" :error-data="errorInfo" @close="handleClose" @confirm="handleConfirm" />
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, onUnmounted } from 'vue'
 import { emitter } from '@/utils/bus'
-import ErrorPreview from '@/components/errorPreview/index.vue'
+import ErrorPreview, { type ErrorData } from '@/components/errorPreview/index.vue'
 
 const showError = ref(false)
-const errorInfo = ref(null)
-let cb = null
+const errorInfo = ref<ErrorData | null>(null)
+let cb: ErrorData['fn'] | null = null
 
-const showErrorDialog = (data) => {
+const showErrorDialog = (event: unknown) => {
+  const data = event as ErrorData
   // 这玩意同时只允许存在一个
   if(showError.value) return
 
@@ -26,7 +27,7 @@ const handleClose = () => {
   cb = null
 }
 
-const handleConfirm = (code) => {
+const handleConfirm = (code: string | number | undefined) => {
   cb && cb(code)
   handleClose()
 }
