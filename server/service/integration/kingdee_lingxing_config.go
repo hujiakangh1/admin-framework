@@ -1,14 +1,17 @@
 package integration
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 
 	commonReq "github.com/flipped-aurora/gin-vue-admin/server/model/common/request"
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
 	integrationReq "github.com/flipped-aurora/gin-vue-admin/server/model/integration/request"
 	integrationRes "github.com/flipped-aurora/gin-vue-admin/server/model/integration/response"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
 	"gorm.io/gorm"
 )
 
@@ -18,7 +21,7 @@ var (
 )
 
 type ConnectionTester interface {
-	TestConnection(config integrationModel.KingdeeLingxingConfig) error
+	TestConnection(ctx context.Context, config integrationModel.KingdeeLingxingConfig) error
 }
 
 type KingdeeLingxingConfigService struct {
@@ -29,6 +32,12 @@ type KingdeeLingxingConfigService struct {
 }
 
 func NewKingdeeLingxingConfigService(db *gorm.DB, codec *SecretCodec, kingdeeTester ConnectionTester, lingxingTester ConnectionTester) *KingdeeLingxingConfigService {
+	if kingdeeTester == nil {
+		kingdeeTester = &savedConnectionTester{codec: codec}
+	}
+	if lingxingTester == nil {
+		lingxingTester = &savedConnectionTester{codec: codec}
+	}
 	return &KingdeeLingxingConfigService{db: db, codec: codec, kingdeeTester: kingdeeTester, lingxingTester: lingxingTester}
 }
 
@@ -42,11 +51,25 @@ func (s *KingdeeLingxingConfigService) SaveConfig(req integrationReq.SaveConfigR
 	if err := validateSystemType(req.SystemType); err != nil {
 		return integrationRes.ConfigResponse{}, err
 	}
+	req.Name = strings.TrimSpace(req.Name)
+	req.BaseURL = strings.TrimRight(strings.TrimSpace(req.BaseURL), "/")
+	if req.Name == "" {
+		return integrationRes.ConfigResponse{}, errors.New("name is required")
+	}
+	if err := transport.ValidateBaseURL(req.BaseURL); err != nil {
+		return integrationRes.ConfigResponse{}, err
+	}
+	if _, err := transport.ParseOptions(req.SystemType, req.ExtraConfigJSON); err != nil {
+		return integrationRes.ConfigResponse{}, err
+	}
 
 	var entity integrationModel.KingdeeLingxingConfig
 	if req.ID > 0 {
 		if err := s.db.First(&entity, req.ID).Error; err != nil {
 			return integrationRes.ConfigResponse{}, err
+		}
+		if entity.SystemType != req.SystemType {
+			return integrationRes.ConfigResponse{}, errors.New("systemType cannot be changed; create a new connection")
 		}
 	}
 
@@ -55,7 +78,15 @@ func (s *KingdeeLingxingConfigService) SaveConfig(req integrationReq.SaveConfigR
 	entity.BaseURL = req.BaseURL
 	entity.TenantID = req.TenantID
 	entity.AccountID = req.AccountID
-	entity.AppKey = req.AppKey
+	if req.AppKey != "" {
+		if req.AppKey == "****" || (entity.AppKey != "" && req.AppKey == MaskSecret(entity.AppKey)) {
+			if entity.AppKey == "" {
+				return integrationRes.ConfigResponse{}, errors.New("a masked appKey cannot be used for a new credential")
+			}
+		} else {
+			entity.AppKey = req.AppKey
+		}
+	}
 	entity.ExtraConfigJSON = req.ExtraConfigJSON
 	entity.IsActive = req.IsActive
 	entity.IsDefault = req.IsDefault
@@ -63,6 +94,17 @@ func (s *KingdeeLingxingConfigService) SaveConfig(req integrationReq.SaveConfigR
 
 	if err := s.encryptRequestedSecrets(req, &entity); err != nil {
 		return integrationRes.ConfigResponse{}, err
+	}
+	for _, value := range []string{entity.AppSecretEncrypted, entity.UsernameEncrypted, entity.PasswordEncrypted} {
+		if value == "" {
+			continue
+		}
+		if s.codec == nil {
+			return integrationRes.ConfigResponse{}, errSecretCodecRequired
+		}
+		if _, err := s.codec.Decrypt(value); err != nil {
+			return integrationRes.ConfigResponse{}, errors.New("credential decryption failed; restore the matching deployment key or re-enter all saved credentials")
+		}
 	}
 
 	err := s.saveConfig(&entity)
@@ -152,24 +194,37 @@ func (s *KingdeeLingxingConfigService) GetDefaultConfig(systemType string) (inte
 }
 
 func (s *KingdeeLingxingConfigService) TestConnection(req integrationReq.TestConnectionReq) error {
+	return s.TestConnectionContext(context.Background(), req)
+}
+
+func (s *KingdeeLingxingConfigService) TestConnectionContext(ctx context.Context, req integrationReq.TestConnectionReq) error {
 	if s.db == nil {
 		return errors.New("database is required")
 	}
+	if req.ID == 0 {
+		return errors.New("connection id is required")
+	}
 	var entity integrationModel.KingdeeLingxingConfig
-	if err := s.db.First(&entity, req.ID).Error; err != nil {
-		return err
+	if err := s.db.WithContext(ctx).First(&entity, req.ID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return errors.New("connection configuration not found")
+		}
+		return errors.New("could not load connection configuration")
+	}
+	if req.SystemType != "" && req.SystemType != entity.SystemType {
+		return errors.New("systemType does not match the saved connection")
 	}
 	switch entity.SystemType {
 	case integrationModel.SystemTypeKingdee:
 		if s.kingdeeTester == nil {
 			return fmt.Errorf("kingdee tester is not configured")
 		}
-		return s.kingdeeTester.TestConnection(entity)
+		return s.kingdeeTester.TestConnection(ctx, entity)
 	case integrationModel.SystemTypeLingxing:
 		if s.lingxingTester == nil {
 			return fmt.Errorf("lingxing tester is not configured")
 		}
-		return s.lingxingTester.TestConnection(entity)
+		return s.lingxingTester.TestConnection(ctx, entity)
 	default:
 		return fmt.Errorf("unsupported system type: %s", entity.SystemType)
 	}
@@ -189,29 +244,46 @@ func (s *KingdeeLingxingConfigService) encryptRequestedSecrets(req integrationRe
 	if s.codec == nil {
 		return errSecretCodecRequired
 	}
-	var err error
-	if req.AppSecret != "" {
-		entity.AppSecretEncrypted, err = s.codec.Encrypt(req.AppSecret)
+	for _, field := range []struct {
+		incoming string
+		stored   *string
+	}{
+		{req.AppSecret, &entity.AppSecretEncrypted},
+		{req.Username, &entity.UsernameEncrypted},
+		{req.Password, &entity.PasswordEncrypted},
+	} {
+		if field.incoming == "" {
+			continue
+		}
+		if field.incoming == "****" {
+			if *field.stored == "" {
+				return errors.New("a masked value cannot be used for a new credential")
+			}
+			continue
+		}
+		// Preserve placeholders returned by older versions as well as the new mask.
+		if *field.stored != "" {
+			if plain, err := s.codec.Decrypt(*field.stored); err == nil && field.incoming == MaskSecret(plain) {
+				continue
+			}
+		}
+		value, err := s.codec.Encrypt(field.incoming)
 		if err != nil {
 			return err
 		}
-	}
-	if req.Username != "" {
-		entity.UsernameEncrypted, err = s.codec.Encrypt(req.Username)
-		if err != nil {
-			return err
-		}
-	}
-	if req.Password != "" {
-		entity.PasswordEncrypted, err = s.codec.Encrypt(req.Password)
-		if err != nil {
-			return err
-		}
+		*field.stored = value
 	}
 	return nil
 }
 
 func (s *KingdeeLingxingConfigService) configResponse(entity integrationModel.KingdeeLingxingConfig) integrationRes.ConfigResponse {
+	// Old rows may predate validation; do not echo credential-bearing legacy input.
+	if transport.ValidateBaseURL(entity.BaseURL) != nil {
+		entity.BaseURL = ""
+	}
+	if _, err := transport.ParseOptions(entity.SystemType, entity.ExtraConfigJSON); err != nil {
+		entity.ExtraConfigJSON = ""
+	}
 	return integrationRes.ConfigResponse{
 		ID:              entity.ID,
 		CreatedAt:       entity.CreatedAt,
@@ -222,9 +294,9 @@ func (s *KingdeeLingxingConfigService) configResponse(entity integrationModel.Ki
 		TenantID:        entity.TenantID,
 		AccountID:       entity.AccountID,
 		AppKey:          MaskSecret(entity.AppKey),
-		AppSecret:       MaskSecret(mustDecryptForMask(s.codec, entity.AppSecretEncrypted)),
-		Username:        MaskSecret(mustDecryptForMask(s.codec, entity.UsernameEncrypted)),
-		Password:        MaskSecret(mustDecryptForMask(s.codec, entity.PasswordEncrypted)),
+		AppSecret:       configuredSecretMask(entity.AppSecretEncrypted),
+		Username:        configuredSecretMask(entity.UsernameEncrypted),
+		Password:        configuredSecretMask(entity.PasswordEncrypted),
 		ExtraConfigJSON: entity.ExtraConfigJSON,
 		IsActive:        entity.IsActive,
 		IsDefault:       entity.IsDefault,
@@ -232,13 +304,9 @@ func (s *KingdeeLingxingConfigService) configResponse(entity integrationModel.Ki
 	}
 }
 
-func mustDecryptForMask(codec *SecretCodec, value string) string {
-	if codec == nil || value == "" {
+func configuredSecretMask(value string) string {
+	if value == "" {
 		return ""
 	}
-	plain, err := codec.Decrypt(value)
-	if err != nil {
-		return ""
-	}
-	return plain
+	return "****"
 }

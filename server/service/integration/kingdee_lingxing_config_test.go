@@ -26,9 +26,9 @@ func TestSaveConfigEncryptsAndMasksSecrets(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, "ap****ey", created.AppKey)
-	require.Equal(t, "ap****et", created.AppSecret)
-	require.Equal(t, "ad****in", created.Username)
-	require.Equal(t, "se****et", created.Password)
+	require.Equal(t, "****", created.AppSecret)
+	require.Equal(t, "****", created.Username)
+	require.Equal(t, "****", created.Password)
 
 	var stored integrationModel.KingdeeLingxingConfig
 	require.NoError(t, db.First(&stored, created.ID).Error)
@@ -97,9 +97,9 @@ func TestSaveConfigPreservesEncryptedSecretsWhenUpdateOmitsSecrets(t *testing.T)
 	})
 	require.NoError(t, err)
 	require.Equal(t, "金蝶更新", updated.Name)
-	require.Equal(t, "ap****et", updated.AppSecret)
-	require.Equal(t, "ad****in", updated.Username)
-	require.Equal(t, "se****et", updated.Password)
+	require.Equal(t, "****", updated.AppSecret)
+	require.Equal(t, "****", updated.Username)
+	require.Equal(t, "****", updated.Password)
 
 	var after integrationModel.KingdeeLingxingConfig
 	require.NoError(t, db.First(&after, created.ID).Error)

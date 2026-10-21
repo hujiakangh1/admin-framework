@@ -5,6 +5,9 @@
 
 .DS_Store
 
+# brainstorming companion session artifacts
+/.superpowers/brainstorm/
+
 # local env files
 .env.local
 .env.*.local

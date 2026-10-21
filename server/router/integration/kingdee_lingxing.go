@@ -12,9 +12,10 @@ func (r *KingdeeLingxingRouter) InitKingdeeLingxingRouter(Router *gin.RouterGrou
 	api := v1.ApiGroupApp.IntegrationApiGroup.KingdeeLingxingApi
 	private := Router.Group("integration/kingdeeLingxing").Use(middleware.OperationRecord())
 	withoutRecord := Router.Group("integration/kingdeeLingxing")
+	sensitive := Router.Group("integration/kingdeeLingxing").Use(middleware.OperationRecordWithoutBody())
+	sensitive.POST("config", api.SaveConfig)
+	sensitive.PUT("config", api.SaveConfig)
 	{
-		private.POST("config", api.SaveConfig)
-		private.PUT("config", api.SaveConfig)
 		private.POST("config/setDefault", api.SetDefaultConfig)
 		private.POST("config/testConnection", api.TestConnection)
 		private.POST("mapping", api.SaveMapping)
