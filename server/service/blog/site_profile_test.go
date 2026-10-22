@@ -1,14 +1,23 @@
 package blog_test
 
 import (
+	"database/sql"
+	"fmt"
+	"os"
+	"path/filepath"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	blog "github.com/flipped-aurora/gin-vue-admin/server/model/blog"
 	blogReq "github.com/flipped-aurora/gin-vue-admin/server/model/blog/request"
 	example "github.com/flipped-aurora/gin-vue-admin/server/model/example"
 	blogService "github.com/flipped-aurora/gin-vue-admin/server/service/blog"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/mysql"
+	"gorm.io/gorm"
+	"gorm.io/gorm/schema"
 )
 
 func TestSiteProfileServiceCreatesExactlyOneProfile(t *testing.T) {
@@ -90,6 +99,7 @@ func TestSiteProfileServiceRejectsDuplicateAndExcessiveContacts(t *testing.T) {
 
 func TestSiteProfileServiceRejectsUncontrolledQRCodeAndNormalizesContact(t *testing.T) {
 	db := newBlogTestDB(t)
+	require.NoError(t, db.AutoMigrate(&example.ExaFileUploadAndDownload{}))
 	service := blogService.NewSiteProfileService(db)
 
 	_, err := service.Save(blogReq.SaveSiteProfileReq{ContactChannels: []blog.ContactChannel{
@@ -104,25 +114,41 @@ func TestSiteProfileServiceRejectsUncontrolledQRCodeAndNormalizesContact(t *test
 	require.Equal(t, blog.ContactChannel{Kind: "email", Label: "邮箱", Value: "public@example.test", IsPublic: true}, admin.ContactChannels[0])
 }
 
+func TestSiteProfileServiceReturnsQRCodeLookupDatabaseError(t *testing.T) {
+	db := newBlogTestDB(t)
+	service := blogService.NewSiteProfileService(db)
+	_, err := service.Save(blogReq.SaveSiteProfileReq{ContactChannels: []blog.ContactChannel{
+		{Kind: "qrCode", Label: "QR", Value: "https://example.test/qr.png"},
+	}})
+	require.Error(t, err)
+	require.NotEqual(t, "联系渠道类型或内容无效", err.Error())
+}
+
 func TestSiteProfileServiceAcceptsOnlyPickerManagedQRCode(t *testing.T) {
 	db := newBlogTestDB(t)
 	require.NoError(t, db.AutoMigrate(&example.ExaFileUploadAndDownload{}))
-	require.NoError(t, db.Create(&example.ExaFileUploadAndDownload{
-		Name: "contact-qr.png",
-		Url:  "https://oss.example.test/blog/contact-qr.png",
-	}).Error)
+	oldConfig := global.GVA_CONFIG.Local
+	t.Cleanup(func() { global.GVA_CONFIG.Local = oldConfig })
+	global.GVA_CONFIG.Local.Path = "uploads/file"
+	global.GVA_CONFIG.Local.StorePath = t.TempDir()
+	key := "0123456789abcdef0123456789abcdef_20261022120000.png"
+	localURL := "uploads/file/" + key
+	require.NoError(t, os.WriteFile(filepath.Join(global.GVA_CONFIG.Local.StorePath, key), []byte("uploaded"), 0600))
+	for _, media := range []example.ExaFileUploadAndDownload{
+		{Name: "contact-qr.png", Url: localURL, Key: key},
+		{Name: "imported.png", Url: "https://external.example.test/qr.png", Key: "imported"},
+		{Name: "fake.png", Url: "uploads/file/missing.png", Key: "missing.png"},
+	} {
+		require.NoError(t, db.Create(&media).Error)
+	}
 	service := blogService.NewSiteProfileService(db)
-
-	_, err := service.Save(blogReq.SaveSiteProfileReq{ContactChannels: []blog.ContactChannel{
-		{Kind: "qrCode", Label: "QR", Value: "/uploads/file/fabricated.png", IsPublic: true},
-	}})
-	require.EqualError(t, err, "联系渠道类型或内容无效")
-
-	admin, err := service.Save(blogReq.SaveSiteProfileReq{ContactChannels: []blog.ContactChannel{
-		{Kind: "qrCode", Label: "QR", Value: "https://oss.example.test/blog/contact-qr.png", IsPublic: true},
-	}})
+	for _, value := range []string{"https://external.example.test/qr.png", "uploads/file/missing.png", "/uploads/file/fabricated.png"} {
+		_, err := service.Save(blogReq.SaveSiteProfileReq{ContactChannels: []blog.ContactChannel{{Kind: "qrCode", Label: "QR", Value: value}}})
+		require.EqualError(t, err, "联系渠道类型或内容无效")
+	}
+	admin, err := service.Save(blogReq.SaveSiteProfileReq{ContactChannels: []blog.ContactChannel{{Kind: "qrCode", Label: "QR", Value: localURL, IsPublic: true}}})
 	require.NoError(t, err)
-	require.Equal(t, "https://oss.example.test/blog/contact-qr.png", admin.ContactChannels[0].Value)
+	require.Equal(t, localURL, admin.ContactChannels[0].Value)
 }
 
 func TestSiteProfileServiceConcurrentAccessKeepsSingleton(t *testing.T) {
@@ -151,4 +177,42 @@ func TestSiteProfileServiceConcurrentAccessKeepsSingleton(t *testing.T) {
 	var count int64
 	require.NoError(t, db.Model(&blog.SiteProfile{}).Count(&count).Error)
 	require.Equal(t, int64(1), count)
+}
+
+// Set BLOG_TEST_MYSQL_DSN to a disposable MySQL database to exercise InnoDB
+// REPEATABLE READ using two independent connections and isolated table names.
+func TestSiteProfileServiceMySQLRepeatableReadInitialSave(t *testing.T) {
+	dsn := os.Getenv("BLOG_TEST_MYSQL_DSN")
+	if dsn == "" {
+		t.Skip("BLOG_TEST_MYSQL_DSN is not set")
+	}
+	prefix := fmt.Sprintf("blog_profile_test_%d_", time.Now().UnixNano())
+	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{NamingStrategy: schema.NamingStrategy{TablePrefix: prefix}})
+	require.NoError(t, err)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	sqlDB.SetMaxOpenConns(2)
+	defer sqlDB.Close()
+	require.NoError(t, db.AutoMigrate(&blog.SiteProfile{}))
+	defer db.Migrator().DropTable(&blog.SiteProfile{})
+
+	service := blogService.NewSiteProfileService(db)
+	tx := db.Begin(&sql.TxOptions{Isolation: sql.LevelRepeatableRead})
+	require.NoError(t, tx.Error)
+	defer tx.Rollback()
+	var count int64
+	require.NoError(t, tx.Model(&blog.SiteProfile{}).Count(&count).Error)
+	// The transaction's snapshot now predates a singleton created on another connection.
+	_, err = service.Save(blogReq.SaveSiteProfileReq{BrandName: "other writer"})
+	require.NoError(t, err)
+	profile, err := service.EnsureSingleton(tx)
+	require.NoError(t, err)
+	require.Equal(t, uint(1), profile.ID)
+	require.Equal(t, "other writer", profile.BrandName)
+	profile.BrandName = "snapshot writer"
+	require.NoError(t, tx.Save(profile).Error)
+	require.NoError(t, tx.Commit().Error)
+	admin, err := service.GetAdmin()
+	require.NoError(t, err)
+	require.Equal(t, "snapshot writer", admin.BrandName)
 }

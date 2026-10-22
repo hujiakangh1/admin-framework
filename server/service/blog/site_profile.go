@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/mail"
 	"net/url"
+	"os"
 	"strings"
 
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
@@ -105,20 +106,14 @@ func (s *SiteProfileService) EnsureSingleton(tx *gorm.DB) (*blog.SiteProfile, er
 		return nil, errors.New("database is required")
 	}
 
-	var profile blog.SiteProfile
-	err := tx.Where("id = ?", 1).First(&profile).Error
-	switch {
-	case err == nil:
-		return &profile, nil
-	case !errors.Is(err, gorm.ErrRecordNotFound):
-		return nil, err
-	}
-
-	profile = blog.SiteProfile{GVA_MODEL: global.GVA_MODEL{ID: 1}}
+	profile := blog.SiteProfile{GVA_MODEL: global.GVA_MODEL{ID: 1}}
+	// Insert first to serialize initial writers without acquiring competing gap
+	// locks. A locking read then sees the current row, not an older MySQL
+	// REPEATABLE READ snapshot established by contact validation.
 	if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&profile).Error; err != nil {
 		return nil, err
 	}
-	if err := tx.Where("id = ?", 1).First(&profile).Error; err != nil {
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("id = ?", 1).First(&profile).Error; err != nil {
 		return nil, err
 	}
 	return &profile, nil
@@ -193,19 +188,53 @@ func validateContactChannels(db *gorm.DB, channels []blog.ContactChannel) error 
 				return errInvalidContactChannel
 			}
 		case "qrCode":
-			if !isPickerManagedQRCode(db, channel.Value) {
-				return errInvalidContactChannel
+			if err := validatePickerManagedQRCode(db, channel.Value); err != nil {
+				return err
 			}
 		}
 	}
 	return nil
 }
 
-func isPickerManagedQRCode(db *gorm.DB, value string) bool {
+func validatePickerManagedQRCode(db *gorm.DB, value string) error {
 	if strings.HasPrefix(strings.ToLower(value), "data:") {
-		return false
+		return errInvalidContactChannel
 	}
 
 	var media example.ExaFileUploadAndDownload
-	return db.Where("url = ?", value).First(&media).Error == nil
+	err := db.Where("url = ?", value).First(&media).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return errInvalidContactChannel
+	}
+	if err != nil {
+		return err
+	}
+
+	// Imported rows can forge every media field. Only accept a picker URL that
+	// resolves to an existing regular file under the configured local store.
+	// Cloud objects cannot be verified from this table and are rejected.
+	key := media.Key
+	local := global.GVA_CONFIG.Local
+	if key == "" || strings.ContainsAny(key, `/\\`) || key == "." || key == ".." || local.Path == "" || local.StorePath == "" || value != local.Path+"/"+key {
+		return errInvalidContactChannel
+	}
+	root, err := os.OpenRoot(local.StorePath)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return errInvalidContactChannel
+		}
+		return err
+	}
+	defer root.Close()
+	info, err := root.Stat(key)
+	if errors.Is(err, os.ErrNotExist) {
+		return errInvalidContactChannel
+	}
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() {
+		return errInvalidContactChannel
+	}
+	return nil
 }
