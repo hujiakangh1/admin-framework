@@ -9,6 +9,8 @@ import (
 	blogRes "github.com/flipped-aurora/gin-vue-admin/server/model/blog/response"
 	blogService "github.com/flipped-aurora/gin-vue-admin/server/service/blog"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 func TestArticleServicePublicDetailDoesNotRevealDraft(t *testing.T) {
@@ -115,4 +117,65 @@ func TestArticleServiceUsesUTCWhenPublishing(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, time.Date(2026, 10, 21, 12, 0, 0, 0, time.UTC), *admin.PublishedAt)
 	require.Equal(t, blog.PublicationStatusPublished, admin.Status)
+}
+
+func TestArticleServiceSaveAfterEquivalentConcurrentPublishPreservesPublication(t *testing.T) {
+	db := newBlogTestDB(t)
+	service := blogService.NewArticleService(db)
+	article, err := service.Save(blogReq.SaveArticleReq{
+		Title: "original", Slug: "publication-lock", Summary: "summary", ContentMarkdown: "# original",
+	})
+	require.NoError(t, err)
+
+	staleEditorRequest := blogReq.SaveArticleReq{
+		ID: article.ID, Title: "edited", Slug: article.Slug, Summary: "summary", ContentMarkdown: "# edited",
+	}
+	publishedAt := time.Date(2026, 10, 22, 12, 0, 0, 0, time.UTC)
+	require.NoError(t, service.Publish(article.ID, &publishedAt))
+
+	edited, err := service.Save(staleEditorRequest)
+	require.NoError(t, err)
+	require.Equal(t, blog.PublicationStatusPublished, edited.Status)
+	require.Equal(t, publishedAt, *edited.PublishedAt)
+
+	staleEditorRequest.Slug = "changed-after-publication"
+	_, err = service.Save(staleEditorRequest)
+	require.EqualError(t, err, "已发布内容不能修改 slug")
+}
+
+func TestArticleServiceUsesUpdateLocksForSaveAndPublish(t *testing.T) {
+	db := newBlogTestDB(t)
+	service := blogService.NewArticleService(db)
+	article, err := service.Save(blogReq.SaveArticleReq{
+		Title: "article", Slug: "article-update-lock", Summary: "summary", ContentMarkdown: "# article",
+	})
+	require.NoError(t, err)
+
+	requireUpdateLocks(t, db, "blog_articles", 2, func() {
+		_, err = service.Save(blogReq.SaveArticleReq{
+			ID: article.ID, Title: "updated", Slug: article.Slug, Summary: "summary", ContentMarkdown: "# article",
+		})
+		require.NoError(t, err)
+		require.NoError(t, service.Publish(article.ID, nil))
+	})
+}
+
+func requireUpdateLocks(t *testing.T, db *gorm.DB, table string, expected int, operation func()) {
+	t.Helper()
+
+	const callbackName = "blog:test:require-update-lock"
+	lockCount := 0
+	require.NoError(t, db.Callback().Query().Before("gorm:query").Register(callbackName, func(tx *gorm.DB) {
+		if tx.Statement.Table != table {
+			return
+		}
+		locking, ok := tx.Statement.Clauses["FOR"].Expression.(clause.Locking)
+		if ok && locking.Strength == "UPDATE" {
+			lockCount++
+		}
+	}))
+	t.Cleanup(func() { db.Callback().Query().Remove(callbackName) })
+
+	operation()
+	require.Equal(t, expected, lockCount)
 }

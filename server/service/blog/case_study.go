@@ -11,6 +11,7 @@ import (
 	blogRes "github.com/flipped-aurora/gin-vue-admin/server/model/blog/response"
 	commonRes "github.com/flipped-aurora/gin-vue-admin/server/model/common/response"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 var errInvalidTechnologyStack = errors.New("技术栈必须是字符串数组")
@@ -42,7 +43,7 @@ func (s *CaseStudyService) Save(req blogReq.SaveCaseStudyReq) (blogRes.AdminCase
 				return err
 			}
 		} else {
-			if err := tx.First(&caseStudy, req.ID).Error; err != nil {
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&caseStudy, req.ID).Error; err != nil {
 				return err
 			}
 			if caseStudy.PublishedAt != nil && caseStudy.Slug != slug {
@@ -155,7 +156,7 @@ func (s *CaseStudyService) FindPublicBySlug(slug string) (blogRes.PublicCaseDeta
 func (s *CaseStudyService) Publish(id uint, publishedAt *time.Time) error {
 	return s.db.Transaction(func(tx *gorm.DB) error {
 		var caseStudy blog.CaseStudy
-		if err := tx.First(&caseStudy, id).Error; err != nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&caseStudy, id).Error; err != nil {
 			return err
 		}
 		for _, field := range []struct {
@@ -189,25 +190,9 @@ func (s *CaseStudyService) Offline(id uint) error {
 }
 
 func marshalTechnologyStack(stack []string) (string, error) {
-	if len(stack) > 20 {
-		return "", errInvalidTechnologyStack
-	}
-
-	normalized := make([]string, 0, len(stack))
-	seen := make(map[string]struct{}, len(stack))
-	for _, technology := range stack {
-		technology = strings.TrimSpace(technology)
-		if technology == "" {
-			return "", errInvalidTechnologyStack
-		}
-		if _, exists := seen[technology]; exists {
-			continue
-		}
-		seen[technology] = struct{}{}
-		normalized = append(normalized, technology)
-	}
-	if normalized == nil {
-		normalized = make([]string, 0)
+	normalized, err := normalizeTechnologyStack(stack)
+	if err != nil {
+		return "", err
 	}
 	encoded, err := json.Marshal(normalized)
 	if err != nil {
@@ -216,13 +201,47 @@ func marshalTechnologyStack(stack []string) (string, error) {
 	return string(encoded), nil
 }
 
-func decodeTechnologyStack(encoded string) ([]string, error) {
-	var stack []string
-	if err := json.Unmarshal([]byte(encoded), &stack); err != nil || stack == nil {
-		if err != nil {
-			return nil, err
-		}
+func normalizeTechnologyStack(stack []string) ([]string, error) {
+	if len(stack) > 20 {
 		return nil, errInvalidTechnologyStack
+	}
+
+	normalized := make([]string, 0, len(stack))
+	seen := make(map[string]struct{}, len(stack))
+	for _, technology := range stack {
+		technology = strings.TrimSpace(technology)
+		if technology == "" {
+			return nil, errInvalidTechnologyStack
+		}
+		if _, exists := seen[technology]; exists {
+			continue
+		}
+		seen[technology] = struct{}{}
+		normalized = append(normalized, technology)
+	}
+	return normalized, nil
+}
+
+func decodeTechnologyStack(encoded string) ([]string, error) {
+	var rawStack []json.RawMessage
+	if err := json.Unmarshal([]byte(encoded), &rawStack); err != nil || rawStack == nil {
+		return nil, errInvalidTechnologyStack
+	}
+
+	stack := make([]string, len(rawStack))
+	for i, rawTechnology := range rawStack {
+		if string(rawTechnology) == "null" || json.Unmarshal(rawTechnology, &stack[i]) != nil {
+			return nil, errInvalidTechnologyStack
+		}
+	}
+	normalized, err := normalizeTechnologyStack(stack)
+	if err != nil || len(normalized) != len(stack) {
+		return nil, errInvalidTechnologyStack
+	}
+	for i := range stack {
+		if normalized[i] != stack[i] {
+			return nil, errInvalidTechnologyStack
+		}
 	}
 	return stack, nil
 }

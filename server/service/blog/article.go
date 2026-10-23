@@ -10,6 +10,7 @@ import (
 	blogRes "github.com/flipped-aurora/gin-vue-admin/server/model/blog/response"
 	commonRes "github.com/flipped-aurora/gin-vue-admin/server/model/common/response"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 var ErrPublicContentNotFound = errors.New("内容不存在")
@@ -37,7 +38,7 @@ func (s *ArticleService) Save(req blogReq.SaveArticleReq) (blogRes.AdminArticle,
 				return err
 			}
 		} else {
-			if err := tx.First(&article, req.ID).Error; err != nil {
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&article, req.ID).Error; err != nil {
 				return err
 			}
 			if article.PublishedAt != nil && article.Slug != slug {
@@ -136,7 +137,7 @@ func (s *ArticleService) FindPublicBySlug(slug string) (blogRes.PublicArticleDet
 func (s *ArticleService) Publish(id uint, publishedAt *time.Time) error {
 	return s.db.Transaction(func(tx *gorm.DB) error {
 		var article blog.Article
-		if err := tx.First(&article, id).Error; err != nil {
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&article, id).Error; err != nil {
 			return err
 		}
 		for _, field := range []struct {
