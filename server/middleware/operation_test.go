@@ -47,7 +47,7 @@ func TestOperationRecordWithoutBodyKeepsSensitiveBodiesOutOfAuditRows(t *testing
 		require.Equal(t, "secret-markdown", request.Content)
 		require.Equal(t, "private@example.test", request.Email)
 		time.Sleep(time.Millisecond)
-		c.Error(errors.New("private audit error")).SetType(gin.ErrorTypePrivate)
+		c.Error(errors.New("private audit error: secret-markdown private@example.test internal-case")).SetType(gin.ErrorTypePrivate)
 		c.JSON(http.StatusCreated, gin.H{"result": "internal-case"})
 	})
 
@@ -74,7 +74,7 @@ func TestOperationRecordWithoutBodyKeepsSensitiveBodiesOutOfAuditRows(t *testing
 	require.Equal(t, "/private/blog", record.Path)
 	require.Equal(t, "private-client/1.0", record.Agent)
 	require.Equal(t, 42, record.UserID)
-	require.Equal(t, "Error #01: private audit error\n", record.ErrorMessage)
+	require.Equal(t, "[敏感内容不记录]", record.ErrorMessage)
 	require.Equal(t, http.StatusCreated, record.Status)
 	require.Positive(t, record.Latency)
 	require.Equal(t, "[敏感内容不记录]", record.Body)

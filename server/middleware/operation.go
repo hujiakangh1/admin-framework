@@ -145,7 +145,9 @@ func OperationRecordWithoutBody() gin.HandlerFunc {
 
 		c.Next()
 
-		record.ErrorMessage = c.Errors.ByType(gin.ErrorTypePrivate).String()
+		if len(c.Errors.ByType(gin.ErrorTypePrivate)) > 0 {
+			record.ErrorMessage = "[敏感内容不记录]"
+		}
 		record.Status = c.Writer.Status()
 		record.Latency = time.Since(now)
 		if err := global.GVA_DB.Create(&record).Error; err != nil {
