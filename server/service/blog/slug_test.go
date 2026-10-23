@@ -1,6 +1,9 @@
 package blog_test
 
 import (
+	"database/sql"
+	"fmt"
+	"os"
 	"testing"
 	"time"
 
@@ -8,8 +11,10 @@ import (
 	blogService "github.com/flipped-aurora/gin-vue-admin/server/service/blog"
 	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/require"
+	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
+	"gorm.io/gorm/schema"
 )
 
 func newBlogTestDB(t *testing.T) *gorm.DB {
@@ -58,6 +63,30 @@ func TestReserveSlugIsIdempotentForSameResource(t *testing.T) {
 	require.Equal(t, int64(1), count)
 }
 
+func TestReserveSlugUsesAtomicInsertThenCurrentReadForDuplicateRecovery(t *testing.T) {
+	db := newBlogTestDB(t)
+	require.NoError(t, blogService.ReserveSlug(db, "atomic-reservation", "article", 7))
+
+	var operations []string
+	require.NoError(t, db.Callback().Create().Before("gorm:create").Register("slug-test:record-create", func(tx *gorm.DB) {
+		if tx.Statement.Schema != nil && tx.Statement.Schema.Table == "blog_slug_reservations" {
+			operations = append(operations, "create")
+		}
+	}))
+	require.NoError(t, db.Callback().Query().Before("gorm:query").Register("slug-test:record-query", func(tx *gorm.DB) {
+		if tx.Statement.Schema != nil && tx.Statement.Schema.Table == "blog_slug_reservations" {
+			if _, locked := tx.Statement.Clauses["FOR"]; locked {
+				operations = append(operations, "current-read")
+				return
+			}
+			operations = append(operations, "consistent-read")
+		}
+	}))
+
+	require.NoError(t, blogService.ReserveSlug(db, "atomic-reservation", "article", 7))
+	require.Equal(t, []string{"create", "current-read"}, operations)
+}
+
 func TestReplaceReservationRemovesOldDraftReservation(t *testing.T) {
 	db := newBlogTestDB(t)
 	article := blog.Article{
@@ -96,6 +125,47 @@ func TestReplaceReservationKeepsPublishedSlugReserved(t *testing.T) {
 	require.NoError(t, db.Model(&blog.SlugReservation{}).Where("slug = ?", "new-published-article").Count(&newCount).Error)
 	require.Equal(t, int64(1), oldCount)
 	require.Equal(t, int64(1), newCount)
+}
+
+// Set BLOG_TEST_MYSQL_DSN to a disposable MySQL database to exercise the
+// REPEATABLE READ snapshot that used to return a raw duplicate-key error.
+func TestReserveSlugMySQLRepeatableReadDuplicateRecovery(t *testing.T) {
+	dsn := os.Getenv("BLOG_TEST_MYSQL_DSN")
+	if dsn == "" {
+		t.Skip("BLOG_TEST_MYSQL_DSN is not set")
+	}
+
+	prefix := fmt.Sprintf("blog_slug_test_%d_", time.Now().UnixNano())
+	db, err := gorm.Open(mysql.Open(dsn), &gorm.Config{
+		NamingStrategy: schema.NamingStrategy{TablePrefix: prefix},
+	})
+	require.NoError(t, err)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	sqlDB.SetMaxOpenConns(2)
+	t.Cleanup(func() { _ = sqlDB.Close() })
+	require.NoError(t, db.AutoMigrate(&blog.SlugReservation{}))
+	t.Cleanup(func() { _ = db.Migrator().DropTable(&blog.SlugReservation{}) })
+
+	tx := db.Begin(&sql.TxOptions{Isolation: sql.LevelRepeatableRead})
+	require.NoError(t, tx.Error)
+	t.Cleanup(func() { _ = tx.Rollback().Error })
+
+	// Establish a missing-row consistent-read snapshot before the other writer
+	// commits the reservation.
+	var count int64
+	require.NoError(t, tx.Model(&blog.SlugReservation{}).Where("slug = ?", "repeatable-slug").Count(&count).Error)
+	require.Zero(t, count)
+	require.NoError(t, blogService.ReserveSlug(db, "repeatable-slug", "article", 7))
+
+	// The duplicate path must use a current read rather than the stale snapshot.
+	require.NoError(t, blogService.ReserveSlug(tx, "repeatable-slug", "article", 7))
+	err = blogService.ReserveSlug(tx, "repeatable-slug", "case", 9)
+	require.EqualError(t, err, "slug 已被文章或案例使用")
+	require.NoError(t, tx.Commit().Error)
+
+	require.NoError(t, db.Model(&blog.SlugReservation{}).Where("slug = ?", "repeatable-slug").Count(&count).Error)
+	require.Equal(t, int64(1), count)
 }
 
 func TestValidateSlugNormalizesOnlyValidKebabCase(t *testing.T) {

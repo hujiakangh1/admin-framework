@@ -7,6 +7,7 @@ import (
 
 	blogModel "github.com/flipped-aurora/gin-vue-admin/server/model/blog"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 var (
@@ -25,33 +26,28 @@ func ValidateSlug(raw string) (string, error) {
 }
 
 func ReserveSlug(tx *gorm.DB, slug, resourceType string, resourceID uint) error {
-	var reservation blogModel.SlugReservation
-	err := tx.Where("slug = ?", slug).First(&reservation).Error
-	switch {
-	case err == nil:
-		if reservation.ResourceType == resourceType && reservation.ResourceID == resourceID {
-			return nil
-		}
-		return errSlugAlreadyReserved
-	case errors.Is(err, gorm.ErrRecordNotFound):
-		if err := tx.Create(&blogModel.SlugReservation{
-			Slug:         slug,
-			ResourceType: resourceType,
-			ResourceID:   resourceID,
-		}).Error; err != nil {
-			var existing blogModel.SlugReservation
-			if lookupErr := tx.Where("slug = ?", slug).First(&existing).Error; lookupErr == nil {
-				if existing.ResourceType == resourceType && existing.ResourceID == resourceID {
-					return nil
-				}
-				return errSlugAlreadyReserved
-			}
-			return err
-		}
-		return nil
-	default:
+	reservation := blogModel.SlugReservation{
+		Slug:         slug,
+		ResourceType: resourceType,
+		ResourceID:   resourceID,
+	}
+	if err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&reservation).Error; err != nil {
 		return err
 	}
+
+	// A locking read is a current read in MySQL, rather than a REPEATABLE READ
+	// consistent read. It therefore observes the transaction that won the
+	// unique-key race before this transaction attempted its insert. Always
+	// checking ownership also avoids relying on dialect-specific affected-row
+	// behavior for no-op conflict updates.
+	var existing blogModel.SlugReservation
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("slug = ?", slug).First(&existing).Error; err != nil {
+		return err
+	}
+	if existing.ResourceType == resourceType && existing.ResourceID == resourceID {
+		return nil
+	}
+	return errSlugAlreadyReserved
 }
 
 func ReplaceReservation(tx *gorm.DB, oldSlug, newSlug, resourceType string, resourceID uint) error {
