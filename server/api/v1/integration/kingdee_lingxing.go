@@ -85,6 +85,7 @@ func (a *KingdeeLingxingApi) GetConfigList(c *gin.Context) {
 // @Param     data  body      integrationReq.SaveConfigReq true "连接配置"
 // @Success   200   {object}  commonRes.Response{data=integrationRes.ConfigResponse,msg=string} "保存连接配置"
 // @Router    /integration/kingdeeLingxing/config [post]
+// @Router    /integration/kingdeeLingxing/config [put]
 func (a *KingdeeLingxingApi) SaveConfig(c *gin.Context) {
 	var req integrationReq.SaveConfigReq
 	if err := c.ShouldBindJSON(&req); err != nil {

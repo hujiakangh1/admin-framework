@@ -41,6 +41,13 @@ func NewKingdeeLingxingConfigService(db *gorm.DB, codec *SecretCodec, kingdeeTes
 	return &KingdeeLingxingConfigService{db: db, codec: codec, kingdeeTester: kingdeeTester, lingxingTester: lingxingTester}
 }
 
+func hasRetainedCredentials(req integrationReq.SaveConfigReq, entity integrationModel.KingdeeLingxingConfig) bool {
+	if req.PreserveSecrets {
+		return entity.AppSecretEncrypted != "" || entity.UsernameEncrypted != "" || entity.PasswordEncrypted != ""
+	}
+	return false
+}
+
 func (s *KingdeeLingxingConfigService) SaveConfig(req integrationReq.SaveConfigReq) (integrationRes.ConfigResponse, error) {
 	if s.db == nil {
 		return integrationRes.ConfigResponse{}, errors.New("database is required")
@@ -70,6 +77,9 @@ func (s *KingdeeLingxingConfigService) SaveConfig(req integrationReq.SaveConfigR
 		}
 		if entity.SystemType != req.SystemType {
 			return integrationRes.ConfigResponse{}, errors.New("systemType cannot be changed; create a new connection")
+		}
+		if entity.BaseURL != req.BaseURL && hasRetainedCredentials(req, entity) {
+			return integrationRes.ConfigResponse{}, errors.New("credentials must be re-entered when baseUrl changes")
 		}
 	}
 
@@ -238,7 +248,10 @@ func validateSystemType(systemType string) error {
 }
 
 func (s *KingdeeLingxingConfigService) encryptRequestedSecrets(req integrationReq.SaveConfigReq, entity *integrationModel.KingdeeLingxingConfig) error {
-	if req.AppSecret == "" && req.Username == "" && req.Password == "" {
+	if req.PreserveSecrets {
+		if req.AppSecret != "" || req.Username != "" || req.Password != "" {
+			return errors.New("preserveSecrets cannot be combined with credential values")
+		}
 		return nil
 	}
 	if s.codec == nil {
@@ -253,19 +266,10 @@ func (s *KingdeeLingxingConfigService) encryptRequestedSecrets(req integrationRe
 		{req.Password, &entity.PasswordEncrypted},
 	} {
 		if field.incoming == "" {
-			continue
-		}
-		if field.incoming == "****" {
-			if *field.stored == "" {
-				return errors.New("a masked value cannot be used for a new credential")
+			if *field.stored != "" {
+				return errors.New("all saved credentials must be supplied unless preserveSecrets is true")
 			}
 			continue
-		}
-		// Preserve placeholders returned by older versions as well as the new mask.
-		if *field.stored != "" {
-			if plain, err := s.codec.Decrypt(*field.stored); err == nil && field.incoming == MaskSecret(plain) {
-				continue
-			}
 		}
 		value, err := s.codec.Encrypt(field.incoming)
 		if err != nil {

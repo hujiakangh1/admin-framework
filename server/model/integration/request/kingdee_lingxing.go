@@ -13,6 +13,7 @@ type SaveConfigReq struct {
 	AppSecret       string `json:"appSecret" form:"appSecret"`
 	Username        string `json:"username" form:"username"`
 	Password        string `json:"password" form:"password"`
+	PreserveSecrets bool   `json:"preserveSecrets" form:"preserveSecrets"`
 	ExtraConfigJSON string `json:"extraConfigJson" form:"extraConfigJson"`
 	IsActive        bool   `json:"isActive" form:"isActive"`
 	IsDefault       bool   `json:"isDefault" form:"isDefault"`

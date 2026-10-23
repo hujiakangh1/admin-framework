@@ -76,7 +76,7 @@ func TestGetConfigListFiltersByKeyword(t *testing.T) {
 	require.Equal(t, "金蝶默认", list[0].Name)
 }
 
-func TestSaveConfigPreservesEncryptedSecretsWhenUpdateOmitsSecrets(t *testing.T) {
+func TestSaveConfigRejectsEndpointChangeWhenUpdateOmitsSecrets(t *testing.T) {
 	db := newIntegrationTestDB(t)
 	migrateIntegrationModels(t, db)
 	codec, err := NewSecretCodec("12345678901234567890123456789012")
@@ -92,17 +92,15 @@ func TestSaveConfigPreservesEncryptedSecretsWhenUpdateOmitsSecrets(t *testing.T)
 	var before integrationModel.KingdeeLingxingConfig
 	require.NoError(t, db.First(&before, created.ID).Error)
 
-	updated, err := svc.SaveConfig(integrationReq.SaveConfigReq{
-		ID: created.ID, Name: "金蝶更新", SystemType: integrationModel.SystemTypeKingdee, BaseURL: "https://k3-new.example.com", IsActive: true,
+	_, err = svc.SaveConfig(integrationReq.SaveConfigReq{
+		ID: created.ID, Name: "金蝶更新", SystemType: integrationModel.SystemTypeKingdee, BaseURL: "https://k3-new.example.com", PreserveSecrets: true, IsActive: true,
 	})
-	require.NoError(t, err)
-	require.Equal(t, "金蝶更新", updated.Name)
-	require.Equal(t, "****", updated.AppSecret)
-	require.Equal(t, "****", updated.Username)
-	require.Equal(t, "****", updated.Password)
+	require.EqualError(t, err, "credentials must be re-entered when baseUrl changes")
 
 	var after integrationModel.KingdeeLingxingConfig
 	require.NoError(t, db.First(&after, created.ID).Error)
+	require.Equal(t, before.Name, after.Name)
+	require.Equal(t, before.BaseURL, after.BaseURL)
 	require.Equal(t, before.AppSecretEncrypted, after.AppSecretEncrypted)
 	require.Equal(t, before.UsernameEncrypted, after.UsernameEncrypted)
 	require.Equal(t, before.PasswordEncrypted, after.PasswordEncrypted)
