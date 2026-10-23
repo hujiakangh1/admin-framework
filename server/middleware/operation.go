@@ -118,6 +118,42 @@ func OperationRecord() gin.HandlerFunc {
 	}
 }
 
+func OperationRecordWithoutBody() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var userId int
+		claims, _ := utils.GetClaims(c)
+		if claims != nil && claims.BaseClaims.ID != 0 {
+			userId = int(claims.BaseClaims.ID)
+		} else {
+			id, err := strconv.Atoi(c.Request.Header.Get("x-user-id"))
+			if err != nil {
+				userId = 0
+			}
+			userId = id
+		}
+
+		record := system.SysOperationRecord{
+			Ip:     c.ClientIP(),
+			Method: c.Request.Method,
+			Path:   c.Request.URL.Path,
+			Agent:  c.Request.UserAgent(),
+			Body:   "[敏感内容不记录]",
+			Resp:   "[敏感内容不记录]",
+			UserID: userId,
+		}
+		now := time.Now()
+
+		c.Next()
+
+		record.ErrorMessage = c.Errors.ByType(gin.ErrorTypePrivate).String()
+		record.Status = c.Writer.Status()
+		record.Latency = time.Since(now)
+		if err := global.GVA_DB.Create(&record).Error; err != nil {
+			global.GVA_LOG.Error("create operation record error:", zap.Error(err))
+		}
+	}
+}
+
 type responseBodyWriter struct {
 	gin.ResponseWriter
 	body *bytes.Buffer
