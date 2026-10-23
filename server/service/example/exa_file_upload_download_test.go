@@ -6,11 +6,13 @@ import (
 	"mime/multipart"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	fileModel "github.com/flipped-aurora/gin-vue-admin/server/model/example"
+	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
@@ -48,6 +50,87 @@ func TestFileUploadAndDownloadServiceMySQLProvenance(t *testing.T) {
 	assertImportURLForcesUntrusted(t, db)
 	assertUploadFilePersistsTrustedLocalMedia(t, db)
 	assertExactUploadPairDoesNotTrustKeyCollision(t, db)
+}
+
+func TestFileUploadAndDownloadServiceDeleteFileProvenance(t *testing.T) {
+	db := openFileUploadAndDownloadSQLite(t)
+	previousDB := global.GVA_DB
+	oldSystem := global.GVA_CONFIG.System
+	oldLocal := global.GVA_CONFIG.Local
+	global.GVA_DB = db
+	global.GVA_CONFIG.System.OssType = "local"
+	global.GVA_CONFIG.Local.StorePath = t.TempDir()
+	t.Cleanup(func() {
+		global.GVA_DB = previousDB
+		global.GVA_CONFIG.System = oldSystem
+		global.GVA_CONFIG.Local = oldLocal
+	})
+
+	t.Run("removes imported record without deleting arbitrary local object", func(t *testing.T) {
+		key := "managed-object-that-import-does-not-own"
+		objectPath := filepath.Join(global.GVA_CONFIG.Local.StorePath, key)
+		require.NoError(t, os.WriteFile(objectPath, []byte("must remain"), 0o600))
+
+		imported := fileModel.ExaFileUploadAndDownload{
+			Name:             "external.png",
+			Url:              "https://external.example.test/external.png",
+			Key:              key,
+			IsServerUploaded: false,
+		}
+		require.NoError(t, db.Create(&imported).Error)
+
+		require.NoError(t, (&FileUploadAndDownloadService{}).DeleteFile(fileModel.ExaFileUploadAndDownload{
+			GVA_MODEL: global.GVA_MODEL{ID: imported.ID},
+		}))
+		_, err := os.Stat(objectPath)
+		require.NoError(t, err)
+		assertFileUploadAndDownloadDeleted(t, db, imported.ID)
+	})
+
+	t.Run("deletes trusted object and authoritative database record", func(t *testing.T) {
+		key := "trusted-managed-object"
+		objectPath := filepath.Join(global.GVA_CONFIG.Local.StorePath, key)
+		require.NoError(t, os.WriteFile(objectPath, []byte("must delete"), 0o600))
+
+		trusted := fileModel.ExaFileUploadAndDownload{
+			Name:             "trusted.png",
+			Url:              "uploads/trusted.png",
+			Key:              key,
+			IsServerUploaded: true,
+		}
+		require.NoError(t, db.Create(&trusted).Error)
+
+		callerSuppliedFile := fileModel.ExaFileUploadAndDownload{
+			GVA_MODEL: global.GVA_MODEL{ID: trusted.ID},
+			Key:       "attacker-controlled-key",
+		}
+		require.NoError(t, (&FileUploadAndDownloadService{}).DeleteFile(callerSuppliedFile))
+		_, err := os.Stat(objectPath)
+		require.ErrorIs(t, err, os.ErrNotExist)
+		assertFileUploadAndDownloadDeleted(t, db, trusted.ID)
+	})
+}
+
+func openFileUploadAndDownloadSQLite(t *testing.T) *gorm.DB {
+	t.Helper()
+
+	db, err := gorm.Open(sqlite.Open("file:"+filepath.Join(t.TempDir(), "files.db")+"?cache=shared"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&fileModel.ExaFileUploadAndDownload{}))
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, sqlDB.Close())
+	})
+	return db
+}
+
+func assertFileUploadAndDownloadDeleted(t *testing.T, db *gorm.DB, id uint) {
+	t.Helper()
+
+	var count int64
+	require.NoError(t, db.Unscoped().Model(&fileModel.ExaFileUploadAndDownload{}).Where("id = ?", id).Count(&count).Error)
+	require.Zero(t, count)
 }
 
 func assertFileUploadMigrationDefaultIsUntrusted(t *testing.T, db *gorm.DB) {

@@ -46,11 +46,13 @@ func (e *FileUploadAndDownloadService) DeleteFile(file example.ExaFileUploadAndD
 	if err != nil {
 		return
 	}
-	oss := upload.NewOss()
-	if err = oss.DeleteFile(fileFromDb.Key); err != nil {
-		return errors.New("文件删除失败")
+	if fileFromDb.IsServerUploaded {
+		oss := upload.NewOss()
+		if err = oss.DeleteFile(fileFromDb.Key); err != nil {
+			return errors.New("文件删除失败")
+		}
 	}
-	err = global.GVA_DB.Where("id = ?", file.ID).Unscoped().Delete(&file).Error
+	err = global.GVA_DB.Unscoped().Delete(&fileFromDb).Error
 	return err
 }
 
