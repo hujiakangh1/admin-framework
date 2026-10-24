@@ -1,6 +1,9 @@
 package blog
 
 import (
+	"errors"
+	"io"
+
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	blogReq "github.com/flipped-aurora/gin-vue-admin/server/model/blog/request"
 	commonRes "github.com/flipped-aurora/gin-vue-admin/server/model/common/response"
@@ -51,6 +54,10 @@ func (a *CaseStudyApi) Create(c *gin.Context) {
 	var req blogReq.SaveCaseStudyReq
 	if err := c.ShouldBindJSON(&req); err != nil {
 		commonRes.FailWithMessage(err.Error(), c)
+		return
+	}
+	if req.ID != 0 {
+		commonRes.FailWithMessage("创建请求不能包含 ID", c)
 		return
 	}
 	result, err := a.service().Save(req)
@@ -164,7 +171,7 @@ func (a *CaseStudyApi) publishState(c *gin.Context, publish bool) {
 	}
 	if publish {
 		var req blogReq.PublishReq
-		if err := c.ShouldBindJSON(&req); err != nil {
+		if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
 			commonRes.FailWithMessage(err.Error(), c)
 			return
 		}

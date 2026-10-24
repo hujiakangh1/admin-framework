@@ -1,6 +1,8 @@
 package blog
 
 import (
+	"errors"
+	"io"
 	"strconv"
 
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
@@ -53,6 +55,10 @@ func (a *ArticleApi) Create(c *gin.Context) {
 	var req blogReq.SaveArticleReq
 	if err := c.ShouldBindJSON(&req); err != nil {
 		commonRes.FailWithMessage(err.Error(), c)
+		return
+	}
+	if req.ID != 0 {
+		commonRes.FailWithMessage("创建请求不能包含 ID", c)
 		return
 	}
 	result, err := a.service().Save(req)
@@ -166,7 +172,7 @@ func (a *ArticleApi) publishState(c *gin.Context, publish bool) {
 	}
 	if publish {
 		var req blogReq.PublishReq
-		if err := c.ShouldBindJSON(&req); err != nil {
+		if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
 			commonRes.FailWithMessage(err.Error(), c)
 			return
 		}
@@ -222,5 +228,8 @@ func (a *ArticleApi) FindPublic(c *gin.Context) {
 
 func uintParam(c *gin.Context) (uint, error) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)
-	return uint(id), err
+	if err != nil || id == 0 {
+		return 0, errors.New("ID 必须为正整数")
+	}
+	return uint(id), nil
 }
