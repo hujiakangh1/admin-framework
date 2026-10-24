@@ -68,9 +68,42 @@ func TestSiteProfileServiceRejectsUnsupportedPublicContact(t *testing.T) {
 	}
 }
 
+func TestSiteProfileServiceGetPublicDoesNotCreateMissingSingleton(t *testing.T) {
+	db := newBlogTestDB(t)
+	service := blogService.NewSiteProfileService(db)
+
+	_, err := service.GetPublic()
+	require.ErrorIs(t, err, gorm.ErrRecordNotFound)
+
+	var count int64
+	require.NoError(t, db.Unscoped().Model(&blog.SiteProfile{}).Count(&count).Error)
+	require.Equal(t, int64(0), count)
+}
+
+func TestSiteProfileServiceGetPublicDoesNotRestoreSoftDeletedSingleton(t *testing.T) {
+	db := newBlogTestDB(t)
+	service := blogService.NewSiteProfileService(db)
+	profile, err := service.Save(blogReq.SaveSiteProfileReq{BrandName: "Deleted profile"})
+	require.NoError(t, err)
+	require.NoError(t, db.Delete(&blog.SiteProfile{}, profile.ID).Error)
+
+	_, err = service.GetPublic()
+	require.ErrorIs(t, err, gorm.ErrRecordNotFound)
+
+	var deleted blog.SiteProfile
+	require.NoError(t, db.Unscoped().First(&deleted, profile.ID).Error)
+	require.True(t, deleted.DeletedAt.Valid)
+
+	var count int64
+	require.NoError(t, db.Unscoped().Model(&blog.SiteProfile{}).Count(&count).Error)
+	require.Equal(t, int64(1), count)
+}
+
 func TestSiteProfileServicePublicOutputHasNonNilCapabilities(t *testing.T) {
 	db := newBlogTestDB(t)
 	service := blogService.NewSiteProfileService(db)
+	_, err := service.Save(blogReq.SaveSiteProfileReq{})
+	require.NoError(t, err)
 
 	public, err := service.GetPublic()
 	require.NoError(t, err)

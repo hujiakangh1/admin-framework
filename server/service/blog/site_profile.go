@@ -93,19 +93,48 @@ func (s *SiteProfileService) Save(req blogReq.SaveSiteProfileReq) (blogRes.Admin
 }
 
 func (s *SiteProfileService) GetPublic() (blogRes.PublicSiteProfile, error) {
-	admin, err := s.GetAdmin()
-	if err != nil {
+	var profile blog.SiteProfile
+	if err := s.db.Where("id = ?", 1).First(&profile).Error; err != nil {
 		return blogRes.PublicSiteProfile{}, err
 	}
 
-	public := admin.PublicSiteProfile
-	public.ContactChannels = make([]blog.ContactChannel, 0, len(admin.ContactChannels))
-	for _, channel := range admin.ContactChannels {
+	return toPublicSiteProfile(profile)
+}
+
+func toPublicSiteProfile(profile blog.SiteProfile) (blogRes.PublicSiteProfile, error) {
+	capabilities := make([]string, 0)
+	if err := json.Unmarshal([]byte(profile.CapabilitiesJSON), &capabilities); err != nil {
+		return blogRes.PublicSiteProfile{}, err
+	}
+	if capabilities == nil {
+		capabilities = make([]string, 0)
+	}
+
+	channels := make([]blog.ContactChannel, 0)
+	if err := json.Unmarshal([]byte(profile.ContactChannelsJSON), &channels); err != nil {
+		return blogRes.PublicSiteProfile{}, err
+	}
+
+	publicChannels := make([]blog.ContactChannel, 0, len(channels))
+	for _, channel := range channels {
 		if channel.IsPublic {
-			public.ContactChannels = append(public.ContactChannels, channel)
+			publicChannels = append(publicChannels, channel)
 		}
 	}
-	return public, nil
+
+	return blogRes.PublicSiteProfile{
+		BrandName:             profile.BrandName,
+		RoleDescription:       profile.RoleDescription,
+		HeroTitle:             profile.HeroTitle,
+		HeroSummary:           profile.HeroSummary,
+		AvatarURL:             profile.AvatarURL,
+		BrandLogoURL:          profile.BrandLogoURL,
+		Capabilities:          capabilities,
+		Biography:             profile.Biography,
+		ProfessionalFocus:     profile.ProfessionalFocus,
+		CollaborationApproach: profile.CollaborationApproach,
+		ContactChannels:       publicChannels,
+	}, nil
 }
 
 func (s *SiteProfileService) EnsureSingleton(tx *gorm.DB) (*blog.SiteProfile, error) {

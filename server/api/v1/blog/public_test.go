@@ -105,6 +105,13 @@ func TestPublicArticleVisibility(t *testing.T) {
 	require.Equal(t, "published", detailEnvelope.Data.Slug)
 }
 
+func TestPublicSiteProfileMissingUsesNotFoundEnvelope(t *testing.T) {
+	_, engine := newPublicBlogTestEngine(t)
+
+	body := publicBlogRequest(t, engine, "/public/site-profile")
+	require.JSONEq(t, `{"code":7,"data":{},"msg":"内容不存在"}`, string(mustJSON(t, body)))
+}
+
 func TestPublicCaseDetailDoesNotExposeAdminFields(t *testing.T) {
 	db, engine := newPublicBlogTestEngine(t)
 	now := time.Date(2026, 10, 24, 0, 0, 0, 0, time.UTC)
