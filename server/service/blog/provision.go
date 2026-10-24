@@ -25,6 +25,11 @@ var blogPublicGETPaths = []string{
 	"/public/site-profile",
 }
 
+// PublicGETPaths returns the Blog public GET paths without exposing their backing storage.
+func PublicGETPaths() []string {
+	return append([]string(nil), blogPublicGETPaths...)
+}
+
 // BlogAPIs is the sole manifest for Blog private API metadata.
 var BlogAPIs = []system.SysApi{
 	{ApiGroup: blogAPIGroups, Method: "GET", Path: "/blog/articles", Description: "获取文章管理列表"},
@@ -152,7 +157,7 @@ func upsertBlogAPIs(tx *gorm.DB) error {
 }
 
 func upsertPublicIgnores(tx *gorm.DB) error {
-	for _, path := range blogPublicGETPaths {
+	for _, path := range PublicGETPaths() {
 		var existing system.SysIgnoreApi
 		err := tx.Where("method = ? AND path = ?", httpMethodGET, path).First(&existing).Error
 		switch {

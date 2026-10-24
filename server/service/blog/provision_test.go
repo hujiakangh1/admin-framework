@@ -121,14 +121,22 @@ func TestProvisionerDoesNotReloadAfterFailedTransaction(t *testing.T) {
 	require.Zero(t, reloads)
 }
 
-func TestProvisionerManifestContainsOnlyPrivateBlogMetadata(t *testing.T) {
-	require.Equal(t, []string{
+func TestPublicGETPathsReturnsDefensiveCopy(t *testing.T) {
+	want := []string{
 		"/public/articles",
 		"/public/articles/:slug",
 		"/public/cases",
 		"/public/cases/:slug",
 		"/public/site-profile",
-	}, blogPublicGETPaths)
+	}
+
+	paths := PublicGETPaths()
+	require.Equal(t, want, paths)
+	paths[0] = "/public/mutated"
+	require.Equal(t, want, PublicGETPaths())
+}
+
+func TestProvisionerManifestContainsOnlyPrivateBlogMetadata(t *testing.T) {
 	for _, api := range BlogAPIs {
 		require.NotContains(t, api.Path, "/public/")
 	}
