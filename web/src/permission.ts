@@ -4,7 +4,13 @@ import getPageTitle from '@/utils/page'
 import router from '@/router'
 import Nprogress from 'nprogress'
 import 'nprogress/nprogress.css'
-import type { RouteRecordRaw } from 'vue-router'
+import type {
+  NavigationGuardReturn,
+  RouteLocationNormalized,
+  RouteLocationRaw,
+  RouteRecordRaw,
+  Router
+} from 'vue-router'
 import type { AsyncRouterItem } from '@/utils/asyncRouter'
 import type { MenuMeta } from '@/types/menu'
 
@@ -18,6 +24,24 @@ Nprogress.configure({
 // 白名单路由
 const WHITE_LIST = ['Login', 'Init', 'Onboarding']
 
+interface UserStore {
+  token: string
+  userInfo: {
+    authority: {
+      defaultRouter?: string
+    }
+  }
+  GetUserInfo: () => Promise<unknown>
+  ClearStorage: () => Promise<void>
+}
+
+interface RouterStore {
+  asyncRouterFlag: number
+  asyncRouters: ReturnType<typeof useRouterStore>['asyncRouters']
+  SetAsyncRouter: () => Promise<boolean>
+  handleKeepAlive: (_to: RouteLocationNormalized) => Promise<void>
+}
+
 interface PermissionRoute {
   path: string
   name?: string
@@ -25,6 +49,13 @@ interface PermissionRoute {
   meta?: MenuMeta
   children?: PermissionRoute[]
   redirect?: string
+}
+
+export interface NavigationGuardDependencies {
+  router: Router
+  getUserStore: () => UserStore
+  getRouterStore: () => RouterStore
+  setupRouter: (_userStore: UserStore) => Promise<boolean>
 }
 
 function isExternalUrl(val: unknown): boolean {
@@ -60,18 +91,22 @@ function addRouteByChildren(
   if (!route) return
 
   // 跳过外链根节点
-  if (isExternalUrl(route?.path) || isExternalUrl(route?.name) || isExternalUrl(route?.component)) {
+  if (
+    isExternalUrl(route.path) ||
+    isExternalUrl(route.name) ||
+    isExternalUrl(route.component)
+  ) {
     return
   }
 
   // 顶层 layout 仅用于承载，不参与路径拼接
-  if (route?.name === 'layout') {
+  if (route.name === 'layout') {
     route.children?.forEach((child) => addRouteByChildren(child, [], null))
     return
   }
 
   // 如果标记为 defaultMenu，则该路由应作为顶级路由（不包裹在 layout 下）
-  if (route?.meta?.defaultMenu === true && parentName === null) {
+  if (route.meta?.defaultMenu === true && parentName === null) {
     const fullPath = [...segments, route.path].filter(Boolean).join('/')
     const children = route.children ? [...route.children] : []
     const newRoute = { ...route, path: fullPath } as Record<string, unknown>
@@ -93,7 +128,7 @@ function addRouteByChildren(
   }
 
   // 还有子节点，继续向下收集路径片段（忽略外链片段）
-  if (route?.children && route.children.length) {
+  if (route.children && route.children.length) {
     if (!parentName) {
       const firstChild = route.children[0]
       if (firstChild) {
@@ -110,8 +145,12 @@ function addRouteByChildren(
         router.addRoute('layout', parentRoute as unknown as RouteRecordRaw)
       }
     }
-    const nextSegments = isExternalUrl(route.path) ? segments : [...segments, route.path]
-    route.children.forEach((child) => addRouteByChildren(child, nextSegments, parentName))
+    const nextSegments = isExternalUrl(route.path)
+      ? segments
+      : [...segments, route.path]
+    route.children.forEach((child) =>
+      addRouteByChildren(child, nextSegments, parentName)
+    )
     return
   }
 
@@ -133,16 +172,15 @@ function addRouteByChildren(
 }
 
 // 处理路由加载
-const setupRouter = async (
-  userStore: ReturnType<typeof useUserStore>
-): Promise<boolean> => {
+export const setupRouter = async (userStore: UserStore): Promise<boolean> => {
   try {
     const routerStore = useRouterStore()
     await userStore.GetUserInfo()
     await routerStore.SetAsyncRouter()
 
     // 确保先注册内置 layout
-    const baseRouters = (routerStore.asyncRouters as AsyncRouterItem[] | undefined) || []
+    const baseRouters =
+      (routerStore.asyncRouters as AsyncRouterItem[] | undefined) || []
     const layoutRoute = baseRouters[0]
     if (layoutRoute?.name === 'layout' && !router.hasRoute('layout')) {
       const bareLayout = { ...layoutRoute, children: [] }
@@ -155,11 +193,11 @@ const setupRouter = async (
       toRegister.push(...layoutRoute.children)
     }
     if (baseRouters.length > 1) {
-      baseRouters.slice(1).forEach((r) => {
-        if (r?.name !== 'layout') toRegister.push(r)
+      baseRouters.slice(1).forEach((route) => {
+        if (route?.name !== 'layout') toRegister.push(route)
       })
     }
-    toRegister.forEach((r) => addRouteByChildren(r, [], null))
+    toRegister.forEach((route) => addRouteByChildren(route, [], null))
     return true
   } catch (error) {
     const err = error as { response?: { status?: number } }
@@ -175,6 +213,99 @@ const setupRouter = async (
   }
 }
 
+function authorizedDefaultRoute(
+  currentRouter: Router,
+  userStore: UserStore
+): RouteLocationRaw {
+  const defaultRouter = userStore.userInfo.authority.defaultRouter
+  if (defaultRouter && currentRouter.hasRoute(defaultRouter)) {
+    return { name: defaultRouter }
+  }
+  return { path: '/layout/404' }
+}
+
+export const createNavigationGuard = ({
+  router: currentRouter,
+  getUserStore,
+  getRouterStore,
+  setupRouter: initializeRouter
+}: NavigationGuardDependencies) => {
+  return async (
+    to: RouteLocationNormalized,
+    from: RouteLocationNormalized
+  ): Promise<NavigationGuardReturn> => {
+    Nprogress.start()
+
+    const isPublic = to.matched.some((record) => record.meta.public === true)
+    if (isPublic) {
+      document.title = getPageTitle(to.meta.title, to)
+      return true
+    }
+
+    const userStore = getUserStore()
+    const routerStore = getRouterStore()
+    const token = userStore.token
+
+    // 处理元数据和缓存
+    to.meta.matched = [...to.matched]
+    await routerStore.handleKeepAlive(to)
+    // 设置页面标题
+    document.title = getPageTitle(to.meta.title, to)
+
+    if (to.meta.client) {
+      return true
+    }
+
+    if (to.meta.adminEntry) {
+      if (!token) {
+        return { name: 'Login', query: { redirect: to.fullPath } }
+      }
+      if (!routerStore.asyncRouterFlag) {
+        const ready = await initializeRouter(userStore)
+        if (!ready) return false
+      }
+      return authorizedDefaultRoute(currentRouter, userStore)
+    }
+
+    // 白名单路由处理
+    if (WHITE_LIST.includes(String(to.name))) {
+      if (token) {
+        if (!routerStore.asyncRouterFlag) {
+          await initializeRouter(userStore)
+        }
+        return authorizedDefaultRoute(currentRouter, userStore)
+      }
+      return true
+    }
+
+    // 需要登录的路由处理
+    if (token) {
+      // 处理需要跳转到首页的情况
+      if (sessionStorage.getItem('needToHome') === 'true') {
+        sessionStorage.removeItem('needToHome')
+        return authorizedDefaultRoute(currentRouter, userStore)
+      }
+
+      // 处理异步路由
+      if (!routerStore.asyncRouterFlag && !WHITE_LIST.includes(String(from.name))) {
+        const ready = await initializeRouter(userStore)
+        if (!ready) return false
+        return to
+      }
+
+      return to.matched.length ? true : { path: '/layout/404' }
+    }
+
+    // 未登录跳转登录页
+    return {
+      name: 'Login',
+      query: {
+        redirect: to.fullPath
+      }
+    }
+  }
+}
+
 // 移除加载动画
 const removeLoading = (): void => {
   const element = document.getElementById('gva-loading-box')
@@ -182,60 +313,14 @@ const removeLoading = (): void => {
 }
 
 // 路由守卫
-router.beforeEach(async (to, from) => {
-  const userStore = useUserStore()
-  const routerStore = useRouterStore()
-  const token = userStore.token
-
-  Nprogress.start()
-
-  // 处理元数据和缓存
-  to.meta.matched = [...to.matched]
-  await routerStore.handleKeepAlive(to)
-  // 设置页面标题
-  document.title = getPageTitle(to.meta.title, to)
-  if (to.meta.client) {
-    return true
-  }
-
-  // 白名单路由处理
-  if (WHITE_LIST.includes(String(to.name))) {
-    if (token) {
-      if (!routerStore.asyncRouterFlag) {
-        await setupRouter(userStore)
-      }
-      if (userStore.userInfo.authority.defaultRouter) {
-        return { name: userStore.userInfo.authority.defaultRouter }
-      }
-    }
-    return true
-  }
-
-  // 需要登录的路由处理
-  if (token) {
-    // 处理需要跳转到首页的情况
-    if (sessionStorage.getItem('needToHome') === 'true') {
-      sessionStorage.removeItem('needToHome')
-      return { path: '/' }
-    }
-
-    // 处理异步路由
-    if (!routerStore.asyncRouterFlag && !WHITE_LIST.includes(String(from.name))) {
-      await setupRouter(userStore)
-      return to
-    }
-
-    return to.matched.length ? true : { path: '/layout/404' }
-  }
-
-  // 未登录跳转登录页
-  return {
-    name: 'Login',
-    query: {
-      redirect: to.fullPath
-    }
-  }
-})
+router.beforeEach(
+  createNavigationGuard({
+    router,
+    getUserStore: useUserStore,
+    getRouterStore: useRouterStore,
+    setupRouter
+  })
+)
 
 // 路由加载完成
 router.afterEach(() => {

@@ -1,13 +1,52 @@
 import {
   createRouter,
-  createWebHashHistory,
+  createWebHistory,
   type RouteRecordRaw
 } from 'vue-router'
 
-const routes: RouteRecordRaw[] = [
+export const staticRoutes: RouteRecordRaw[] = [
   {
     path: '/',
-    redirect: '/login'
+    component: () => import('@/view/public/layout/index.vue'),
+    meta: { public: true },
+    children: [
+      {
+        path: '',
+        name: 'PublicHome',
+        meta: { public: true, title: '金蝶云星空 ERP 工程师' },
+        component: () => import('@/view/public/home/index.vue')
+      },
+      {
+        path: 'articles',
+        name: 'PublicArticles',
+        meta: { public: true, title: '技术文章' },
+        component: () => import('@/view/public/articles/index.vue')
+      },
+      {
+        path: 'articles/:slug',
+        name: 'PublicArticleDetail',
+        meta: { public: true, title: '技术文章' },
+        component: () => import('@/view/public/articles/detail.vue')
+      },
+      {
+        path: 'cases',
+        name: 'PublicCases',
+        meta: { public: true, title: '项目案例' },
+        component: () => import('@/view/public/cases/index.vue')
+      },
+      {
+        path: 'cases/:slug',
+        name: 'PublicCaseDetail',
+        meta: { public: true, title: '项目案例' },
+        component: () => import('@/view/public/cases/detail.vue')
+      },
+      {
+        path: 'about',
+        name: 'PublicAbout',
+        meta: { public: true, title: '关于我' },
+        component: () => import('@/view/public/about/index.vue')
+      }
+    ]
   },
   {
     path: '/init',
@@ -29,17 +68,28 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/view/example/upload/scanUpload.vue')
   },
   {
-    path: '/:catchAll(.*)',
-    meta: {
-      closeTab: true
-    },
-    component: () => import('@/view/error/index.vue')
+    path: '/admin',
+    name: 'AdminEntry',
+    meta: { title: '内容管理', adminEntry: true },
+    component: () => import('@/view/admin-entry.vue')
   },
+  {
+    path: '/layout/:pathMatch(.*)*',
+    name: 'AdminLayoutFallback',
+    meta: { title: '后台管理' },
+    component: () => import('@/view/admin-entry.vue')
+  },
+  {
+    path: '/:pathMatch(.*)*',
+    name: 'PublicNotFound',
+    meta: { public: true, title: '页面不存在' },
+    component: () => import('@/view/public/not-found.vue')
+  }
 ]
 
 const router = createRouter({
-  history: createWebHashHistory(),
-  routes
+  history: createWebHistory(),
+  routes: staticRoutes
 })
 
 export default router
