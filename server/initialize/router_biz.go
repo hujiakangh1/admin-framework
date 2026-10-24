@@ -5,16 +5,14 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// 占位方法，保证文件可以正确加载，避免go空变量检测报错，请勿删除。
+// holder preserves compatibility with existing optional business plugin wiring.
 func holder(routers ...*gin.RouterGroup) {
 	_ = routers
 	_ = router.RouterGroupApp
 }
 
-func initBizRouter(routers ...*gin.RouterGroup) {
-	holder(routers...)
-	if len(routers) > 0 {
-		router.RouterGroupApp.Integration.InitKingdeeLingxingRouter(routers[0])
-	}
+func initBizRouter(privateGroup, publicGroup *gin.RouterGroup) {
+	router.RouterGroupApp.Integration.InitKingdeeLingxingRouter(privateGroup)
+	router.RouterGroupApp.Blog.InitBlogRouter(privateGroup, publicGroup)
 
 }
