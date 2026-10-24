@@ -56,6 +56,8 @@ func (i *initMenuAuthority) InitializeData(ctx context.Context) (next context.Co
 
 	// 为不同角色分配不同权限
 	// 1. 超级管理员角色(888) - 拥有所有菜单权限
+	// Fresh-install initializer only. Existing deployments must use blog.Provisioner,
+	// which appends only Blog menu associations and never replaces a role's full menu set.
 	if err = db.Model(&authorities[0]).Association("SysBaseMenus").Replace(allMenus); err != nil {
 		return next, errors.Wrap(err, "为超级管理员分配菜单失败")
 	}
