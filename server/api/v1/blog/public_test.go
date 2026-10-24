@@ -1,6 +1,7 @@
 package blog_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -9,133 +10,193 @@ import (
 
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	blogModel "github.com/flipped-aurora/gin-vue-admin/server/model/blog"
+	commonRes "github.com/flipped-aurora/gin-vue-admin/server/model/common/response"
 	blogRouter "github.com/flipped-aurora/gin-vue-admin/server/router/blog"
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 )
 
-func newPublicBlogTestEngine(t *testing.T) (*gorm.DB, *gin.Engine) {
+func publicBlogRouter(t *testing.T) (*gin.Engine, *gorm.DB) {
 	t.Helper()
-	previousDB, previousLog := global.GVA_DB, global.GVA_LOG
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Silent),
-	})
+	gin.SetMode(gin.TestMode)
+
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
 	sqlDB, err := db.DB()
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, db.AutoMigrate(
-		&blogModel.Article{}, &blogModel.CaseStudy{},
-		&blogModel.SiteProfile{}, &blogModel.SlugReservation{},
+		&blogModel.Article{},
+		&blogModel.CaseStudy{},
+		&blogModel.SiteProfile{},
+		&blogModel.SlugReservation{},
 	))
-	global.GVA_DB, global.GVA_LOG = db, zap.NewNop()
+
+	previousDB, previousLog := global.GVA_DB, global.GVA_LOG
+	global.GVA_DB = db
+	global.GVA_LOG = zap.NewNop()
 	t.Cleanup(func() {
-		global.GVA_DB, global.GVA_LOG = previousDB, previousLog
+		global.GVA_DB = previousDB
+		global.GVA_LOG = previousLog
 		_ = sqlDB.Close()
 	})
 
-	gin.SetMode(gin.TestMode)
 	engine := gin.New()
-	privateGroup := engine.Group("private-test")
-	publicGroup := engine.Group("")
-	(&blogRouter.RouterGroup{}).InitBlogRouter(privateGroup, publicGroup)
-	return db, engine
+	private, public := engine.Group(""), engine.Group("")
+	(&blogRouter.RouterGroup{}).InitBlogRouter(private, public)
+	return engine, db
 }
 
-func publicBlogRequest(t *testing.T, engine *gin.Engine, path string) map[string]json.RawMessage {
+func requestJSON(t *testing.T, engine *gin.Engine, method, path string, body []byte) map[string]json.RawMessage {
 	t.Helper()
-	request := httptest.NewRequest(http.MethodGet, path, nil)
+	request := httptest.NewRequest(method, path, bytes.NewReader(body))
+	if body != nil {
+		request.Header.Set("Content-Type", "application/json")
+	}
 	writer := httptest.NewRecorder()
 	engine.ServeHTTP(writer, request)
 	require.Equal(t, http.StatusOK, writer.Code)
-	var body map[string]json.RawMessage
-	require.NoError(t, json.Unmarshal(writer.Body.Bytes(), &body))
-	return body
+
+	var response map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(writer.Body.Bytes(), &response))
+	return response
 }
 
-func TestPublicArticleVisibility(t *testing.T) {
-	db, engine := newPublicBlogTestEngine(t)
-	draft := blogModel.Article{
-		Title: "Draft", Slug: "draft", Summary: "draft",
-		ContentMarkdown: "draft", Status: blogModel.PublicationStatusDraft,
-	}
+func TestPublicArticleEndpointsOnlyExposePublishedContent(t *testing.T) {
+	engine, db := publicBlogRouter(t)
+	draft := blogModel.Article{Title: "draft", Slug: "private-draft", Summary: "hidden", ContentMarkdown: "# hidden", Status: blogModel.PublicationStatusDraft}
+	publishedAt := time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC)
+	published := blogModel.Article{Title: "live", Slug: "live-article", Summary: "visible", ContentMarkdown: "# live", Status: blogModel.PublicationStatusPublished, PublishedAt: &publishedAt}
 	require.NoError(t, db.Create(&draft).Error)
-
-	listBody := publicBlogRequest(t, engine, "/public/articles?page=1&pageSize=10")
-	var listEnvelope struct {
-		Code int `json:"code"`
-		Data struct {
-			List []struct {
-				Slug string `json:"slug"`
-			} `json:"list"`
-		} `json:"data"`
-	}
-	require.NoError(t, json.Unmarshal(mustJSON(t, listBody), &listEnvelope))
-	require.Equal(t, 0, listEnvelope.Code)
-	require.Empty(t, listEnvelope.Data.List)
-	missingBody := publicBlogRequest(t, engine, "/public/articles/draft")
-	require.JSONEq(t, `{"code":7,"data":{},"msg":"内容不存在"}`, string(mustJSON(t, missingBody)))
-
-	now := time.Date(2026, 10, 24, 0, 0, 0, 0, time.UTC)
-	published := blogModel.Article{
-		Title: "Published", Slug: "published", Summary: "public",
-		ContentMarkdown: "body", Status: blogModel.PublicationStatusPublished,
-		PublishedAt: &now,
-	}
 	require.NoError(t, db.Create(&published).Error)
-	listBody = publicBlogRequest(t, engine, "/public/articles?page=1&pageSize=10")
-	require.NoError(t, json.Unmarshal(mustJSON(t, listBody), &listEnvelope))
-	require.Equal(t, 0, listEnvelope.Code)
-	require.Len(t, listEnvelope.Data.List, 1)
-	require.Equal(t, "published", listEnvelope.Data.List[0].Slug)
 
-	publishedBody := publicBlogRequest(t, engine, "/public/articles/published")
-	var detailEnvelope struct {
-		Code int `json:"code"`
-		Data struct {
-			Slug string `json:"slug"`
-		} `json:"data"`
+	list := requestJSON(t, engine, http.MethodGet, "/public/articles?page=1&pageSize=10", nil)
+	require.JSONEq(t, "0", string(list["code"]))
+	require.Contains(t, string(list["data"]), "live-article")
+	require.NotContains(t, string(list["data"]), "private-draft")
+
+	for _, slug := range []string{"private-draft", "missing", "live-article"} {
+		detail := requestJSON(t, engine, http.MethodGet, "/public/articles/"+slug, nil)
+		if slug == "live-article" {
+			require.JSONEq(t, "0", string(detail["code"]))
+		} else {
+			require.JSONEq(t, "7", string(detail["code"]))
+			require.JSONEq(t, `"内容不存在"`, string(detail["msg"]))
+			require.NotContains(t, string(detail["data"]), "draft")
+		}
 	}
-	require.NoError(t, json.Unmarshal(mustJSON(t, publishedBody), &detailEnvelope))
-	require.Equal(t, 0, detailEnvelope.Code)
-	require.Equal(t, "published", detailEnvelope.Data.Slug)
 }
 
-func TestPublicSiteProfileMissingUsesNotFoundEnvelope(t *testing.T) {
-	_, engine := newPublicBlogTestEngine(t)
-
-	body := publicBlogRequest(t, engine, "/public/site-profile")
-	require.JSONEq(t, `{"code":7,"data":{},"msg":"内容不存在"}`, string(mustJSON(t, body)))
-}
-
-func TestPublicCaseDetailDoesNotExposeAdminFields(t *testing.T) {
-	db, engine := newPublicBlogTestEngine(t)
-	now := time.Date(2026, 10, 24, 0, 0, 0, 0, time.UTC)
+func TestPublicCaseDetailHasNoAdminFields(t *testing.T) {
+	engine, db := publicBlogRouter(t)
+	publishedAt := time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC)
 	caseStudy := blogModel.CaseStudy{
-		Title: "Case", Slug: "case", Scenario: "ERP", ResultSummary: "Result",
-		PainPoints: "Pain", Solution: "Solution", ResultMetrics: "Metrics",
-		TechnologyStackJSON: `["Go"]`, Status: blogModel.PublicationStatusPublished,
-		PublishedAt: &now,
+		Title: "case", Slug: "public-case", Scenario: "scenario", ResultSummary: "result",
+		PainPoints: "pain", Solution: "solution", ResultMetrics: "metrics", TechnologyStackJSON: `["Go"]`,
+		Status: blogModel.PublicationStatusPublished, PublishedAt: &publishedAt,
 	}
 	require.NoError(t, db.Create(&caseStudy).Error)
-	body := publicBlogRequest(t, engine, "/public/cases/case")
-	var envelope struct {
-		Data map[string]json.RawMessage `json:"data"`
-	}
-	require.NoError(t, json.Unmarshal(mustJSON(t, body), &envelope))
+
+	response := requestJSON(t, engine, http.MethodGet, "/public/cases/public-case", nil)
+	require.JSONEq(t, "0", string(response["code"]))
+	var data map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(response["data"], &data))
 	for _, field := range []string{"id", "status", "createdAt", "updatedAt"} {
-		_, found := envelope.Data[field]
-		require.False(t, found, "public case detail must not expose %s", field)
+		_, found := data[field]
+		require.False(t, found, "public case response must not expose %s", field)
 	}
 }
 
-func mustJSON(t *testing.T, body map[string]json.RawMessage) []byte {
+func TestPublicBlogRouteSurfaceContainsOnlyReadEndpoints(t *testing.T) {
+	engine, _ := publicBlogRouter(t)
+	actual := make(map[string]struct{})
+	for _, route := range engine.Routes() {
+		if len(route.Path) >= len("/public/") && route.Path[:len("/public/")] == "/public/" {
+			require.Equal(t, http.MethodGet, route.Method, "public write route registered: %s %s", route.Method, route.Path)
+			actual[route.Method+" "+route.Path] = struct{}{}
+		}
+	}
+	expected := map[string]struct{}{
+		"GET /public/articles":       {},
+		"GET /public/articles/:slug": {},
+		"GET /public/cases":          {},
+		"GET /public/cases/:slug":    {},
+		"GET /public/site-profile":   {},
+	}
+	require.Equal(t, expected, actual)
+}
+
+func TestPublicSiteProfileDoesNotInitializeSingleton(t *testing.T) {
+	engine, db := publicBlogRouter(t)
+
+	response := requestJSON(t, engine, http.MethodGet, "/public/site-profile", nil)
+	require.JSONEq(t, `{"code":7,"data":{},"msg":"内容不存在"}`, string(mustMarshalResponse(t, response)))
+
+	var count int64
+	require.NoError(t, db.Model(&blogModel.SiteProfile{}).Count(&count).Error)
+	require.Zero(t, count)
+}
+
+func TestPublicArticleAndCaseDetailsHideNonPublicContentWithUniformEnvelope(t *testing.T) {
+	engine, db := publicBlogRouter(t)
+	publishedAt := time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC)
+	articles := []blogModel.Article{
+		{Title: "draft", Slug: "article-draft", Summary: "hidden", ContentMarkdown: "hidden", Status: blogModel.PublicationStatusDraft},
+		{Title: "offline", Slug: "article-offline", Summary: "hidden", ContentMarkdown: "hidden", Status: blogModel.PublicationStatusDraft, PublishedAt: &publishedAt},
+		{Title: "deleted", Slug: "article-deleted", Summary: "hidden", ContentMarkdown: "hidden", Status: blogModel.PublicationStatusPublished, PublishedAt: &publishedAt},
+	}
+	for index := range articles {
+		require.NoError(t, db.Create(&articles[index]).Error)
+	}
+	require.NoError(t, db.Delete(&articles[2]).Error)
+	cases := []blogModel.CaseStudy{
+		{Title: "draft", Slug: "case-draft", Scenario: "s", ResultSummary: "r", PainPoints: "p", Solution: "s", ResultMetrics: "m", TechnologyStackJSON: `[]`, Status: blogModel.PublicationStatusDraft},
+		{Title: "offline", Slug: "case-offline", Scenario: "s", ResultSummary: "r", PainPoints: "p", Solution: "s", ResultMetrics: "m", TechnologyStackJSON: `[]`, Status: blogModel.PublicationStatusDraft, PublishedAt: &publishedAt},
+		{Title: "deleted", Slug: "case-deleted", Scenario: "s", ResultSummary: "r", PainPoints: "p", Solution: "s", ResultMetrics: "m", TechnologyStackJSON: `[]`, Status: blogModel.PublicationStatusPublished, PublishedAt: &publishedAt},
+	}
+	for index := range cases {
+		require.NoError(t, db.Create(&cases[index]).Error)
+	}
+	require.NoError(t, db.Delete(&cases[2]).Error)
+
+	for _, path := range []string{
+		"/public/articles/article-draft", "/public/articles/article-offline", "/public/articles/article-deleted", "/public/articles/article-missing",
+		"/public/cases/case-draft", "/public/cases/case-offline", "/public/cases/case-deleted", "/public/cases/case-missing",
+	} {
+		response := requestJSON(t, engine, http.MethodGet, path, nil)
+		require.JSONEq(t, `{"code":7,"data":{},"msg":"内容不存在"}`, string(mustMarshalResponse(t, response)), path)
+	}
+}
+
+func TestPublicListRejectsInvalidPaginationAndFeaturedWithoutDataChanges(t *testing.T) {
+	engine, db := publicBlogRouter(t)
+	for _, path := range []string{
+		"/public/articles?page=abc",
+		"/public/articles?pageSize=abc",
+		"/public/articles?featured=invalid",
+		"/public/cases?page=abc",
+		"/public/cases?pageSize=abc",
+		"/public/cases?featured=invalid",
+	} {
+		response := requestJSON(t, engine, http.MethodGet, path, nil)
+		require.JSONEq(t, "7", string(response["code"]), path)
+		require.JSONEq(t, `"内容暂不可用"`, string(response["msg"]), path)
+	}
+	var articles, cases int64
+	require.NoError(t, db.Model(&blogModel.Article{}).Count(&articles).Error)
+	require.NoError(t, db.Model(&blogModel.CaseStudy{}).Count(&cases).Error)
+	require.Zero(t, articles)
+	require.Zero(t, cases)
+}
+
+func mustMarshalResponse(t *testing.T, response map[string]json.RawMessage) []byte {
 	t.Helper()
-	encoded, err := json.Marshal(body)
+	encoded, err := json.Marshal(response)
 	require.NoError(t, err)
 	return encoded
 }
+
+var _ = commonRes.Response{}

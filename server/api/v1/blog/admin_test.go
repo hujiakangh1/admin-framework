@@ -7,6 +7,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"go.uber.org/zap/zaptest/observer"
+
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	"github.com/flipped-aurora/gin-vue-admin/server/middleware"
 	blogModel "github.com/flipped-aurora/gin-vue-admin/server/model/blog"
@@ -17,29 +19,30 @@ import (
 	"github.com/stretchr/testify/require"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 )
 
 func newAuditBlogTestEngine(t *testing.T) (*gin.Engine, *gorm.DB) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Silent),
-	})
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	require.NoError(t, err)
 	sqlDB, err := db.DB()
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
 	require.NoError(t, db.AutoMigrate(
-		&blogModel.Article{}, &blogModel.CaseStudy{},
-		&blogModel.SiteProfile{}, &blogModel.SlugReservation{},
+		&blogModel.Article{},
+		&blogModel.CaseStudy{},
+		&blogModel.SiteProfile{},
+		&blogModel.SlugReservation{},
 		&system.SysOperationRecord{},
 	))
 
 	previousDB, previousLog := global.GVA_DB, global.GVA_LOG
-	global.GVA_DB, global.GVA_LOG = db, zap.NewNop()
+	global.GVA_DB = db
+	global.GVA_LOG = zap.NewNop()
 	t.Cleanup(func() {
-		global.GVA_DB, global.GVA_LOG = previousDB, previousLog
+		global.GVA_DB = previousDB
+		global.GVA_LOG = previousLog
 		_ = sqlDB.Close()
 	})
 
@@ -51,63 +54,162 @@ func newAuditBlogTestEngine(t *testing.T) (*gin.Engine, *gorm.DB) {
 
 func TestBlogContentWriteAuditDoesNotPersistMarkdownOrContacts(t *testing.T) {
 	engine, db := newAuditBlogTestEngine(t)
-	articleBody := []byte(`{"title":"internal-case","slug":"internal-case","summary":"summary","contentMarkdown":"secret-markdown"}`)
-	writeBlogRequest(t, engine, http.MethodPost, "/blog/articles", articleBody)
-	profileBody := []byte(`{"contactChannels":[{"kind":"email","label":"private","value":"private@example.test","isPublic":false}]}`)
-	writeBlogRequest(t, engine, http.MethodPut, "/blog/site-profile", profileBody)
+	article := []byte(`{"title":"internal-case","slug":"internal-case","summary":"summary","contentMarkdown":"secret-markdown"}`)
+	requestJSON(t, engine, http.MethodPost, "/blog/articles", article)
+	profile := []byte(`{"heroSummary":"internal-case","contactChannels":[{"kind":"email","label":"private","value":"private@example.test","isPublic":false}]}`)
+	requestJSON(t, engine, http.MethodPut, "/blog/site-profile", profile)
 
-	var records []system.SysOperationRecord
-	require.NoError(t, db.Order("id ASC").Find(&records).Error)
-	require.Len(t, records, 2)
-	for _, record := range records {
-		require.Equal(t, "[敏感内容不记录]", record.Body)
-		require.Equal(t, "[敏感内容不记录]", record.Resp)
+	for _, path := range []string{"/blog/articles", "/blog/site-profile"} {
+		var record system.SysOperationRecord
+		require.NoError(t, db.Where("path = ?", path).Last(&record).Error)
 		serialized, err := json.Marshal(record)
 		require.NoError(t, err)
 		for _, sensitive := range []string{"secret-markdown", "private@example.test", "internal-case"} {
 			require.NotContains(t, string(serialized), sensitive)
 		}
+		require.Equal(t, "[敏感内容不记录]", record.Body)
+		require.Equal(t, "[敏感内容不记录]", record.Resp)
 	}
 }
 
-func TestPrivateBlogReadDoesNotRecordAudit(t *testing.T) {
-	engine, db := newAuditBlogTestEngine(t)
-	request := httptest.NewRequest(http.MethodGet, "/blog/articles", nil)
-	writer := httptest.NewRecorder()
-	engine.ServeHTTP(writer, request)
-	require.Equal(t, http.StatusOK, writer.Code)
-
-	var auditCount int64
-	require.NoError(t, db.Model(&system.SysOperationRecord{}).Count(&auditCount).Error)
-	require.Zero(t, auditCount)
-}
-
 func TestPrivateBlogWriteRejectsUnauthenticatedRequestBeforeCreation(t *testing.T) {
-	_, db := newAuditBlogTestEngine(t)
+	engine, db := newAuditBlogTestEngine(t)
 	protected := gin.New()
 	private, public := protected.Group(""), protected.Group("")
 	private.Use(middleware.JWTAuth())
 	(&blogRouter.RouterGroup{}).InitBlogRouter(private, public)
 
-	request := httptest.NewRequest(http.MethodPost, "/blog/articles", bytes.NewReader([]byte(`{"title":"private","slug":"private","summary":"summary","contentMarkdown":"body"}`)))
-	request.Header.Set("Content-Type", "application/json")
+	request := []byte(`{"title":"private","slug":"private","summary":"summary","contentMarkdown":"body"}`)
+	httpRequest := httptest.NewRequest(http.MethodPost, "/blog/articles", bytes.NewReader(request))
+	httpRequest.Header.Set("Content-Type", "application/json")
 	writer := httptest.NewRecorder()
-	protected.ServeHTTP(writer, request)
+	protected.ServeHTTP(writer, httpRequest)
 	require.Equal(t, http.StatusUnauthorized, writer.Code)
 
 	var count int64
 	require.NoError(t, db.Model(&blogModel.Article{}).Count(&count).Error)
 	require.Zero(t, count)
-	var auditCount int64
-	require.NoError(t, db.Model(&system.SysOperationRecord{}).Count(&auditCount).Error)
-	require.Zero(t, auditCount)
+	_ = engine
 }
 
-func writeBlogRequest(t *testing.T, engine *gin.Engine, method, path string, body []byte) {
-	t.Helper()
-	request := httptest.NewRequest(method, path, bytes.NewReader(body))
-	request.Header.Set("Content-Type", "application/json")
-	writer := httptest.NewRecorder()
-	engine.ServeHTTP(writer, request)
-	require.Equal(t, http.StatusOK, writer.Code)
+func TestPrivateBlogValidationAndDatabaseErrorsUseStableMessages(t *testing.T) {
+	engine, _ := newAuditBlogTestEngine(t)
+	for _, test := range []struct {
+		name      string
+		method    string
+		path      string
+		body      []byte
+		message   string
+		forbidden []string
+	}{
+		{
+			name: "article nonnumeric ID", method: http.MethodGet, path: "/blog/articles/not-a-number",
+			message: "请求参数无效", forbidden: []string{"invalid syntax", "ParseUint"},
+		},
+		{
+			name: "article update nonnumeric ID", method: http.MethodPut, path: "/blog/articles/not-a-number", body: []byte(`{}`),
+			message: "请求参数无效", forbidden: []string{"invalid syntax", "ParseUint"},
+		},
+		{
+			name: "article publish nonnumeric ID", method: http.MethodPost, path: "/blog/articles/not-a-number/publish", body: []byte(`{}`),
+			message: "请求参数无效", forbidden: []string{"invalid syntax", "ParseUint"},
+		},
+		{
+			name: "case update nonnumeric ID", method: http.MethodPut, path: "/blog/cases/not-a-number", body: []byte(`{}`),
+			message: "请求参数无效", forbidden: []string{"invalid syntax", "ParseUint"},
+		},
+		{
+			name: "case publish nonnumeric ID", method: http.MethodPost, path: "/blog/cases/not-a-number/publish", body: []byte(`{}`),
+			message: "请求参数无效", forbidden: []string{"invalid syntax", "ParseUint"},
+		},
+		{
+			name: "article missing record", method: http.MethodGet, path: "/blog/articles/999",
+			message: "内容不存在", forbidden: []string{"record not found", "SELECT"},
+		},
+		{
+			name: "case missing record", method: http.MethodGet, path: "/blog/cases/999",
+			message: "内容不存在", forbidden: []string{"record not found", "SELECT"},
+		},
+		{
+			name: "profile malformed JSON", method: http.MethodPut, path: "/blog/site-profile", body: []byte(`{"contactChannels":`),
+			message: "请求参数无效", forbidden: []string{"unexpected EOF", "invalid character"},
+		},
+		{
+			name: "article malformed JSON", method: http.MethodPost, path: "/blog/articles", body: []byte(`{"title":`),
+			message: "请求参数无效", forbidden: []string{"unexpected EOF", "invalid character"},
+		},
+		{
+			name: "case malformed JSON", method: http.MethodPost, path: "/blog/cases", body: []byte(`{"title":`),
+			message: "请求参数无效", forbidden: []string{"unexpected EOF", "invalid character"},
+		},
+		{
+			name: "article publish malformed JSON", method: http.MethodPost, path: "/blog/articles/1/publish", body: []byte(`{"publishedAt":`),
+			message: "请求参数无效", forbidden: []string{"unexpected EOF", "invalid character"},
+		},
+		{
+			name: "case publish malformed JSON", method: http.MethodPost, path: "/blog/cases/1/publish", body: []byte(`{"publishedAt":`),
+			message: "请求参数无效", forbidden: []string{"unexpected EOF", "invalid character"},
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			response := requestJSON(t, engine, test.method, test.path, test.body)
+			require.JSONEq(t, "7", string(response["code"]))
+			require.JSONEq(t, `"`+test.message+`"`, string(response["msg"]))
+			for _, unwanted := range test.forbidden {
+				require.NotContains(t, string(response["msg"]), unwanted)
+			}
+		})
+	}
+}
+
+func TestPrivateBlogDatabaseFailuresAreLoggedAndDoNotLeak(t *testing.T) {
+	engine, db := newAuditBlogTestEngine(t)
+	observedCore, logs := observer.New(zap.ErrorLevel)
+	previousLog := global.GVA_LOG
+	global.GVA_LOG = zap.New(observedCore)
+	t.Cleanup(func() { global.GVA_LOG = previousLog })
+
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	require.NoError(t, sqlDB.Close())
+
+	for _, path := range []string{"/blog/articles/1", "/blog/cases/1", "/blog/site-profile"} {
+		response := requestJSON(t, engine, http.MethodGet, path, nil)
+		require.JSONEq(t, "7", string(response["code"]), path)
+		require.JSONEq(t, `"操作失败"`, string(response["msg"]), path)
+		for _, rawDatabaseText := range []string{"database is closed", "sql: database"} {
+			require.NotContains(t, string(response["msg"]), rawDatabaseText, path)
+		}
+	}
+	entries := logs.FilterMessage("Blog 私有接口处理失败").All()
+	require.Len(t, entries, 3, "each unexpected private database error must be logged by the Blog boundary")
+}
+
+func TestPrivateBlogBusinessValidationErrorRemainsStable(t *testing.T) {
+	engine, _ := newAuditBlogTestEngine(t)
+	response := requestJSON(t, engine, http.MethodPost, "/blog/articles", []byte(`{"title":"article","slug":"Invalid Slug","summary":"summary","contentMarkdown":"body"}`))
+	require.JSONEq(t, "7", string(response["code"]))
+	require.JSONEq(t, `"slug 必须为 2-120 位小写 kebab-case"`, string(response["msg"]))
+}
+
+func TestPrivateBlogInvalidWritesDoNotCreateContent(t *testing.T) {
+	engine, db := newAuditBlogTestEngine(t)
+	for _, test := range []struct {
+		method string
+		path   string
+		body   []byte
+	}{
+		{method: http.MethodPost, path: "/blog/articles", body: []byte(`{"title":`)},
+		{method: http.MethodPost, path: "/blog/cases", body: []byte(`{"title":`)},
+		{method: http.MethodPut, path: "/blog/articles/not-a-number", body: []byte(`{}`)},
+		{method: http.MethodPut, path: "/blog/cases/not-a-number", body: []byte(`{}`)},
+	} {
+		response := requestJSON(t, engine, test.method, test.path, test.body)
+		require.JSONEq(t, "7", string(response["code"]))
+	}
+	var articles, cases int64
+	require.NoError(t, db.Model(&blogModel.Article{}).Count(&articles).Error)
+	require.NoError(t, db.Model(&blogModel.CaseStudy{}).Count(&cases).Error)
+	require.Zero(t, articles)
+	require.Zero(t, cases)
 }

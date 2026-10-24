@@ -30,12 +30,12 @@ func (a *CaseStudyApi) service() *blogService.CaseStudyService {
 func (a *CaseStudyApi) ListAdmin(c *gin.Context) {
 	var req blogReq.AdminListReq
 	if err := c.ShouldBindQuery(&req); err != nil {
-		commonRes.FailWithMessage(err.Error(), c)
+		failInvalidRequest(c)
 		return
 	}
 	result, err := a.service().ListAdmin(req)
 	if err != nil {
-		commonRes.FailWithMessage(err.Error(), c)
+		failPrivateError(err, c)
 		return
 	}
 	commonRes.OkWithDetailed(result, "获取成功", c)
@@ -53,7 +53,7 @@ func (a *CaseStudyApi) ListAdmin(c *gin.Context) {
 func (a *CaseStudyApi) Create(c *gin.Context) {
 	var req blogReq.SaveCaseStudyReq
 	if err := c.ShouldBindJSON(&req); err != nil {
-		commonRes.FailWithMessage(err.Error(), c)
+		failInvalidRequest(c)
 		return
 	}
 	if req.ID != 0 {
@@ -62,7 +62,7 @@ func (a *CaseStudyApi) Create(c *gin.Context) {
 	}
 	result, err := a.service().Save(req)
 	if err != nil {
-		commonRes.FailWithMessage(err.Error(), c)
+		failPrivateError(err, c)
 		return
 	}
 	commonRes.OkWithDetailed(result, "创建成功", c)
@@ -79,12 +79,12 @@ func (a *CaseStudyApi) Create(c *gin.Context) {
 func (a *CaseStudyApi) FindAdmin(c *gin.Context) {
 	id, err := uintParam(c)
 	if err != nil {
-		commonRes.FailWithMessage(err.Error(), c)
+		failInvalidRequest(c)
 		return
 	}
 	result, err := a.service().FindAdminByID(id)
 	if err != nil {
-		commonRes.FailWithMessage(err.Error(), c)
+		failPrivateError(err, c)
 		return
 	}
 	commonRes.OkWithDetailed(result, "获取成功", c)
@@ -103,18 +103,18 @@ func (a *CaseStudyApi) FindAdmin(c *gin.Context) {
 func (a *CaseStudyApi) Update(c *gin.Context) {
 	id, err := uintParam(c)
 	if err != nil {
-		commonRes.FailWithMessage(err.Error(), c)
+		failInvalidRequest(c)
 		return
 	}
 	var req blogReq.SaveCaseStudyReq
 	if err := c.ShouldBindJSON(&req); err != nil {
-		commonRes.FailWithMessage(err.Error(), c)
+		failInvalidRequest(c)
 		return
 	}
 	req.ID = id
 	result, err := a.service().Save(req)
 	if err != nil {
-		commonRes.FailWithMessage(err.Error(), c)
+		failPrivateError(err, c)
 		return
 	}
 	commonRes.OkWithDetailed(result, "更新成功", c)
@@ -131,11 +131,11 @@ func (a *CaseStudyApi) Update(c *gin.Context) {
 func (a *CaseStudyApi) Delete(c *gin.Context) {
 	id, err := uintParam(c)
 	if err != nil {
-		commonRes.FailWithMessage(err.Error(), c)
+		failInvalidRequest(c)
 		return
 	}
 	if err = a.service().Delete(id); err != nil {
-		commonRes.FailWithMessage(err.Error(), c)
+		failPrivateError(err, c)
 		return
 	}
 	commonRes.OkWithMessage("删除成功", c)
@@ -166,13 +166,13 @@ func (a *CaseStudyApi) Offline(c *gin.Context) { a.publishState(c, false) }
 func (a *CaseStudyApi) publishState(c *gin.Context, publish bool) {
 	id, err := uintParam(c)
 	if err != nil {
-		commonRes.FailWithMessage(err.Error(), c)
+		failInvalidRequest(c)
 		return
 	}
 	if publish {
 		var req blogReq.PublishReq
 		if err := c.ShouldBindJSON(&req); err != nil && !errors.Is(err, io.EOF) {
-			commonRes.FailWithMessage(err.Error(), c)
+			failInvalidRequest(c)
 			return
 		}
 		err = a.service().Publish(id, req.PublishedAt)
@@ -180,7 +180,7 @@ func (a *CaseStudyApi) publishState(c *gin.Context, publish bool) {
 		err = a.service().Offline(id)
 	}
 	if err != nil {
-		commonRes.FailWithMessage(err.Error(), c)
+		failPrivateError(err, c)
 		return
 	}
 	commonRes.OkWithMessage("操作成功", c)

@@ -24,7 +24,7 @@ func (a *SiteProfileApi) service() *blogService.SiteProfileService {
 func (a *SiteProfileApi) GetAdmin(c *gin.Context) {
 	result, err := a.service().GetAdmin()
 	if err != nil {
-		commonRes.FailWithMessage(err.Error(), c)
+		failPrivateError(err, c)
 		return
 	}
 	commonRes.OkWithDetailed(result, "获取成功", c)
@@ -42,12 +42,12 @@ func (a *SiteProfileApi) GetAdmin(c *gin.Context) {
 func (a *SiteProfileApi) Save(c *gin.Context) {
 	var req blogReq.SaveSiteProfileReq
 	if err := c.ShouldBindJSON(&req); err != nil {
-		commonRes.FailWithMessage(err.Error(), c)
+		failInvalidRequest(c)
 		return
 	}
 	result, err := a.service().Save(req)
 	if err != nil {
-		commonRes.FailWithMessage(err.Error(), c)
+		failPrivateError(err, c)
 		return
 	}
 	commonRes.OkWithDetailed(result, "保存成功", c)
