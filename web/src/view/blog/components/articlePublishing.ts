@@ -1,4 +1,8 @@
-import type { ContactChannel, SaveArticlePayload } from '@/types/blog'
+import type {
+  ContactChannel,
+  SaveArticlePayload,
+  SaveCaseStudyPayload
+} from '@/types/blog'
 
 export type ArticleDraft = Pick<
   SaveArticlePayload,
@@ -6,6 +10,11 @@ export type ArticleDraft = Pick<
 >
 
 export type RequiredArticleField = keyof ArticleDraft
+export type CaseDraft = Pick<
+  SaveCaseStudyPayload,
+  'title' | 'slug' | 'scenario' | 'painPoints' | 'solution' | 'resultMetrics'
+>
+export type RequiredCaseField = keyof CaseDraft
 
 type Publish = (_id: number, _data?: { publishedAt?: string }) =>
   | Promise<unknown>
@@ -16,6 +25,14 @@ const requiredArticleFields: RequiredArticleField[] = [
   'slug',
   'summary',
   'contentMarkdown'
+]
+const requiredCaseFields: RequiredCaseField[] = [
+  'title',
+  'slug',
+  'scenario',
+  'painPoints',
+  'solution',
+  'resultMetrics'
 ]
 
 export const getMissingArticleFields = (
@@ -30,6 +47,21 @@ export const publishArticleDraft = async (
   publishedAt?: string
 ): Promise<RequiredArticleField[]> => {
   const missingFields = getMissingArticleFields(draft)
+  if (missingFields.length) return missingFields
+  await publish(id, { publishedAt })
+  return []
+}
+
+export const getMissingCaseFields = (draft: CaseDraft): RequiredCaseField[] =>
+  requiredCaseFields.filter((field) => !draft[field].trim())
+
+export const publishCaseDraft = async (
+  draft: CaseDraft,
+  id: number,
+  publish: Publish,
+  publishedAt?: string
+): Promise<RequiredCaseField[]> => {
+  const missingFields = getMissingCaseFields(draft)
   if (missingFields.length) return missingFields
   await publish(id, { publishedAt })
   return []

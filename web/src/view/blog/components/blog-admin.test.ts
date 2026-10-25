@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   getPublicContactChannels,
   publishArticleDraft,
+  publishCaseDraft,
   type ArticleDraft
 } from './articlePublishing'
 
@@ -37,6 +38,33 @@ describe('Blog admin form behavior', () => {
       'slug',
       'summary',
       'contentMarkdown'
+    ])
+    expect(publish).not.toHaveBeenCalled()
+  })
+
+  it('blocks publish when required case fields are empty', async () => {
+    const publish = vi.fn()
+
+    const result = await publishCaseDraft(
+      {
+        title: '',
+        slug: '',
+        scenario: '',
+        painPoints: '',
+        solution: '',
+        resultMetrics: ''
+      },
+      9,
+      publish
+    )
+
+    expect(result).toEqual([
+      'title',
+      'slug',
+      'scenario',
+      'painPoints',
+      'solution',
+      'resultMetrics'
     ])
     expect(publish).not.toHaveBeenCalled()
   })

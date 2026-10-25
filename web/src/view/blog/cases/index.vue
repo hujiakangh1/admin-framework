@@ -62,6 +62,7 @@
       v-model="publishVisible"
       :publish="publishSelected"
       :resource-title="selectedCase?.title ?? ''"
+      :validate-before-publish="validateSelectedCase"
       resource-type="case"
       @published="load"
     />
@@ -79,6 +80,7 @@
     updateAdminCase
   } from '@/api/blog/admin'
   import type { AdminCaseStudy, PublishPayload, SaveCaseStudyPayload } from '@/types/blog'
+  import { getMissingCaseFields } from '../components/articlePublishing'
   import CaseFormDialog from '../components/CaseFormDialog.vue'
   import PublishDialog from '../components/PublishDialog.vue'
 
@@ -159,6 +161,11 @@
   const openPublish = (caseStudy: AdminCaseStudy) => {
     selectedCase.value = caseStudy
     publishVisible.value = true
+  }
+
+  const validateSelectedCase = async (): Promise<boolean> => {
+    if (!selectedCase.value) return false
+    return getMissingCaseFields(selectedCase.value).length === 0
   }
 
   const publishSelected = async (data?: PublishPayload): Promise<boolean> => {
