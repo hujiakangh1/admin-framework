@@ -2,6 +2,7 @@ package initialize
 
 import (
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
+	"github.com/flipped-aurora/gin-vue-admin/server/model/blog"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/example"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/integration"
 )
@@ -19,6 +20,10 @@ func bizModel() error {
 		integration.KingdeeLingxingCursor{},
 		integration.KingdeeLingxingRecord{},
 		integration.KingdeeLingxingRunLog{},
+		blog.Article{},
+		blog.CaseStudy{},
+		blog.SiteProfile{},
+		blog.SlugReservation{},
 	)
 	if err != nil {
 		return err

@@ -21,6 +21,10 @@ declare module 'vue-router' {
     transitionType?: string
     /** 仅前端路由，无需登录 */
     client?: boolean
+    /** 公开门户路由；不得触发后台鉴权或动态菜单初始化。 */
+    public?: boolean
+    /** /admin 受保护入口；守卫负责加载菜单后跳转到权限首页。 */
+    adminEntry?: boolean
     /** 当前匹配的路由记录（permission 守卫写入） */
     matched?: unknown
   }

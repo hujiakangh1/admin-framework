@@ -6,7 +6,7 @@
       <div
         class="flex items-center justify-center cursor-pointer"
         :class="isMobile ? '' : 'min-w-48'"
-        @click="router.push({ path: '/' })"
+        @click="router.push({ name: 'AdminEntry' })"
       >
         <Logo />
         <div

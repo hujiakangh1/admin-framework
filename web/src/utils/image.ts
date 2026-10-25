@@ -111,6 +111,25 @@ export const getUrl = (url: string): string => {
   }
 }
 
+export const resolvePublicMediaUrl = (value: string): string | undefined => {
+  const url = value.trim()
+  if (!url || url.startsWith('//') || url.includes('\\')) return undefined
+
+  try {
+    const parsed = new URL(url)
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? url : undefined
+  } catch {
+    if (
+      !url.startsWith('uploads/file/') ||
+      url.split('/').some((segment) => segment === '..')
+    ) {
+      return undefined
+    }
+    const resolved = getUrl(url)
+    return resolved.startsWith('/') ? resolved : `/${resolved}`
+  }
+}
+
 const VIDEO_EXTENSIONS = ['.mp4', '.mov', '.webm', '.ogg']
 const VIDEO_MIME_TYPES = ['video/mp4', 'video/webm', 'video/ogg']
 const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml']
