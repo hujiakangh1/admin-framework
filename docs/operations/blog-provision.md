@@ -27,6 +27,29 @@
 
 命令必须带 `--apply` 才会改变数据库。省略该参数时，命令只输出计划动作并以非零状态退出。`--migrate` 与 `--provision` 可单独或组合使用；默认权限组是 `888`，其他权限组会在输出中明确标识。
 
+## Public UI acceptance
+
+Vue Test Utils is not available in the existing frontend dependencies, so public
+portal verification is performed with the browser acceptance scenarios below
+alongside the existing unit, typecheck, lint, and production-build commands.
+
+1. Open `/` at desktop width and confirm the public header, solution-system
+   hero, capability section (when configured), selected public cases, latest
+   public articles, and public-only contact channels render without admin
+   navigation or private content.
+2. Open `/articles` and `/cases`; confirm empty, network-error retry, and
+   paginated loading states are professional and do not expose raw errors.
+3. Open published article and case slugs. Confirm article Markdown renders,
+   the generated table of contents links to headings, case headings are
+   `业务痛点`, `解决方案`, `技术实现`, and `成果`, and technology tags are text.
+4. Request missing or unpublished public detail slugs. Confirm the uniform
+   public response redirects to the public 404 and that its home, article, and
+   case links work.
+5. At 375px, confirm the menu button changes `aria-expanded`, navigation can
+   be opened and closed, cards stack into one column, and each public contact
+   option remains visible. Enable reduced motion to confirm no essential
+   interaction depends on animation.
+
 ## 回滚
 
 如需回滚，按既有发布流程常规回滚应用代码。不要自动删除 Blog 表，也不要广泛删除策略；仅可通过独立、审批通过且明确核验 Blog 记录的迁移移除数据。
