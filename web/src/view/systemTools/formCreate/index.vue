@@ -27,7 +27,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import { ref } from 'vue'
   import { ElMessage } from 'element-plus'
   import FcDesigner from '@form-create/designer'
@@ -36,7 +36,34 @@
     name: 'FormGenerator'
   })
 
-  const designer = ref(null)
+  interface DesignerRule {
+    type: string
+    field?: string
+    title?: string
+    props?: Record<string, unknown>
+    children?: DesignerRule[]
+    options?: Array<{ label: string | number; value: unknown }>
+    value?: unknown
+    $required?: boolean
+    effect?: { required?: boolean }
+    validate?: unknown
+  }
+
+  interface DesignerOptions {
+    form?: {
+      labelWidth?: string | number
+      size?: string
+      labelPosition?: string
+      hideRequiredAsterisk?: boolean
+    }
+  }
+
+  interface DesignerInstance {
+    getRule(): DesignerRule[]
+    getOption(): DesignerOptions
+  }
+
+  const designer = ref<DesignerInstance | null>(null)
   const dialogVisible = ref(false)
   const vueCode = ref('')
 
@@ -45,15 +72,15 @@
     useTemplate: true
   }
 
-  const kebabCase = (str) => {
+  const kebabCase = (str: string): string => {
     return str.replace(/([A-Z])/g, '-$1').toLowerCase()
   }
 
-  const generateVueCode = (rules, options) => {
-    let formDataInit = []
-    let formRules = []
+  const generateVueCode = (rules: DesignerRule[], options: DesignerOptions): string => {
+    let formDataInit: string[] = []
+    let formRules: string[] = []
 
-    const parseRule = (rule) => {
+    const parseRule = (rule: DesignerRule): string => {
       if (rule.type === 'row') {
         const propsStr = rule.props ? Object.entries(rule.props).map(([k, v]) => `:${k}="${v}"`).join(' ') : ''
         let childrenStr = rule.children ? rule.children.map(c => parseRule(c)).join('\n') : ''
@@ -69,7 +96,7 @@
 
       let tag = rule.type
       
-      const typeMap = {
+      const typeMap: Record<string, string> = {
         input: 'el-input',
         inputNumber: 'el-input-number',
         select: 'el-select',
@@ -130,7 +157,7 @@
     const formItems = rules.map(parseRule).join('')
 
     const formConfig = options.form || {}
-    let formPropsStr = []
+    let formPropsStr: string[] = []
     if (formConfig.labelWidth) formPropsStr.push(`label-width="${formConfig.labelWidth}"`)
     if (formConfig.size) formPropsStr.push(`size="${formConfig.size}"`)
     if (formConfig.labelPosition) formPropsStr.push(`label-position="${formConfig.labelPosition}"`)
@@ -184,6 +211,7 @@ const resetForm = () => {
   }
 
   const exportVueTemplate = () => {
+    if (!designer.value) return
     const rules = designer.value.getRule()
     const options = designer.value.getOption()
     

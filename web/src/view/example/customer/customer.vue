@@ -97,7 +97,9 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+  import type { ApiResponse } from '@/types/api'
+  import type { PageResult } from '@/types/user'
   import {
     createExaCustomer,
     updateExaCustomer,
@@ -114,7 +116,16 @@
     name: 'Customer'
   })
 
-  const form = ref({
+  type CustomerForm = {
+    customerName: string
+    customerPhoneData: string
+    ID?: number
+    CreatedAt?: string
+    sysUserId?: number
+    sysUserAuthorityID?: number
+  }
+  type Customer = CustomerForm & { ID: number; CreatedAt: string }
+  const form = ref<CustomerForm>({
     customerName: '',
     customerPhoneData: ''
   })
@@ -122,15 +133,15 @@
   const page = ref(1)
   const total = ref(0)
   const pageSize = ref(10)
-  const tableData = ref([])
+  const tableData = ref<Customer[]>([])
 
   // 分页
-  const handleSizeChange = (val) => {
+  const handleSizeChange = (val: number) => {
     pageSize.value = val
     getTableData()
   }
 
-  const handleCurrentChange = (val) => {
+  const handleCurrentChange = (val: number) => {
     page.value = val
     getTableData()
   }
@@ -140,7 +151,7 @@
     const table = await getExaCustomerList({
       page: page.value,
       pageSize: pageSize.value
-    })
+    }) as unknown as ApiResponse<PageResult<Customer>>
     if (table.code === 0) {
       tableData.value = table.data.list
       total.value = table.data.total
@@ -153,11 +164,11 @@
 
   const drawerFormVisible = ref(false)
   const type = ref('')
-  const updateCustomer = async (row) => {
+  const updateCustomer = async (row: Customer) => {
     const res = await getExaCustomer({ ID: row.ID })
     type.value = 'update'
     if (res.code === 0) {
-      form.value = res.data.customer
+      form.value = res.data.customer as Customer
       drawerFormVisible.value = true
     }
   }
@@ -168,7 +179,7 @@
       customerPhoneData: ''
     }
   }
-  const deleteCustomer = async (row) => {
+  const deleteCustomer = async (row: Customer) => {
     ElMessageBox.confirm('确定要删除吗?', '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',

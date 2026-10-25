@@ -519,7 +519,11 @@
       pageSize: 1000
     })
     if (res.code === 0) {
-      dictionaryData.value = res.data.list as DictionaryRecord[]
+      dictionaryData.value = res.data.filter(
+        (dictionary): dictionary is DictionaryRecord =>
+          typeof dictionary.ID === 'number' &&
+          (dictionary.parentID === null || typeof dictionary.parentID === 'number')
+      )
       selectID.value = dictionaryData.value[0]?.ID ?? 0
       // 更新可选父级字典列表
       updateAvailableParentDictionaries()

@@ -2,10 +2,10 @@
   <Chart :height="height" :option="chartOption" />
 </template>
 
-<script setup>
+<script setup lang="ts">
   import Chart from '@/components/charts/index.vue'
   import useChartOption from '@/hooks/charts'
-  import { graphic } from 'echarts'
+  import { graphic, type EChartsOption } from 'echarts'
   import { computed, ref } from 'vue'
   import { useAppStore } from '@/pinia'
   import { storeToRefs } from 'pinia'
@@ -23,14 +23,14 @@
   const dotColor = computed(() => {
     return appStore.isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)'
   })
-  const graphicFactory = (side) => {
+  const graphicFactory = (side: { left?: string; right?: number }) => {
     return {
-      type: 'text',
+      type: 'text' as const,
       bottom: '8',
       ...side,
       style: {
         text: '',
-        textAlign: 'center',
+        textAlign: 'center' as const,
         fill: axisTextColor.value,
         fontSize: 12
       }
@@ -51,7 +51,7 @@
     graphicFactory({ left: '5%' }),
     graphicFactory({ right: 0 })
   ])
-  const { chartOption } = useChartOption(() => {
+  const { chartOption } = useChartOption((): EChartsOption => {
     return {
       grid: {
         left: '40',
@@ -104,7 +104,7 @@
         },
         axisLabel: {
           formatter(value, idx) {
-            if (idx === 0) return value
+            if (idx === 0) return String(value)
             return `${value}k`
           }
         },
@@ -119,9 +119,11 @@
       tooltip: {
         trigger: 'axis',
         formatter(params) {
-          const [firstElement] = params
+          const firstElement = Array.isArray(params) ? params[0] : params
+          if (!firstElement) return ''
+          const axisValueLabel = 'axisValueLabel' in firstElement ? firstElement.axisValueLabel : undefined
           return `<div>
-            <p class="tooltip-title">${firstElement.axisValueLabel}</p>
+            <p class="tooltip-title">${axisValueLabel}</p>
             <div class="content-panel"><span>总内容量</span><span class="tooltip-value">${(
               Number(firstElement.value) * 10000
             ).toLocaleString()}</span></div>

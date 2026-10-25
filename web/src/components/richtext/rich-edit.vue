@@ -17,21 +17,27 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import '@wangeditor/editor/dist/css/style.css' // 引入 css
 
   const basePath = import.meta.env.VITE_BASE_API
 
   import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
   import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
+  import type { IDomEditor, IEditorConfig, IToolbarConfig } from '@wangeditor/editor'
+  import type { ApiResponse } from '@/types/api'
+  import type { UploadFileResult } from '@/types/file'
 
   import { ElMessage } from 'element-plus'
   import { getUrl } from '@/utils/image'
   import { useUserStore } from '@/pinia/modules/user'
 
-  const emits = defineEmits(['change', 'update:modelValue'])
+  const emits = defineEmits<{
+    change: [editor: IDomEditor]
+    'update:modelValue': [value: string]
+  }>()
 
-  const change = (editor) => {
+  const change = (editor: IDomEditor) => {
     emits('change', editor)
     emits('update:modelValue', valueHtml.value)
   }
@@ -44,21 +50,20 @@
     }
   })
 
-  const editorRef = shallowRef()
+  const editorRef = shallowRef<IDomEditor>()
   const valueHtml = ref('')
 
-  const toolbarConfig = {}
-  const editorConfig = {
-    placeholder: '请输入内容...',
-    MENU_CONF: {}
-  }
-  editorConfig.MENU_CONF['uploadImage'] = {
+  const toolbarConfig: Partial<IToolbarConfig> = {}
+  const uploadImageConfig = {
     fieldName: 'file',
     server: basePath + '/fileUploadAndDownload/upload?noSave=1',
     headers: {
       'x-token': userStore.token,
     },
-    customInsert(res, insertFn) {
+    customInsert(
+      res: ApiResponse<UploadFileResult>,
+      insertFn: (url: string, alt?: string, href?: string) => void
+    ) {
       if (res.code === 0) {
         const urlPath = getUrl(res.data.file.url)
         insertFn(urlPath, res.data.file.name)
@@ -68,6 +73,11 @@
     }
   }
 
+  const editorConfig: Partial<IEditorConfig> = {
+    placeholder: '请输入内容...',
+    MENU_CONF: { uploadImage: uploadImageConfig }
+  }
+
   // 组件销毁时，也及时销毁编辑器
   onBeforeUnmount(() => {
     const editor = editorRef.value
@@ -75,7 +85,7 @@
     editor.destroy()
   })
 
-  const handleCreated = (editor) => {
+  const handleCreated = (editor: IDomEditor) => {
     editorRef.value = editor
     valueHtml.value = props.modelValue
   }

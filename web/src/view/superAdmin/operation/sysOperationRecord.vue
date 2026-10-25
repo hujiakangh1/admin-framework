@@ -135,7 +135,9 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+  type OperationRecord = { ID: number; user: { userName: string; nickName: string }; CreatedAt: string; status: number; ip: string; method: string; path: string; body: string; resp: string }
+  type OperationPage = { list: OperationRecord[]; total: number; page: number; pageSize: number }
   import {
     deleteSysOperationRecord,
     getSysOperationRecordList,
@@ -152,8 +154,8 @@
   const page = ref(1)
   const total = ref(0)
   const pageSize = ref(10)
-  const tableData = ref([])
-  const searchInfo = ref({})
+  const tableData = ref<OperationRecord[]>([])
+  const searchInfo = ref<{ method?: string; path?: string; status?: string | null }>({})
   const onReset = () => {
     searchInfo.value = {}
   }
@@ -167,12 +169,12 @@
   }
 
   // 分页
-  const handleSizeChange = (val) => {
+  const handleSizeChange = (val: number) => {
     pageSize.value = val
     getTableData()
   }
 
-  const handleCurrentChange = (val) => {
+  const handleCurrentChange = (val: number) => {
     page.value = val
     getTableData()
   }
@@ -185,17 +187,17 @@
       ...searchInfo.value
     })
     if (table.code === 0) {
-      tableData.value = table.data.list
-      total.value = table.data.total
-      page.value = table.data.page
-      pageSize.value = table.data.pageSize
+      tableData.value = (table.data as OperationPage).list
+      total.value = (table.data as OperationPage).total
+      page.value = (table.data as OperationPage).page
+      pageSize.value = (table.data as OperationPage).pageSize
     }
   }
 
   getTableData()
 
-  const multipleSelection = ref([])
-  const handleSelectionChange = (val) => {
+  const multipleSelection = ref<OperationRecord[]>([])
+  const handleSelectionChange = (val: OperationRecord[]) => {
     multipleSelection.value = val
   }
   const onDelete = async () => {
@@ -204,7 +206,7 @@
       cancelButtonText: '取消',
       type: 'warning'
     }).then(async () => {
-      const ids = []
+      const ids: number[] = []
       multipleSelection.value &&
         multipleSelection.value.forEach((item) => {
           ids.push(item.ID)
@@ -222,7 +224,7 @@
       }
     })
   }
-  const deleteSysOperationRecordFunc = async (row) => {
+  const deleteSysOperationRecordFunc = async (row: OperationRecord) => {
     ElMessageBox.confirm('确定要删除吗?', '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
@@ -241,7 +243,7 @@
       }
     })
   }
-  const fmtBody = (value) => {
+  const fmtBody = (value: string): unknown => {
     try {
       return JSON.parse(value)
     } catch (_) {

@@ -9,7 +9,7 @@
         mode="horizontal"
         class="!border-r-0 border-b-0 w-full flex gap-1 items-center box-border h-[calc(100%-1px)]"
         unique-opened
-        @select="(index, _, ele) => selectMenuItem(index, _, ele, true)"
+        @select="selectTopMenuItem"
       >
         <template v-for="item in routerStore.topMenu">
           <aside-component
@@ -36,7 +36,7 @@
           :default-active="active"
           class="!border-r-0 w-full"
           unique-opened
-          @select="(index, _, ele) => selectMenuItem(index, _, ele, false)"
+          @select="selectLeftMenuItem"
         >
           <template v-for="item in routerStore.leftMenu">
             <aside-component
@@ -62,7 +62,8 @@
     </div>
   </div>
 </template>
-<script setup>
+<script setup lang="ts">
+  import type { LocationQueryRaw, RouteParamsRaw } from 'vue-router'
   import AsideComponent from '@/view/layout/aside/asideComponent/index.vue'
   import { ref, provide, watchEffect, computed } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
@@ -76,17 +77,15 @@
     name: 'GvaAside'
   })
 
-  defineProps({
-    mode: {
-      type: String,
-      default: 'normal'
-    }
-  })
+  withDefaults(defineProps<{ mode?: string }>(), { mode: 'normal' })
 
   const route = useRoute()
   const router = useRouter()
   const routerStore = useRouterStore()
   const isCollapse = ref(false)
+  type NavigationMenu = (typeof routerStore.routeMap)[string] & {
+    parameters?: Array<{ type: string; key: string; value: string }>
+  }
   const active = ref('')
   const layoutSideWidth = computed(() => {
     if (!isCollapse.value) {
@@ -96,7 +95,7 @@
     }
   })
   watchEffect(() => {
-    active.value = route.meta.activeName || route.name
+    active.value = route.meta.activeName || String(route.name ?? '')
   })
 
   watchEffect(() => {
@@ -109,11 +108,11 @@
 
   provide('isCollapse', isCollapse)
 
-  const selectMenuItem = (index, _, ele, top) => {
-    const query = {}
-    const params = {}
-    routerStore.routeMap[index]?.parameters &&
-      routerStore.routeMap[index]?.parameters.forEach((item) => {
+  const selectMenuItem = (index: string, _: string[], ele: unknown, top: boolean) => {
+    const query: LocationQueryRaw = {}
+    const params: RouteParamsRaw = {}
+    const menu = routerStore.routeMap[index] as NavigationMenu | undefined
+    menu?.parameters?.forEach((item) => {
         if (item.type === 'query') {
           query[item.key] = item.value
         } else {
@@ -136,9 +135,14 @@
         return;
       }
       const firstMenu = leftMenu.find((item) => !item.hidden && item.path.indexOf("http://") === -1 && item.path.indexOf("https://") === -1)
-      router.push({ name: firstMenu.name, query, params })
+      if (firstMenu) router.push({ name: firstMenu.name, query, params })
 
   }
+
+  const selectTopMenuItem = (index: string, path: string[], item: unknown) =>
+    selectMenuItem(index, path, item, true)
+  const selectLeftMenuItem = (index: string, path: string[], item: unknown) =>
+    selectMenuItem(index, path, item, false)
 
   const toggleCollapse = () => {
     isCollapse.value = !isCollapse.value

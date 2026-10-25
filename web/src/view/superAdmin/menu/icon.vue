@@ -30,7 +30,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import { reactive } from 'vue'
   import config from "@/core/config";
 
@@ -38,7 +38,7 @@
     name: 'Icon'
   })
 
-  const value = defineModel()
+  const value = defineModel<string>()
 
   const options = reactive([
     {

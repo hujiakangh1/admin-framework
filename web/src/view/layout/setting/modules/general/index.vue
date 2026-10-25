@@ -152,7 +152,8 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+import type { UploadFile, UploadInstance } from 'element-plus'
 import { ref, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { storeToRefs } from 'pinia'
@@ -165,7 +166,7 @@ defineOptions({
 
 const appStore = useAppStore()
 const { config } = storeToRefs(appStore)
-const uploadRef = ref()
+const uploadRef = ref<UploadInstance>()
 
 const browserInfo = ref('')
 const screenResolution = ref('')
@@ -226,17 +227,21 @@ const handleExportConfig = () => {
   ElMessage.success('配置已导出')
 }
 
-const handleImportConfig = (file) => {
+const handleImportConfig = (file: UploadFile) => {
+  if (!file.raw) return
   const reader = new FileReader()
-  reader.onload = (e) => {
+  reader.onload = () => {
     try {
-      const importedConfig = JSON.parse(e.target.result)
-
-      Object.keys(importedConfig).forEach(key => {
-        if (key in config.value) {
-          config.value[key] = importedConfig[key]
+      if (typeof reader.result !== 'string') throw new Error('配置文件格式错误')
+      const importedConfig: unknown = JSON.parse(reader.result)
+      if (!importedConfig || typeof importedConfig !== 'object' || Array.isArray(importedConfig)) {
+        throw new Error('配置文件格式错误')
+      }
+      for (const [key, value] of Object.entries(importedConfig)) {
+        if (Object.prototype.hasOwnProperty.call(config.value, key)) {
+          Reflect.set(config.value, key, value)
         }
-      })
+      }
 
       ElMessage.success('配置已导入')
     } catch (error) {

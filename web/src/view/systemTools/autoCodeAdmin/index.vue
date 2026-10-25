@@ -310,14 +310,34 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+  import type { AutoCodeHistory } from '@/api/autoCode'
+  type AutoFunc = {
+    package: string
+    funcName: string
+    structName: string
+    packageName: string
+    description: string
+    abbreviation: string
+    humpPackageName: string
+    businessDB: string
+    method: string
+    funcDesc: string
+    isAuth: boolean
+    isAi: boolean
+    apiFunc: string
+    serverFunc: string
+    jsFunc: string
+    router: string
+    prompt?: string
+  }
   import {
     getSysHistory,
     rollback,
     delSysHistory,
     addFunc,
     llmAuto
-  } from '@/api/autoCode.js'
+  } from '@/api/autoCode'
   import { useRouter } from 'vue-router'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { ref } from 'vue'
@@ -335,7 +355,7 @@
 
   const aiLoading = ref(false)
 
-  const formData = ref({
+  const formData = ref<{ id?: number; deleteApi: boolean; deleteMenu: boolean; deleteTable: boolean }>({
     id: undefined,
     deleteApi: true,
     deleteMenu: true,
@@ -349,11 +369,11 @@
   const page = ref(1)
   const total = ref(0)
   const pageSize = ref(10)
-  const tableData = ref([])
+  const tableData = ref<AutoCodeHistory[]>([])
 
   const activeInfo = ref('')
 
-  const autoFunc = ref({
+  const autoFunc = ref<AutoFunc>({
     package: '',
     funcName: '',
     structName: '',
@@ -368,10 +388,11 @@
     isAi: false,
     apiFunc: '',
     serverFunc: '',
-    jsFunc: ''
+    jsFunc: '',
+    router: ''
   })
 
-  const addFuncBtn = (row) => {
+  const addFuncBtn = (row: AutoCodeHistory) => {
     const req = JSON.parse(row.request)
     activeInfo.value = row.request
     autoFunc.value.package = req.package
@@ -439,12 +460,12 @@
   }
 
   // 分页
-  const handleSizeChange = (val) => {
+  const handleSizeChange = (val: number) => {
     pageSize.value = val
     getTableData()
   }
 
-  const handleCurrentChange = (val) => {
+  const handleCurrentChange = (val: number) => {
     page.value = val
     getTableData()
   }
@@ -465,7 +486,7 @@
 
   getTableData()
 
-  const deleteRow = async (row) => {
+  const deleteRow = async (row: AutoCodeHistory) => {
     ElMessageBox.confirm('此操作将删除本历史, 是否继续?', '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
@@ -480,7 +501,7 @@
   }
 
   // 打开弹窗
-  const openDialog = (row) => {
+  const openDialog = (row: AutoCodeHistory) => {
     dialogFormTitle.value = '回滚：' + row.structName
     formData.value.id = row.ID
     dialogFormVisible.value = true
@@ -498,7 +519,7 @@
   }
 
   // 确认删除表
-  const deleteTableCheck = (flag) => {
+  const deleteTableCheck = (flag: boolean | string | number) => {
     if (flag) {
       ElMessageBox.confirm(
         `此操作将删除自动创建的文件和api（会删除表！！！）, 是否继续?`,
@@ -540,7 +561,7 @@
     }
   }
 
-  const goAutoCode = (row, isAdd) => {
+  const goAutoCode = (row: AutoCodeHistory | null, isAdd?: number) => {
     if (row) {
       router.push({
         name: 'autoCodeEdit',
@@ -553,6 +574,26 @@
       })
     } else {
       router.push({ name: 'autoCode' })
+    }
+  }
+
+  // The backend forwards upstream data, which may be JSON text or an object.
+  const parseGeneratedFunction = (data: unknown) => {
+    const parsed: unknown = typeof data === 'string' ? JSON.parse(data) : data
+    if (
+      typeof parsed !== 'object' ||
+      parsed === null ||
+      !('method' in parsed) || typeof parsed.method !== 'string' ||
+      !('funcName' in parsed) || typeof parsed.funcName !== 'string' ||
+      !('router' in parsed) || typeof parsed.router !== 'string'
+    ) {
+      throw new Error('Invalid generated function')
+    }
+    return {
+      ...parsed,
+      method: parsed.method,
+      funcName: parsed.funcName,
+      router: parsed.router
     }
   }
 
@@ -583,7 +624,14 @@
     aiLoading.value = false
     if (aiRes.code === 0) {
       try {
-        const aiData = JSON.parse(aiRes.data)
+        const aiData = parseGeneratedFunction(aiRes.data)
+        if (
+          !('api' in aiData) || typeof aiData.api !== 'string' ||
+          !('server' in aiData) || typeof aiData.server !== 'string' ||
+          !('js' in aiData) || typeof aiData.js !== 'string'
+        ) {
+          throw new Error('Invalid generated code')
+        }
         autoFunc.value.apiFunc = aiData.api
         autoFunc.value.serverFunc = aiData.server
         autoFunc.value.jsFunc = aiData.js
@@ -607,7 +655,7 @@
     aiLoading.value = false
     if (aiRes.code === 0) {
       try {
-        const aiData = JSON.parse(aiRes.data)
+        const aiData = parseGeneratedFunction(aiRes.data)
         autoFunc.value.method = aiData.method
         autoFunc.value.funcName = aiData.funcName
         autoFunc.value.router = aiData.router

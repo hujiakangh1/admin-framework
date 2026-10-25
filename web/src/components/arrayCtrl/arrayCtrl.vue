@@ -26,18 +26,19 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   defineOptions({
     name: 'ArrayCtrl'
   })
 
   import { nextTick, ref } from 'vue'
+  import type { InputInstance } from 'element-plus'
 
   const inputValue = ref('')
   const inputVisible = ref(false)
-  const InputRef = ref(null)
+  const InputRef = ref<InputInstance | null>(null)
 
-  const modelValue = defineModel()
+  const modelValue = defineModel<string[]>({ required: true })
 
   defineProps({
     editable: {
@@ -46,7 +47,7 @@
     }
   })
 
-  const handleClose = (tag) => {
+  const handleClose = (tag: string) => {
     modelValue.value.splice(modelValue.value.indexOf(tag), 1)
   }
 

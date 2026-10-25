@@ -6,7 +6,7 @@
     />
     <div class="gva-table-box">
       <div class="gva-btn-list gap-3 flex items-center">
-        <el-button type="primary" icon="plus" @click="openDialog('addApi')">
+        <el-button type="primary" icon="plus" @click="openDialog">
           新增
         </el-button>
       </div>
@@ -86,7 +86,9 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+  import type { FormInstance, FormRules, FormItemRule } from 'element-plus'
+  import type { AutoCodePackage } from '@/api/autoCode'
   import {
     createPackageApi,
     getPackageApi,
@@ -107,7 +109,7 @@
     label: '',
     desc: ''
   })
-  const templatesOptions = ref([])
+  const templatesOptions = ref<string[]>([])
 
   const getTemplates = async () => {
     const res = await getTemplatesApi()
@@ -118,7 +120,11 @@
 
   getTemplates()
 
-  const validateData = (rule, value, callback) => {
+  const validateData = (
+    rule: FormItemRule,
+    value: string,
+    callback: (_error?: Error) => void
+  ) => {
     if (/[\u4E00-\u9FA5]/g.test(value)) {
       callback(new Error('不能为中文'))
     } else if (/^\d+$/.test(value[0])) {
@@ -130,7 +136,7 @@
     }
   }
 
-  const rules = ref({
+  const rules = ref<FormRules>({
     packageName: [
       { required: true, message: '请输入包名', trigger: 'blur' },
       { validator: validateData, trigger: 'blur' }
@@ -156,9 +162,9 @@
     }
   }
 
-  const pkgForm = ref(null)
+  const pkgForm = ref<FormInstance>()
   const enterDialog = async () => {
-    pkgForm.value.validate(async (valid) => {
+    pkgForm.value?.validate(async (valid) => {
       if (valid) {
         const res = await createPackageApi(form.value)
         if (res.code === 0) {
@@ -174,7 +180,7 @@
     })
   }
 
-  const tableData = ref([])
+  const tableData = ref<AutoCodePackage[]>([])
   const getTableData = async () => {
     const table = await getPackageApi()
     if (table.code === 0) {
@@ -182,7 +188,7 @@
     }
   }
 
-  const deleteApiFunc = async (row) => {
+  const deleteApiFunc = async (row: AutoCodePackage) => {
     ElMessageBox.confirm(
       '此操作仅删除数据库中的pkg存储，后端相应目录结构请自行删除与数据库保持一致！',
       '提示',

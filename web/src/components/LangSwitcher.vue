@@ -1,6 +1,8 @@
 <template>
   <el-dropdown trigger="click" @command="handleChange">
-    <span class="flex items-center gap-1 text-sm cursor-pointer px-2 py-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded">
+    <span
+      class="flex items-center gap-1 text-sm cursor-pointer px-2 py-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded"
+    >
       <el-icon class="w-4 h-4"><Setting /></el-icon>
       {{ currentLang === 'zh-CN' ? '中文' : 'English' }}
     </span>
@@ -13,7 +15,7 @@
   </el-dropdown>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Setting } from '@element-plus/icons-vue'
@@ -21,7 +23,7 @@ import { Setting } from '@element-plus/icons-vue'
 const { locale } = useI18n()
 const currentLang = computed(() => locale.value)
 
-const handleChange = (lang) => {
+const handleChange = (lang: string) => {
   locale.value = lang
   localStorage.setItem('lang', lang)
   window.location.reload()

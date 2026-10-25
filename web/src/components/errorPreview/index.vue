@@ -3,11 +3,18 @@
     class="fixed inset-0 bg-black/40 dark:bg-black/60 flex items-center justify-center z-[999]"
     @click.self="closeModal"
   >
-    <div class="bg-white dark:bg-gray-800 rounded-xl shadow-dialog dark:shadow-lg w-full max-w-md mx-4 transform transition-all duration-300 ease-in-out border border-transparent dark:border-gray-700">
+    <div
+      class="bg-white dark:bg-gray-800 rounded-xl shadow-dialog dark:shadow-lg w-full max-w-md mx-4
+        transform transition-all duration-300 ease-in-out border border-transparent dark:border-gray-700"
+    >
       <!-- 弹窗头部 -->
       <div class="p-5 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center">
         <h3 class="text-lg font-semibold text-gray-800 dark:text-gray-100">{{ displayData.title }}</h3>
-        <div class="text-gray-400 dark:text-gray-300 hover:text-gray-600 dark:hover:text-gray-200 transition-colors cursor-pointer" @click="closeModal">
+        <div
+          class="text-gray-400 dark:text-gray-300 hover:text-gray-600 dark:hover:text-gray-200
+            transition-colors cursor-pointer"
+          @click="closeModal"
+        >
           <close class="h-6 w-6" />
         </div>
       </div>
@@ -28,7 +35,10 @@
         <!-- 具体错误 -->
         <div class="mb-6">
           <div class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase mb-2">具体错误</div>
-          <div class="bg-gray-100 dark:bg-gray-900/40 rounded-lg p-3 text-sm text-gray-700 dark:text-gray-200 leading-relaxed">
+          <div
+            class="bg-gray-100 dark:bg-gray-900/40 rounded-lg p-3 text-sm
+              text-gray-700 dark:text-gray-200 leading-relaxed"
+          >
             {{ displayData.message }}
           </div>
         </div>
@@ -45,7 +55,11 @@
       
       <!-- 弹窗底部 -->
       <div class="py-2 px-4 border-t border-gray-100 dark:border-gray-700 flex justify-end">
-        <div class="px-4 py-2 bg-blue-600 dark:bg-blue-500 text-white dark:text-gray-100 rounded-lg hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors font-medium text-sm shadow-sm cursor-pointer" @click="handleConfirm">
+        <div
+          class="px-4 py-2 bg-blue-600 dark:bg-blue-500 text-white dark:text-gray-100 rounded-lg
+            hover:bg-blue-700 dark:hover:bg-blue-600 transition-colors font-medium text-sm shadow-sm cursor-pointer"
+          @click="handleConfirm"
+        >
           确定
         </div>
       </div>
@@ -53,19 +67,31 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { computed } from 'vue';
 
-const props = defineProps({
-  errorData: {
-    type: Object,
-    required: true
-  }
-});
+export interface ErrorData {
+  code?: string | number
+  message?: string
+  fn?: (code?: string | number) => void
+}
 
-const emits = defineEmits(['close', 'confirm']);
+interface ErrorPreset {
+  title: string
+  type: string
+  icon: string
+  color: string
+  tips: string
+}
 
-const presetErrors = {
+const props = defineProps<{ errorData: ErrorData | null }>();
+
+const emits = defineEmits<{
+  close: []
+  confirm: [code: string | number | undefined]
+}>();
+
+const presetErrors: Partial<Record<string | number, ErrorPreset>> = {
   500: {
     title: '检测到接口错误',
     type: '服务器发生内部错误',
@@ -97,11 +123,12 @@ const presetErrors = {
 };
 
 const displayData = computed(() => {
-  const preset = presetErrors[props.errorData.code];
+  const code = props.errorData?.code;
+  const preset = code === undefined ? undefined : presetErrors[code];
   if (preset) {
     return {
       ...preset,
-      message: props.errorData.message || '没有提供额外信息。'
+      message: props.errorData?.message || '没有提供额外信息。'
     };
   }
 
@@ -110,7 +137,7 @@ const displayData = computed(() => {
     type: '检测到请求错误',
     icon: 'fa-question-circle',
     color: 'text-gray-400 dark:text-gray-300',
-    message: props.errorData.message || '发生了一个未知错误。',
+    message: props.errorData?.message || '发生了一个未知错误。',
     tips: '请检查控制台获取更多信息。'
   };
 });
@@ -120,7 +147,7 @@ const closeModal = () => {
 };
 
 const handleConfirm = () => {
-  emits('confirm', props.errorData.code);
+  emits('confirm', props.errorData?.code);
   closeModal();
 };
 </script>

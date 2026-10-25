@@ -77,7 +77,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { ElLoading, ElMessage } from 'element-plus'
 import type { UploadInstance, UploadProps, UploadRawFile } from 'element-plus'
 import { RefreshLeft, RefreshRight, Plus, Minus } from '@element-plus/icons-vue'
@@ -108,6 +108,8 @@ onMounted(() => {
   getWindowResize()
   window.addEventListener('resize', getWindowResize)
 })
+
+onUnmounted(() => window.removeEventListener('resize', getWindowResize))
 
 const router = useRouter()
 router.isReady().then(() => {

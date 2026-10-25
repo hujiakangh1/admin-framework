@@ -435,7 +435,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import {
     getApiById,
     getApiList,
@@ -451,6 +451,9 @@
     getApiRoles,
     setApiRoles
   } from '@/api/api'
+  import type { SysApi } from '@/api/api'
+  import type { AuthorityRecord } from '@/types/authority'
+  import type { FormInstance, FormRules, TreeInstance } from 'element-plus'
   import { getAuthorityList } from '@/api/authority'
   import { toSQLLine } from '@/utils/stringFun'
   import WarningBar from '@/components/warningBar/warningBar.vue'
@@ -468,13 +471,30 @@
 
   const appStore = useAppStore()
 
-  const methodFilter = (value) => {
+  type ApiForm = Pick<SysApi, 'path' | 'apiGroup' | 'method' | 'description'> &
+    Partial<Pick<SysApi, 'ID'>>
+  type ApiSearch = Partial<Pick<SysApi, 'path' | 'description' | 'apiGroup' | 'method'>> & {
+    orderKey?: string
+    desc?: boolean
+  }
+  interface ApiSyncData {
+    newApis: SysApi[]
+    deleteApis: SysApi[]
+    ignoreApis: SysApi[]
+  }
+  interface ApiCompletion {
+    path: string
+    apiGroup: string
+    description: string
+  }
+
+  const methodFilter = (value: string) => {
     const target = methodOptions.value.filter((item) => item.value === value)[0]
     return target && `${target.label}`
   }
 
-  const apis = ref([])
-  const form = ref({
+  const apis = ref<SysApi[]>([])
+  const form = ref<ApiForm>({
     path: '',
     apiGroup: '',
     method: '',
@@ -503,8 +523,8 @@
     }
   ])
 
-  const type = ref('')
-  const rules = ref({
+  const type = ref<'addApi' | 'edit' | ''>('')
+  const rules = ref<FormRules<ApiForm>>({
     path: [{ required: true, message: '请输入api路径', trigger: 'blur' }],
     apiGroup: [{ required: true, message: '请输入组名称', trigger: 'blur' }],
     method: [{ required: true, message: '请选择请求方式', trigger: 'blur' }],
@@ -514,12 +534,12 @@
   const page = ref(1)
   const total = ref(0)
   const pageSize = ref(10)
-  const tableData = ref([])
-  const searchInfo = ref({})
-  const apiGroupOptions = ref([])
-  const apiGroupMap = ref({})
+  const tableData = ref<SysApi[]>([])
+  const searchInfo = ref<ApiSearch>({})
+  const apiGroupOptions = ref<Array<{ label: string; value: string }>>([])
+  const apiGroupMap = ref<Record<string, string>>({})
 
-  const normalizeApiPath = (path) => {
+  const normalizeApiPath = (path: string) => {
     if (!path) return ''
     let normalized = path.trim()
     if (!normalized.startsWith('/')) {
@@ -528,7 +548,7 @@
     return normalized.replace(/\/+$/, '') || '/'
   }
 
-  const inferApiGroup = (path) => {
+  const inferApiGroup = (path: string) => {
     const normalized = normalizeApiPath(path)
     const target = Object.keys(apiGroupMap.value || {})
       .map((key) => ({ key, normalized: normalizeApiPath(key) }))
@@ -540,7 +560,7 @@
   const getGroup = async () => {
     const res = await getApiGroups()
     if (res.code === 0) {
-      const groups = res.data.groups
+      const groups = res.data.groups ?? []
       apiGroupOptions.value = groups.map((item) => ({
         label: item,
         value: item
@@ -549,7 +569,7 @@
     }
   }
 
-  const ignoreApiFunc = async (row, flag) => {
+  const ignoreApiFunc = async (row: SysApi, flag: boolean) => {
     const res = await ignoreApi({ path: row.path, method: row.method, flag })
     if (res.code === 0) {
       ElMessage({
@@ -570,7 +590,7 @@
     }
   }
 
-  const addApiFunc = async (row) => {
+  const addApiFunc = async (row: SysApi) => {
     if (!row.apiGroup) {
       ElMessage({
         type: 'error',
@@ -585,7 +605,7 @@
       })
       return
     }
-    const res = await createApi(row)
+    const res = await createApi({ ...row })
     if (res.code === 0) {
       ElMessage({
         type: 'success',
@@ -644,18 +664,18 @@
   }
 
   // 分页
-  const handleSizeChange = (val) => {
+  const handleSizeChange = (val: number) => {
     pageSize.value = val
     getTableData()
   }
 
-  const handleCurrentChange = (val) => {
+  const handleCurrentChange = (val: number) => {
     page.value = val
     getTableData()
   }
 
   // 排序
-  const sortChange = ({ prop, order }) => {
+  const sortChange = ({ prop, order }: { prop: string; order: string | null }) => {
     if (prop) {
       if (prop === 'ID') {
         prop = 'id'
@@ -684,7 +704,7 @@
   getTableData()
   getGroup()
   // 批量操作
-  const handleSelectionChange = (val) => {
+  const handleSelectionChange = (val: SysApi[]) => {
     apis.value = val
   }
 
@@ -724,7 +744,7 @@
     })
   }
 
-  const syncApiData = ref({
+  const syncApiData = ref<ApiSyncData>({
     newApis: [],
     deleteApis: [],
     ignoreApis: []
@@ -747,9 +767,9 @@
   }
 
   // 弹窗相关
-  const apiForm = ref(null)
+  const apiForm = ref<FormInstance | null>(null)
   const initForm = () => {
-    apiForm.value.resetFields()
+    apiForm.value?.resetFields()
     form.value = {
       path: '',
       apiGroup: '',
@@ -760,7 +780,7 @@
 
   const dialogTitle = ref('新增Api')
   const dialogFormVisible = ref(false)
-  const openDialog = (key) => {
+  const openDialog = (key: 'addApi' | 'edit') => {
     switch (key) {
       case 'addApi':
         dialogTitle.value = '新增Api'
@@ -779,14 +799,14 @@
     dialogFormVisible.value = false
   }
 
-  const editApiFunc = async (row) => {
+  const editApiFunc = async (row: SysApi) => {
     const res = await getApiById({ id: row.ID })
     form.value = res.data.api
     openDialog('edit')
   }
 
   const enterDialog = async () => {
-    apiForm.value.validate(async (valid) => {
+    apiForm.value?.validate(async (valid) => {
       if (valid) {
         switch (type.value) {
           case 'addApi':
@@ -833,13 +853,13 @@
     })
   }
 
-  const deleteApiFunc = async (row) => {
+  const deleteApiFunc = async (row: SysApi) => {
     ElMessageBox.confirm('此操作将永久删除所有角色下该api, 是否继续?', '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
       type: 'warning'
     }).then(async () => {
-      const res = await deleteApi(row)
+      const res = await deleteApi({ ...row })
       if (res.code === 0) {
         ElMessage({
           type: 'success',
@@ -863,7 +883,11 @@
     apiCompletionLoading.value = false
     if (res.code === 0) {
       try {
-        const data = JSON.parse(res.data)
+        const completionJson: unknown = res.data
+        if (typeof completionJson !== 'string') {
+          throw new TypeError('API completion response must be JSON text')
+        }
+        const data = JSON.parse(completionJson) as ApiCompletion[]
         syncApiData.value.newApis.forEach((item) => {
           const target = data.find((d) => d.path === item.path)
           if (target) {
@@ -886,13 +910,13 @@
 
   // 分配给角色
   const assignRoleDrawerVisible = ref(false)
-  const assignApiRow = ref({})
-  const authorityTreeData = ref([])
+  const assignApiRow = ref<ApiForm>({ path: '', apiGroup: '', method: '', description: '' })
+  const authorityTreeData = ref<AuthorityRecord[]>([])
   const assignRoleLoading = ref(false)
   const assignRoleSubmitting = ref(false)
-  const roleTreeRef = ref(null)
+  const roleTreeRef = ref<TreeInstance | null>(null)
 
-  const openAssignRoleDrawer = async (row) => {
+  const openAssignRoleDrawer = async (row: SysApi) => {
     assignApiRow.value = row
     assignRoleDrawerVisible.value = true
     assignRoleLoading.value = true
@@ -918,7 +942,7 @@
       const res = await setApiRoles({
         path: assignApiRow.value.path,
         method: assignApiRow.value.method,
-        authorityIds: checkedKeys
+        authorityIds: checkedKeys as number[]
       })
       if (res.code === 0) {
         ElMessage({ type: 'success', message: '分配成功!' })

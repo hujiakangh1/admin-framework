@@ -22,7 +22,8 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+  type PathOption = { value: string; label: string; children?: PathOption[] }
   import { onMounted, ref, watch } from 'vue'
   import pathInfo from '@/pathInfo.json'
 
@@ -35,9 +36,9 @@
 
   const emits = defineEmits(['change'])
 
-  const pathOptions = ref([])
+  const pathOptions = ref<PathOption[]>([])
   const tempPath = ref('')
-  const activeComponent = ref([])
+  const activeComponent = ref<string[]>([])
   const pathIsSelect = ref(true)
 
   const togglePathIsSelect = () => {
@@ -51,8 +52,8 @@
     emitChange()
   }
 
-  function convertToCascaderOptions(data) {
-    const result = []
+  function convertToCascaderOptions(data: Record<string, string>): PathOption[] {
+    const result: PathOption[] = []
 
     for (const path in data) {
       const label = data[path]
@@ -101,7 +102,7 @@
     initCascader(props.component)
   })
 
-  const initCascader = (value) => {
+  const initCascader = (value: string) => {
     // 新增的时候
     if (value === '') {
       pathIsSelect.value = true
@@ -109,7 +110,7 @@
     }
 
     // 编辑的时候，根据路径判断是选择框还是输入框
-    if (pathInfo[`/src/${value}`]) {
+    if ((pathInfo as Record<string, string>)[`/src/${value}`]) {
       activeComponent.value = value.split('/').filter(Boolean)
       tempPath.value = ''
       pathIsSelect.value = true

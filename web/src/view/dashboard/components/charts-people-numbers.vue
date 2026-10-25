@@ -2,34 +2,31 @@
   <Chart :height="height" :option="chartOption" />
 </template>
 
-<script setup>
+<script setup lang="ts">
   import Chart from '@/components/charts/index.vue'
   import useChartOption from '@/hooks/charts'
-  import { graphic } from 'echarts'
+  import { graphic, type EChartsOption } from 'echarts'
   import { ref } from 'vue'
   import { storeToRefs } from 'pinia'
   import { useAppStore } from '@/pinia'
   const appStore = useAppStore()
   const { config } = storeToRefs(appStore)
 
-  const prop = defineProps({
-    height: {
-      type: String,
-      default: '128px'
-    },
-    data: {
-      type: Array,
-      default: () => []
-    }
+  const prop = withDefaults(defineProps<{
+    height?: string
+    data?: number[]
+  }>(), {
+    height: '128px',
+    data: () => []
   })
-  const graphicFactory = (side) => {
+  const graphicFactory = (side: { left?: string; right?: number }) => {
     return {
-      type: 'text',
+      type: 'text' as const,
       bottom: '8',
       ...side,
       style: {
         text: '',
-        textAlign: 'center',
+        textAlign: 'center' as const,
         fill: appStore.isDark ? '#FFFFFF' : '#000000',
         fontSize: 12
       }
@@ -39,7 +36,7 @@
     graphicFactory({ left: '5%' }),
     graphicFactory({ right: 0 })
   ])
-  const { chartOption } = useChartOption(() => {
+  const { chartOption } = useChartOption((): EChartsOption => {
     return {
       grid: {
         left: '40',

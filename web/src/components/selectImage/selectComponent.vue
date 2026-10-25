@@ -29,7 +29,8 @@
       />
       <div
           v-else
-          class="text-gray-600 group-hover:bg-gray-200 group-hover:opacity-60 w-full h-full flex justify-center items-center"
+          class="text-gray-600 group-hover:bg-gray-200 group-hover:opacity-60
+            w-full h-full flex justify-center items-center"
           @click="chooseItem"
       >
         <el-icon>
@@ -50,7 +51,7 @@
     </div>
   </div>
 </template>
-<script setup>
+<script setup lang="ts">
   import { getUrl, isVideoExt } from '@/utils/image'
   import { CircleCloseFilled, Plus } from '@element-plus/icons-vue'
   import { computed } from 'vue'
@@ -66,7 +67,10 @@
     }
   })
 
-  const emits = defineEmits(['chooseItem', 'deleteItem'])
+  const emits = defineEmits<{
+    chooseItem: []
+    deleteItem: []
+  }>()
 
   const chooseItem = () => {
     emits('chooseItem')
