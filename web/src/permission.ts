@@ -237,7 +237,8 @@ export const createNavigationGuard = ({
     Nprogress.start()
 
     const isPublic = to.matched.some((record) => record.meta.public === true)
-    if (isPublic) {
+    const isPublicNotFound = to.name === 'PublicNotFound'
+    if (isPublic && !isPublicNotFound) {
       document.title = getPageTitle(to.meta.title, to)
       return true
     }
@@ -245,6 +246,19 @@ export const createNavigationGuard = ({
     const userStore = getUserStore()
     const routerStore = getRouterStore()
     const token = userStore.token
+
+    if (isPublicNotFound) {
+      if (!token) {
+        document.title = getPageTitle(to.meta.title, to)
+        return true
+      }
+      if (!routerStore.asyncRouterFlag) {
+        const ready = await initializeRouter(userStore)
+        return ready ? { path: to.fullPath } : false
+      }
+      document.title = getPageTitle(to.meta.title, to)
+      return true
+    }
 
     // 处理元数据和缓存
     to.meta.matched = [...to.matched]
@@ -254,6 +268,18 @@ export const createNavigationGuard = ({
 
     if (to.meta.client) {
       return true
+    }
+
+    if (to.name === 'AdminLayoutFallback') {
+      if (!token) {
+        return { name: 'Login', query: { redirect: to.fullPath } }
+      }
+      if (!routerStore.asyncRouterFlag) {
+        const ready = await initializeRouter(userStore)
+        if (!ready) return false
+        return { path: to.fullPath }
+      }
+      return { path: '/layout/404' }
     }
 
     if (to.meta.adminEntry) {

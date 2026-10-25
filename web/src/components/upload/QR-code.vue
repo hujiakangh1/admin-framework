@@ -33,6 +33,7 @@ import logoSrc from '@/assets/logo.png'
 import vueQr from 'vue-qr/src/packages/vue-qr.vue'
 import { ref } from 'vue'
 import { useUserStore } from '@/pinia/modules/user'
+import { buildScanUploadURL } from '@/utils/scanUploadUrl'
 
 defineOptions({
   name: 'QRCodeUpload'
@@ -50,8 +51,13 @@ const codeUrl = ref('')
 
 const createQrCode = () => {
   const local = window.location
-  codeUrl.value = local.protocol + '//' + local.host + '/#/scanUpload?id=' + props.classId +
-    '&token=' + userStore.token + '&t=' + Date.now()
+  codeUrl.value = buildScanUploadURL(
+    local.protocol,
+    local.host,
+    props.classId,
+    userStore.token,
+    Date.now()
+  )
   dialogVisible.value = true
 }
 
