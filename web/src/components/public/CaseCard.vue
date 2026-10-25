@@ -1,9 +1,9 @@
 <template>
   <article class="public-entry-card public-case-card">
-    <div class="public-entry-card__media" :class="{ 'has-image': caseStudy.coverImageUrl }">
+    <div class="public-entry-card__media" :class="{ 'has-image': imageUrl }">
       <img
         v-if="showImage"
-        :src="caseStudy.coverImageUrl"
+        :src="imageUrl"
         :alt="`${caseStudy.title}封面`"
         @error="hideImage"
       />
@@ -21,10 +21,12 @@
 <script setup lang="ts">
   import { computed, ref } from 'vue'
   import type { PublicCaseSummary } from '@/types/blog'
+  import { resolvePublicMediaUrl } from '@/utils/image'
 
   const props = defineProps<{ caseStudy: PublicCaseSummary }>()
-  const imageAvailable = ref(Boolean(props.caseStudy.coverImageUrl))
-  const showImage = computed(() => Boolean(props.caseStudy.coverImageUrl) && imageAvailable.value)
+  const imageUrl = computed(() => resolvePublicMediaUrl(props.caseStudy.coverImageUrl))
+  const imageAvailable = ref(Boolean(imageUrl.value))
+  const showImage = computed(() => Boolean(imageUrl.value) && imageAvailable.value)
   const hideImage = () => {
     imageAvailable.value = false
   }

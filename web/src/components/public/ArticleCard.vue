@@ -1,9 +1,9 @@
 <template>
   <article class="public-entry-card public-article-card">
-    <div class="public-entry-card__media" :class="{ 'has-image': article.coverImageUrl }">
+    <div class="public-entry-card__media" :class="{ 'has-image': imageUrl }">
       <img
         v-if="showImage"
-        :src="article.coverImageUrl"
+        :src="imageUrl"
         :alt="`${article.title}封面`"
         @error="hideImage"
       />
@@ -21,10 +21,12 @@
 <script setup lang="ts">
   import { computed, ref } from 'vue'
   import type { PublicArticleSummary } from '@/types/blog'
+  import { resolvePublicMediaUrl } from '@/utils/image'
 
   const props = defineProps<{ article: PublicArticleSummary }>()
-  const imageAvailable = ref(Boolean(props.article.coverImageUrl))
-  const showImage = computed(() => Boolean(props.article.coverImageUrl) && imageAvailable.value)
+  const imageUrl = computed(() => resolvePublicMediaUrl(props.article.coverImageUrl))
+  const imageAvailable = ref(Boolean(imageUrl.value))
+  const showImage = computed(() => Boolean(imageUrl.value) && imageAvailable.value)
   const formattedDate = computed(() => {
     const date = new Date(props.article.publishedAt)
     return Number.isNaN(date.getTime())

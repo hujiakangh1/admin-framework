@@ -14,7 +14,7 @@
           rel="noopener noreferrer"
         >{{ channel.label || '访问公开链接' }}</a>
         <div v-else-if="channel.kind === 'qrCode' && isValidQrCode(channel.value)" class="public-contact-panel__qr">
-          <img :src="channel.value" :alt="channel.label || '联系二维码'" @error="hideQrCode(channel.value)" />
+          <img :src="resolvePublicMediaUrl(channel.value)" :alt="channel.label || '联系二维码'" @error="hideQrCode(channel.value)" />
           <span>{{ channel.label || '扫码联系' }}</span>
         </div>
       </li>
@@ -25,6 +25,7 @@
 <script setup lang="ts">
   import { computed, ref } from 'vue'
   import type { ContactChannel } from '@/types/blog'
+  import { resolvePublicMediaUrl } from '@/utils/image'
 
   const props = defineProps<{ channels?: readonly ContactChannel[] | null }>()
   const failedQrCodes = ref(new Set<string>())
@@ -38,7 +39,8 @@
     }
   }
 
-  const isValidQrCode = (value: string) => isHttpUrl(value) && !failedQrCodes.value.has(value)
+  const isValidQrCode = (value: string) =>
+    Boolean(resolvePublicMediaUrl(value)) && !failedQrCodes.value.has(value)
   const channels = computed(() =>
     (props.channels ?? []).filter((channel) => {
       if (!channel.isPublic || !channel.value.trim()) return false
