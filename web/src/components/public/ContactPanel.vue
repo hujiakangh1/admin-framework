@@ -43,7 +43,8 @@
     (props.channels ?? []).filter((channel) => {
       if (!channel.isPublic || !channel.value.trim()) return false
       if (channel.kind === 'email') return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(channel.value)
-      return channel.kind === 'qrCode' || channel.kind === 'externalLink' ? isHttpUrl(channel.value) : false
+      if (channel.kind === 'qrCode') return isValidQrCode(channel.value)
+      return channel.kind === 'externalLink' ? isHttpUrl(channel.value) : false
     })
   )
   const hideQrCode = (value: string) => {
