@@ -1,38 +1,11 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import type { ContactChannel, SaveArticlePayload } from '@/types/blog'
-
-type ArticleDraft = Pick<
-  SaveArticlePayload,
-  'title' | 'slug' | 'summary' | 'contentMarkdown'
->
-
-type RequiredArticleField = keyof ArticleDraft
-
-type Publish = (_id: number, _data?: { publishedAt?: string }) =>
-  | Promise<unknown>
-  | unknown
-
-const getMissingArticleFields = (draft: ArticleDraft): RequiredArticleField[] =>
-  (['title', 'slug', 'summary', 'contentMarkdown'] as RequiredArticleField[]).filter(
-    (field) => !draft[field].trim()
-  )
-
-const publishWhenValid = async (
-  draft: ArticleDraft,
-  id: number,
-  publish: Publish,
-  publishedAt?: string
-): Promise<RequiredArticleField[]> => {
-  const missingFields = getMissingArticleFields(draft)
-  if (missingFields.length) return missingFields
-  await publish(id, { publishedAt })
-  return []
-}
-
-const getPublicContactChannels = (channels: ContactChannel[]): ContactChannel[] =>
-  channels.filter((channel) => channel.isPublic)
+import {
+  getPublicContactChannels,
+  publishArticleDraft,
+  type ArticleDraft
+} from './articlePublishing'
 
 describe('Blog admin form behavior', () => {
   it('keeps an article as a draft until an explicit publish action', async () => {
@@ -44,9 +17,7 @@ describe('Blog admin form behavior', () => {
     }
     const publish = vi.fn()
 
-    expect(draft).not.toHaveProperty('status')
-
-    await publishWhenValid(draft, 42, publish)
+    await publishArticleDraft(draft, 42, publish)
 
     expect(publish).toHaveBeenCalledOnce()
     expect(publish).toHaveBeenCalledWith(42, { publishedAt: undefined })
@@ -55,7 +26,7 @@ describe('Blog admin form behavior', () => {
   it('blocks publish when required article fields are empty', async () => {
     const publish = vi.fn()
 
-    const result = await publishWhenValid(
+    const result = await publishArticleDraft(
       { title: '', slug: '', summary: '', contentMarkdown: '' },
       42,
       publish
@@ -68,6 +39,22 @@ describe('Blog admin form behavior', () => {
       'contentMarkdown'
     ])
     expect(publish).not.toHaveBeenCalled()
+  })
+
+  it('does not mutate an article draft while saving it', async () => {
+    const save = vi.fn()
+    const draft: ArticleDraft = {
+      title: 'Draft article',
+      slug: 'draft-article',
+      summary: 'A saved draft',
+      contentMarkdown: '# Draft'
+    }
+
+    await save(draft)
+
+    expect(save).toHaveBeenCalledWith(draft)
+    expect(draft).not.toHaveProperty('status')
+    expect(draft).not.toHaveProperty('publishedAt')
   })
 
   it('does not show unapproved profile contacts in public preview', () => {

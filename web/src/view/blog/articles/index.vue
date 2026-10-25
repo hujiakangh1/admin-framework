@@ -54,6 +54,7 @@
       v-model="publishVisible"
       :publish="publishSelected"
       :resource-title="selectedArticle?.title ?? ''"
+      :validate-before-publish="validateSelectedArticle"
       resource-type="article"
       @published="load"
     />
@@ -70,6 +71,7 @@
     publishAdminArticle
   } from '@/api/blog/admin'
   import type { AdminArticle, PublishPayload } from '@/types/blog'
+  import { getMissingArticleFields } from '../components/articlePublishing'
   import ArticleFormDialog from '../components/ArticleFormDialog.vue'
   import PublishDialog from '../components/PublishDialog.vue'
 
@@ -127,6 +129,11 @@
   const openPublish = (article: AdminArticle) => {
     selectedArticle.value = article
     publishVisible.value = true
+  }
+
+  const validateSelectedArticle = async (): Promise<boolean> => {
+    if (!selectedArticle.value) return false
+    return getMissingArticleFields(selectedArticle.value).length === 0
   }
 
   const publishSelected = async (data?: PublishPayload): Promise<boolean> => {

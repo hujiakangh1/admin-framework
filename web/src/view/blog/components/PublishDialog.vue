@@ -38,6 +38,7 @@
     modelValue: boolean
     resourceType: ResourceType
     resourceTitle: string
+    validateBeforePublish?: () => boolean | Promise<boolean>
     publish: PublishResource
   }>()
 
@@ -61,6 +62,11 @@
   }
 
   const submit = async () => {
+    if (props.validateBeforePublish && !(await props.validateBeforePublish())) {
+      ElMessage.error('请先完善必填内容后再发布')
+      return
+    }
+
     submitting.value = true
     try {
       const published = await props.publish({ publishedAt: publishedAt.value })
