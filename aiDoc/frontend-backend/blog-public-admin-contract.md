@@ -1,0 +1,57 @@
+# 博客公开与管理接口契约
+
+所有路径均相对既有 API 前缀。响应为 `{ code, data, msg }`；成功 `code=0`，业务失败 `code=7`。分页为 `{ list, total, page, pageSize }`，客户端按 `list ?? []` 读取。列表支持 `page`、`pageSize`；页码至少 1，每页 1–100（缺省 10）；公开列表可传 `featured=true`。
+
+## 匿名接口
+
+| 方法及路径 | data 字段 |
+| --- | --- |
+| `GET /public/articles` | 分页；条目只包含 `title, slug, summary, coverImageUrl, publishedAt, featured` |
+| `GET /public/articles/:slug` | 文章列表条目加 `contentMarkdown, seoDescription` |
+| `GET /public/cases` | 分页；条目只包含 `title, slug, scenario, resultSummary, coverImageUrl, featured` |
+| `GET /public/cases/:slug` | 案例条目加 `painPoints, solution, technicalImplementation, resultMetrics, technologyStack, publishedAt` |
+| `GET /public/site-profile` | `brandName, roleDescription, heroTitle, heroSummary, avatarUrl, brandLogoUrl, capabilities, biography, professionalFocus, collaborationApproach, contactChannels` |
+
+公开 DTO 不包含数据库 ID、发布状态、创建/更新时间。联系渠道 `{ kind, label, value, isPublic }` 仅返回明确 `isPublic=true` 的条目；前端再次过滤。资料未初始化时返回空资料，不由匿名 GET 创建记录。
+
+文章与案例查询在 SQL 中限制 `status=published`，自动排除软删除。不存在、草稿、下线、删除详情均返回 HTTP 200 和 `{ code: 7, data: {}, msg: '内容不存在' }`；前端在原链接中呈现统一公开 404。其他公开错误不返回数据库信息。
+
+文章排序：`published_at DESC, id DESC`。案例排序：`sort_order ASC, published_at DESC, id DESC`。首页最多展示三个精选案例、六篇最新文章。公开接口发送 `Cache-Control: no-store`，避免下线后客户端继续复用接口缓存。
+
+## 管理接口
+
+管理读取和写入均在现有 JWT + Casbin private group 内；博客审计隐藏请求和响应正文。
+
+| 方法及路径 | 说明 / 请求 |
+| --- | --- |
+| `GET /blog/articles` | 文章管理分页，可按 `status=draft/published` 筛选 |
+| `POST /blog/articles` | 保存新草稿：`title, slug, summary, contentMarkdown, coverImageUrl, seoDescription, featured` |
+| `GET /blog/articles/:id` | 管理详情 |
+| `PUT /blog/articles/:id` | 同创建字段，更新正文与精选 |
+| `DELETE /blog/articles/:id` | 软删除，保留 Slug 占用 |
+| `POST /blog/articles/:id/publish` | `{ publishedAt?: RFC3339 }`，默认当前 UTC 时间 |
+| `POST /blog/articles/:id/offline` | 无请求正文，恢复草稿 |
+| `GET /blog/cases` | 案例管理分页，可按状态筛选 |
+| `POST /blog/cases` | 保存新草稿：`title, slug, scenario, resultSummary, painPoints, solution, technicalImplementation, resultMetrics, technologyStack, coverImageUrl, sortOrder, featured` |
+| `GET /blog/cases/:id` | 管理详情 |
+| `PUT /blog/cases/:id` | 同创建字段，更新案例、排序和精选 |
+| `DELETE /blog/cases/:id` | 软删除，保留 Slug 占用 |
+| `POST /blog/cases/:id/publish` | `{ publishedAt?: RFC3339 }` |
+| `POST /blog/cases/:id/offline` | 无请求正文，恢复草稿 |
+| `GET /blog/site-profile` | ID=1 单例管理详情，包含私人渠道 |
+| `PUT /blog/site-profile` | 上方公开资料字段集合，允许传入未公开渠道 |
+
+管理内容 DTO 在公开详情字段基础上增加 `id, status, createdAt, updatedAt`，案例另含 `sortOrder`；单例另含 `id=1, createdAt, updatedAt`。未发布内容的 `publishedAt=null`，前端类型如实保留空值。请求正文不能指定 ID 或发布状态，ID 只取正整数路径参数。
+
+新建和普通保存不改变发布状态。已发布内容保存时会校验完整性并立即更新公开版本；如需私下编辑，先下线。发布时间不是预约任务，发布立即生效。Slug 在文章与案例之间全局唯一，首次发布后不可修改。
+
+## 前端与媒体
+
+- 类型：`web/src/types/blog.ts`；公开、管理 API 分别位于 `web/src/api/blog/`。
+- 公开路由使用 `meta.public` 并优先通过守卫，不复用 `meta.client`。`/admin` 为受保护入口，动态菜单仍挂在 `/layout`。
+- 初始化动态菜单后按路径重新解析深层链接，避免旧的 fallback 名称导致刷新卡住。未知后台路径进入受保护 `/layout/404`。
+- 公开 API 使用请求工具的 `publicRequest` 模式：不附加管理令牌，不触发后台加载遮罩或后台错误弹窗。
+- 图片只能由管理员通过已有受保护媒体库上传/选择；保存时核验媒体库记录和图片扩展名。公开页仅消费持久化受控 URL，无上传入口。
+- Markdown 唯一 HTML 输出组件为 `MarkdownArticle.vue`，由 `web/src/utils/blogMarkdown.ts` 统一使用 DOMPurify 白名单清理。仅保留高亮需要的安全 span/class，不允许图片、SVG、内联事件、样式或危险协议。标题目录由清理后的纯文本生成。
+
+发布顺序：后端 → 博客迁移与初始化 → 重启服务加载策略 → API 验证 → 前端。见 `docs/operations/blog-provision.md`。
