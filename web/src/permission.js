@@ -4,6 +4,7 @@ import getPageTitle from '@/utils/page'
 import router from '@/router'
 import Nprogress from 'nprogress'
 import 'nprogress/nprogress.css'
+import { resolveAdminEntry } from '@/router/blogGuard'
 
 // 閰嶇疆 NProgress
 Nprogress.configure({
@@ -173,6 +174,16 @@ router.beforeEach(async (to, from) => {
   await routerStore.handleKeepAlive(to)
   // 璁剧疆椤甸潰鏍囬
   document.title = getPageTitle(to.meta.title, to)
+  if (to.matched.some((record) => record.meta.public === true)) {
+    return true
+  }
+  if (to.meta.adminEntry) {
+    return resolveAdminEntry(token, to.fullPath, Boolean(routerStore.asyncRouterFlag),
+      () => setupRouter(userStore), () => {
+        const name = userStore.userInfo.authority.defaultRouter
+        return name && router.hasRoute(name) ? name : undefined
+      })
+  }
   if (to.meta.client) {
     return true
   }
@@ -195,15 +206,22 @@ router.beforeEach(async (to, from) => {
     // 澶勭悊闇€瑕佽烦杞埌棣栭〉鐨勬儏鍐?
     if (sessionStorage.getItem('needToHome') === 'true') {
       sessionStorage.removeItem('needToHome')
-      return { path: '/' }
+      if (!routerStore.asyncRouterFlag && !(await setupRouter(userStore))) return false
+      const name = userStore.userInfo.authority.defaultRouter
+      return name && router.hasRoute(name) ? { name } : { path: '/layout/404' }
     }
 
     // 澶勭悊寮傛璺敱
     if (!routerStore.asyncRouterFlag && !WHITE_LIST.includes(from.name)) {
-      await setupRouter(userStore)
-      return to
+      if (!(await setupRouter(userStore))) return false
+      // Re-resolve by path after adding routes; the old normalized `to.name`
+      // still points at AdminLayoutFallback on a direct page refresh.
+      return { path: to.path, query: to.query, hash: to.hash, replace: true }
     }
 
+    if (to.name === 'AdminLayoutFallback') {
+      return { path: '/layout/404' }
+    }
     return to.matched.length ? true : { path: '/layout/404' }
   }
 

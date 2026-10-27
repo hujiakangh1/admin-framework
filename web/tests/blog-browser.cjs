@@ -1,0 +1,422 @@
+// Optional browser acceptance: build first, then run with Playwright available.
+// BLOG_PLAYWRIGHT can point to an existing Playwright installation.
+/* global require, process, __dirname */
+const { chromium } = require(process.env.BLOG_PLAYWRIGHT || 'playwright')
+const assert = require('node:assert/strict')
+const http = require('node:http')
+const fs = require('node:fs')
+const path = require('node:path')
+
+const root = path.resolve(__dirname, '../dist')
+const now = '2026-10-21T12:00:00Z'
+const article = {
+  id: 1,
+  title: 'BOS 插件工程实践',
+  slug: 'bos-guide',
+  summary: '一篇用于验收的合成技术文章。',
+  contentMarkdown:
+    '# 工程实践\n\n## 实现步骤\n\n| A | B |\n| - | - |\n| 1 | 2 |\n\n```go\nfmt.Println("ok")\n```\n\n<script>window.__blogUnsafe = true</script><img src=x onerror="window.__blogUnsafe = true">\n\n[安全链接](https://example.test)',
+  seoDescription: '',
+  coverImageUrl: '',
+  featured: true,
+  publishedAt: now,
+  status: 'published',
+  createdAt: now,
+  updatedAt: now
+}
+const caseStudy = {
+  id: 1,
+  title: 'ERP 接口集成实践',
+  slug: 'erp-integration',
+  scenario: '通用业务场景',
+  resultSummary: '合成验收案例，不代表实际客户成果。',
+  painPoints: '数据重复录入。',
+  solution: '通过接口连接业务流程。',
+  technicalImplementation: 'Go / BOS',
+  resultMetrics: '验证系统协作链路。',
+  technologyStack: ['Go', 'BOS'],
+  sortOrder: 0,
+  coverImageUrl: '',
+  featured: true,
+  publishedAt: now,
+  status: 'published',
+  createdAt: now,
+  updatedAt: now
+}
+const profile = {
+  id: 1,
+  brandName: '工程手记',
+  roleDescription: '金蝶云星空 ERP 工程师',
+  heroTitle: '让业务与系统，协同向前。',
+  heroSummary: 'ERP 二次开发、系统集成与流程优化的工程笔记。',
+  avatarUrl: '',
+  brandLogoUrl: '',
+  capabilities: ['BOS 二次开发', 'ERP 系统集成', '流程自动化', '全栈工程'],
+  biography: '合成验收资料。',
+  professionalFocus: '系统集成与业务协作。',
+  collaborationApproach: '从业务问题开始。',
+  contactChannels: [
+    {
+      kind: 'email',
+      label: '公开邮箱',
+      value: 'public@example.test',
+      isPublic: true
+    },
+    {
+      kind: 'email',
+      label: '私密邮箱',
+      value: 'private@example.test',
+      isPublic: false
+    }
+  ],
+  createdAt: now,
+  updatedAt: now
+}
+const articles = [article]
+const cases = [caseStudy]
+const calls = []
+let failArticleFeed = false
+const menus = [
+  {
+    ID: 1,
+    path: 'brand-site',
+    name: 'brandSite',
+    component: 'view/routerHolder.vue',
+    meta: { title: '个人品牌站', icon: 'document' },
+    children: [
+      {
+        ID: 2,
+        path: 'articles',
+        name: 'blogArticle',
+        component: 'view/blog/articles/index.vue',
+        meta: { title: '文章管理', icon: 'reading' }
+      },
+      {
+        ID: 3,
+        path: 'cases',
+        name: 'blogCase',
+        component: 'view/blog/cases/index.vue',
+        meta: { title: '案例管理', icon: 'briefcase' }
+      },
+      {
+        ID: 4,
+        path: 'profile',
+        name: 'blogProfile',
+        component: 'view/blog/profile/index.vue',
+        meta: { title: '站点资料', icon: 'user' }
+      }
+    ]
+  }
+]
+
+async function mock(route) {
+  const request = route.request()
+  const url = new URL(request.url())
+  const endpoint = url.pathname.replace(/^\/api(?=\/)/, '')
+  if (!/^\/(public|blog|user|menu|base|sysParams)\//.test(endpoint)) {
+    if (url.pathname.startsWith('/api/'))
+      return route.fulfill({ json: { code: 0, data: {}, msg: '成功' } })
+    return route.continue()
+  }
+  calls.push({
+    endpoint,
+    method: request.method(),
+    token: request.headers()['x-token']
+  })
+  const respond = (data = {}, code = 0, msg = '成功') =>
+    route.fulfill({ json: { code, data, msg } })
+  if (endpoint.startsWith('/public/'))
+    assert.equal(
+      request.headers()['x-token'],
+      undefined,
+      'Public transport must not send admin tokens'
+    )
+  if (endpoint === '/user/getUserInfo')
+    return respond({
+      userInfo: {
+        ID: 1,
+        uuid: '00000000-0000-0000-0000-000000000001',
+        nickName: '验收管理员',
+        headerImg: '',
+        authorityId: 888,
+        authority: {
+          authorityId: 888,
+          authorityName: '管理员',
+          defaultRouter: 'blogArticle'
+        },
+        authorities: []
+      }
+    })
+  if (endpoint === '/menu/getMenu') return respond({ menus })
+  if (endpoint === '/base/captcha')
+    return respond({
+      captchaId: 'test',
+      picPath: '',
+      captchaLength: 4,
+      openCaptcha: false
+    })
+  if (endpoint === '/public/site-profile')
+    return respond({
+      ...profile,
+      contactChannels: profile.contactChannels.filter((c) => c.isPublic)
+    })
+  if (endpoint === '/blog/site-profile') {
+    if (request.method() === 'PUT')
+      Object.assign(profile, request.postDataJSON())
+    return respond(profile)
+  }
+  const match = endpoint.match(
+    /^\/(public|blog)\/(articles|cases)(?:\/([^/]+))?(?:\/(publish|offline))?$/
+  )
+  if (!match) return respond()
+  const [, boundary, type, key, action] = match
+  const collection = type === 'articles' ? articles : cases
+  if (boundary === 'public') {
+    if (type === 'articles' && !key && failArticleFeed)
+      return route.abort('failed')
+    if (key) {
+      const item = collection.find(
+        (row) => row.slug === key && row.status === 'published'
+      )
+      return item ? respond(item) : respond({}, 7, '内容不存在')
+    }
+    const list = collection.filter(
+      (row) =>
+        row.status === 'published' &&
+        (url.searchParams.get('featured') !== 'true' || row.featured)
+    )
+    return respond({ list, total: list.length, page: 1, pageSize: 12 })
+  }
+  assert.equal(request.headers()['x-token'], 'blog-browser-test-token')
+  if (!key && request.method() === 'GET')
+    return respond({
+      list: collection.filter(
+        (row) =>
+          !url.searchParams.get('status') ||
+          row.status === url.searchParams.get('status')
+      ),
+      total: collection.length,
+      page: 1,
+      pageSize: 10
+    })
+  if (!key && request.method() === 'POST') {
+    const input = request.postDataJSON()
+    assert.equal(input.status, undefined, 'Saving must not publish')
+    const row = {
+      ...input,
+      id: collection.length + 1,
+      status: 'draft',
+      publishedAt: null,
+      createdAt: now,
+      updatedAt: now
+    }
+    collection.push(row)
+    return respond(row)
+  }
+  const row = collection.find((item) => item.id === Number(key))
+  if (!row) return respond({}, 7, '内容不存在')
+  if (action === 'publish') {
+    row.status = 'published'
+    row.publishedAt = now
+    return respond()
+  }
+  if (action === 'offline') {
+    row.status = 'draft'
+    return respond()
+  }
+  if (request.method() === 'PUT') Object.assign(row, request.postDataJSON())
+  if (request.method() === 'DELETE')
+    collection.splice(collection.indexOf(row), 1)
+  return respond(row)
+}
+
+async function main() {
+  const server = http.createServer((req, res) => {
+    const pathname = decodeURIComponent(
+      new URL(req.url, 'http://local.test').pathname
+    )
+    let filename = path.resolve(root, '.' + pathname)
+    if (
+      !filename.startsWith(root + path.sep) ||
+      !fs.existsSync(filename) ||
+      fs.statSync(filename).isDirectory()
+    )
+      filename = path.join(root, 'index.html')
+    const types = {
+      '.js': 'text/javascript',
+      '.css': 'text/css',
+      '.html': 'text/html',
+      '.svg': 'image/svg+xml',
+      '.png': 'image/png',
+      '.woff2': 'font/woff2'
+    }
+    res.setHeader(
+      'Content-Type',
+      types[path.extname(filename)] || 'application/octet-stream'
+    )
+    fs.createReadStream(filename).pipe(res)
+  })
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const base = `http://127.0.0.1:${server.address().port}`
+  const browser = await chromium.launch({
+    headless: true,
+    ...(process.env.BLOG_BROWSER_EXECUTABLE
+      ? { executablePath: process.env.BLOG_BROWSER_EXECUTABLE }
+      : {})
+  })
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 1000 }
+  })
+  await context.route('**/*', mock)
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  try {
+    await page.goto(base)
+    await page.getByRole('heading', { name: profile.heroTitle }).waitFor()
+    await page.getByRole('heading', { name: caseStudy.title }).waitFor()
+    assert.equal(
+      calls.some(
+        (c) =>
+          c.endpoint.startsWith('/user/') || c.endpoint.startsWith('/menu/')
+      ),
+      false
+    )
+    assert.equal(await page.getByText('private@example.test').count(), 0)
+    assert.equal(await page.locator('.cover-placeholder').count(), 2)
+    if (process.env.BLOG_SCREENSHOT_DIR)
+      await page.screenshot({
+        path: path.join(process.env.BLOG_SCREENSHOT_DIR, 'blog-desktop.png'),
+        fullPage: true
+      })
+    await page.setViewportSize({ width: 375, height: 812 })
+    const menu = page.locator('.mobile-toggle')
+    await menu.click()
+    assert.equal(await menu.getAttribute('aria-expanded'), 'true')
+    await page
+      .getByRole('navigation')
+      .getByRole('link', { name: '技术文章' })
+      .click()
+    await page.getByRole('heading', { name: '技术文章', exact: true }).waitFor()
+    assert.equal(
+      await page.evaluate(
+        () =>
+          document.querySelector('.public-portal').scrollWidth <=
+          window.innerWidth
+      ),
+      true
+    )
+    if (process.env.BLOG_SCREENSHOT_DIR)
+      await page.screenshot({
+        path: path.join(process.env.BLOG_SCREENSHOT_DIR, 'blog-mobile.png'),
+        fullPage: true
+      })
+    await page.goto(base + '/articles/bos-guide')
+    await page.getByRole('heading', { name: article.title }).waitFor()
+    assert.equal(await page.locator('.markdown-article table').count(), 1)
+    assert.equal(await page.locator('.article-toc a').count(), 1)
+    assert.equal(
+      await page
+        .locator('.markdown-article img,.markdown-article script')
+        .count(),
+      0
+    )
+    assert.equal(await page.evaluate(() => window.__blogUnsafe), undefined)
+    await page.goto(base + '/articles/missing')
+    await page.getByRole('heading', { name: '这一页，暂未写下。' }).waitFor()
+    failArticleFeed = true
+    await page.goto(base + '/articles')
+    await page.getByRole('button', { name: '重新加载' }).waitFor()
+    failArticleFeed = false
+    await page.getByRole('button', { name: '重新加载' }).click()
+    await page.getByRole('heading', { name: article.title }).waitFor()
+    await page.goto(base + '/admin')
+    await page.waitForURL(/\/login\?redirect=/)
+    await page.evaluate(() =>
+      localStorage.setItem('token', 'blog-browser-test-token')
+    )
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await page.goto(base + '/admin')
+    await page.getByRole('heading', { name: '文章管理', exact: true }).waitFor()
+    await page.getByRole('button', { name: '新建文章', exact: true }).click()
+    let dialog = page.locator('.el-dialog:visible')
+    await dialog.getByLabel('文章标题').fill('浏览器验收草稿')
+    await dialog.getByLabel('Slug（公开链接标识）').fill('browser-draft')
+    await dialog.getByLabel('摘要', { exact: true }).fill('合成验收摘要')
+    await dialog
+      .getByPlaceholder(
+        '使用 Markdown 编写正文。标题、摘要和正文在发布前必填。'
+      )
+      .fill('## 浏览器验收\n\n正文。')
+    await dialog.getByRole('tab', { name: '安全预览' }).click()
+    await dialog
+      .getByRole('heading', { name: '浏览器验收', exact: true })
+      .waitFor()
+    await dialog.getByRole('button', { name: '保存草稿', exact: true }).click()
+    const draftRow = page
+      .locator('.el-table__row')
+      .filter({ hasText: '浏览器验收草稿' })
+    await draftRow.waitFor()
+    assert.equal(
+      articles.find((a) => a.slug === 'browser-draft').status,
+      'draft'
+    )
+    await draftRow.getByRole('button', { name: '发布', exact: true }).click()
+    await page
+      .locator('.el-dialog:visible')
+      .getByRole('button', { name: '确认发布', exact: true })
+      .click()
+    await draftRow.getByRole('button', { name: '下线', exact: true }).waitFor()
+    await draftRow.getByRole('button', { name: '下线', exact: true }).click()
+    await page.getByRole('button', { name: '确定', exact: true }).click()
+    await draftRow.getByRole('button', { name: '发布', exact: true }).waitFor()
+    assert.equal(
+      articles.find((a) => a.slug === 'browser-draft').status,
+      'draft'
+    )
+    await page.goto(base + '/layout/brand-site/cases')
+    await page.getByRole('heading', { name: '案例管理', exact: true }).waitFor()
+    await page.getByRole('button', { name: '新建案例', exact: true }).click()
+    dialog = page.locator('.el-dialog:visible')
+    await dialog.getByLabel('案例标题').fill('合成案例草稿')
+    await dialog.getByLabel('Slug（公开链接标识）').fill('browser-case')
+    await dialog.getByLabel('行业 / 场景').fill('验收场景')
+    for (const label of ['背景与痛点', '解决方案', '成果指标'])
+      await dialog.getByLabel(label, { exact: true }).fill('合成验收内容。')
+    await dialog.getByRole('button', { name: '保存草稿', exact: true }).click()
+    await page
+      .locator('.el-table__row')
+      .filter({ hasText: '合成案例草稿' })
+      .waitFor()
+    await page.goto(base + '/layout/brand-site/profile')
+    await page.getByRole('heading', { name: '站点资料', exact: true }).waitFor()
+    await page
+      .getByRole('button', { name: '预览公开联系方式', exact: true })
+      .click()
+    const preview = page.locator('.blog-contact-preview')
+    assert.equal(await preview.getByText('public@example.test').count(), 1)
+    assert.equal(await preview.getByText('private@example.test').count(), 0)
+    assert.deepEqual(errors, [])
+    console.log(
+      'PASS: public desktop/mobile, no anonymous admin bootstrap, missing/error/retry, safe Markdown, authenticated editor preview/save/publish/offline, case draft, contact privacy.'
+    )
+  } catch (error) {
+    if (process.env.BLOG_SCREENSHOT_DIR)
+      await page
+        .screenshot({
+          path: path.join(process.env.BLOG_SCREENSHOT_DIR, 'blog-failure.png'),
+          fullPage: true
+        })
+        .catch(() => {})
+    if (errors.length) console.error('Browser errors:', errors)
+    throw error
+  } finally {
+    await context.close()
+    await browser.close()
+    await new Promise((resolve) => server.close(resolve))
+  }
+}
+main().catch((error) => {
+  console.error(error)
+  process.exitCode = 1
+})

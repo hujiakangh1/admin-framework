@@ -1,10 +1,8 @@
-import { createRouter, createWebHashHistory } from 'vue-router'
+import { createRouter, createWebHistory } from 'vue-router'
+import { publicRoutes } from './publicRoutes'
 
 const routes = [
-  {
-    path: '/',
-    redirect: '/login'
-  },
+  ...publicRoutes,
   {
     path: '/init',
     name: 'Init',
@@ -24,18 +22,15 @@ const routes = [
     },
     component: () => import('@/view/example/upload/scanUpload.vue')
   },
-  {
-    path: '/:catchAll(.*)',
-    meta: {
-      closeTab: true
-    },
-    component: () => import('@/view/error/index.vue')
-  },
 ]
 
 const router = createRouter({
-  history: createWebHashHistory(),
-  routes
+  history: createWebHistory(),
+  routes,
+  scrollBehavior(to) {
+    if (to.hash) return { el: to.hash }
+    return { top: 0 }
+  }
 })
 
 export default router

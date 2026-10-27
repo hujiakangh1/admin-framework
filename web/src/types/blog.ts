@@ -1,0 +1,90 @@
+export type PublicationStatus = 'draft' | 'published'
+export interface PageResult<T> {
+  list: T[]
+  total: number
+  page: number
+  pageSize: number
+}
+export interface PublicArticleSummary {
+  title: string
+  slug: string
+  summary: string
+  coverImageUrl: string
+  publishedAt: string | null
+  featured: boolean
+}
+export interface PublicArticleDetail extends PublicArticleSummary {
+  contentMarkdown: string
+  seoDescription: string
+}
+export interface PublicCaseSummary {
+  title: string
+  slug: string
+  scenario: string
+  resultSummary: string
+  coverImageUrl: string
+  featured: boolean
+}
+export interface PublicCaseDetail extends PublicCaseSummary {
+  painPoints: string
+  solution: string
+  technicalImplementation: string
+  resultMetrics: string
+  technologyStack: string[]
+  publishedAt: string | null
+}
+export interface ContactChannel {
+  kind: 'email' | 'qrCode' | 'externalLink'
+  label: string
+  value: string
+  isPublic: boolean
+}
+export interface PublicSiteProfile {
+  brandName: string
+  roleDescription: string
+  heroTitle: string
+  heroSummary: string
+  avatarUrl: string
+  brandLogoUrl: string
+  capabilities: string[]
+  biography: string
+  professionalFocus: string
+  collaborationApproach: string
+  contactChannels: ContactChannel[]
+}
+export interface AdminArticle extends PublicArticleDetail {
+  id: number
+  status: PublicationStatus
+  createdAt: string
+  updatedAt: string
+}
+export interface AdminCaseStudy extends PublicCaseDetail {
+  id: number
+  status: PublicationStatus
+  sortOrder: number
+  createdAt: string
+  updatedAt: string
+}
+export interface AdminSiteProfile extends PublicSiteProfile {
+  id: 1
+  createdAt: string
+  updatedAt: string
+}
+export type SaveArticlePayload = Omit<PublicArticleDetail, 'publishedAt'>
+export type SaveCaseStudyPayload = Omit<PublicCaseDetail, 'publishedAt'> & {
+  sortOrder: number
+}
+export type SaveSiteProfilePayload = PublicSiteProfile
+export interface PublishPayload {
+  publishedAt?: string
+}
+export interface PublicListParams {
+  page?: number
+  pageSize?: number
+  featured?: boolean
+}
+export interface AdminListParams {
+  page?: number
+  pageSize?: number
+  status?: PublicationStatus | ''
+}
