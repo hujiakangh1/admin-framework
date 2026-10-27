@@ -1,4 +1,15 @@
 definitions:
+  blog.ContactChannel:
+    properties:
+      isPublic:
+        type: boolean
+      kind:
+        type: string
+      label:
+        type: string
+      value:
+        type: string
+    type: object
   common.JSONMap:
     additionalProperties: true
     type: object
@@ -1279,6 +1290,11 @@ definitions:
         description: 每页大小
         type: integer
     type: object
+  request.PublishReq:
+    properties:
+      publishedAt:
+        type: string
+    type: object
   request.Register:
     properties:
       authorityId:
@@ -1307,6 +1323,81 @@ definitions:
         type: string
       userName:
         example: 用户名
+        type: string
+    type: object
+  request.SaveArticleReq:
+    properties:
+      contentMarkdown:
+        type: string
+      coverImageUrl:
+        type: string
+      featured:
+        type: boolean
+      seoDescription:
+        type: string
+      slug:
+        type: string
+      summary:
+        type: string
+      title:
+        type: string
+    type: object
+  request.SaveCaseStudyReq:
+    properties:
+      coverImageUrl:
+        type: string
+      featured:
+        type: boolean
+      painPoints:
+        type: string
+      resultMetrics:
+        type: string
+      resultSummary:
+        type: string
+      scenario:
+        type: string
+      slug:
+        type: string
+      solution:
+        type: string
+      sortOrder:
+        type: integer
+      technicalImplementation:
+        type: string
+      technologyStack:
+        items:
+          type: string
+        type: array
+      title:
+        type: string
+    type: object
+  request.SaveSiteProfileReq:
+    properties:
+      avatarUrl:
+        type: string
+      biography:
+        type: string
+      brandLogoUrl:
+        type: string
+      brandName:
+        type: string
+      capabilities:
+        items:
+          type: string
+        type: array
+      collaborationApproach:
+        type: string
+      contactChannels:
+        items:
+          $ref: '#/definitions/blog.ContactChannel'
+        type: array
+      heroSummary:
+        type: string
+      heroTitle:
+        type: string
+      professionalFocus:
+        type: string
+      roleDescription:
         type: string
     type: object
   request.SearchApiParams:
@@ -1459,6 +1550,107 @@ definitions:
     - code
     - name
     type: object
+  response.AdminArticle:
+    properties:
+      contentMarkdown:
+        type: string
+      coverImageUrl:
+        type: string
+      createdAt:
+        type: string
+      featured:
+        type: boolean
+      id:
+        type: integer
+      publishedAt:
+        type: string
+      seoDescription:
+        type: string
+      slug:
+        type: string
+      status:
+        type: string
+      summary:
+        type: string
+      title:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  response.AdminCaseStudy:
+    properties:
+      coverImageUrl:
+        type: string
+      createdAt:
+        type: string
+      featured:
+        type: boolean
+      id:
+        type: integer
+      painPoints:
+        type: string
+      publishedAt:
+        type: string
+      resultMetrics:
+        type: string
+      resultSummary:
+        type: string
+      scenario:
+        type: string
+      slug:
+        type: string
+      solution:
+        type: string
+      sortOrder:
+        type: integer
+      status:
+        type: string
+      technicalImplementation:
+        type: string
+      technologyStack:
+        items:
+          type: string
+        type: array
+      title:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  response.AdminSiteProfile:
+    properties:
+      avatarUrl:
+        type: string
+      biography:
+        type: string
+      brandLogoUrl:
+        type: string
+      brandName:
+        type: string
+      capabilities:
+        items:
+          type: string
+        type: array
+      collaborationApproach:
+        type: string
+      contactChannels:
+        items:
+          $ref: '#/definitions/blog.ContactChannel'
+        type: array
+      createdAt:
+        type: string
+      heroSummary:
+        type: string
+      heroTitle:
+        type: string
+      id:
+        type: integer
+      professionalFocus:
+        type: string
+      roleDescription:
+        type: string
+      updatedAt:
+        type: string
+    type: object
   response.Email:
     properties:
       body:
@@ -1536,6 +1728,83 @@ definitions:
         items:
           $ref: '#/definitions/request.CasbinInfo'
         type: array
+    type: object
+  response.PublicArticleDetail:
+    properties:
+      contentMarkdown:
+        type: string
+      coverImageUrl:
+        type: string
+      featured:
+        type: boolean
+      publishedAt:
+        type: string
+      seoDescription:
+        type: string
+      slug:
+        type: string
+      summary:
+        type: string
+      title:
+        type: string
+    type: object
+  response.PublicCaseDetail:
+    properties:
+      coverImageUrl:
+        type: string
+      featured:
+        type: boolean
+      painPoints:
+        type: string
+      publishedAt:
+        type: string
+      resultMetrics:
+        type: string
+      resultSummary:
+        type: string
+      scenario:
+        type: string
+      slug:
+        type: string
+      solution:
+        type: string
+      technicalImplementation:
+        type: string
+      technologyStack:
+        items:
+          type: string
+        type: array
+      title:
+        type: string
+    type: object
+  response.PublicSiteProfile:
+    properties:
+      avatarUrl:
+        type: string
+      biography:
+        type: string
+      brandLogoUrl:
+        type: string
+      brandName:
+        type: string
+      capabilities:
+        items:
+          type: string
+        type: array
+      collaborationApproach:
+        type: string
+      contactChannels:
+        items:
+          $ref: '#/definitions/blog.ContactChannel'
+        type: array
+      heroSummary:
+        type: string
+      heroTitle:
+        type: string
+      professionalFocus:
+        type: string
+      roleDescription:
+        type: string
     type: object
   response.Response:
     properties:
@@ -3478,6 +3747,358 @@ paths:
       summary: 用户登录
       tags:
       - Base
+  /blog/articles:
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.PageResult'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取文章管理列表
+      tags:
+      - Blog
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 文章草稿
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.SaveArticleReq'
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.AdminArticle'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 创建文章草稿
+      tags:
+      - Blog
+  /blog/articles/{id}:
+    delete:
+      parameters:
+      - description: 文章 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 删除文章
+      tags:
+      - Blog
+    get:
+      parameters:
+      - description: 文章 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.AdminArticle'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取文章管理详情
+      tags:
+      - Blog
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 文章 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 文章内容
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.SaveArticleReq'
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.AdminArticle'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 更新文章内容
+      tags:
+      - Blog
+  /blog/articles/{id}/offline:
+    post:
+      parameters:
+      - description: 文章 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 下线文章
+      tags:
+      - Blog
+  /blog/articles/{id}/publish:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 文章 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 可选发布时间
+        in: body
+        name: data
+        schema:
+          $ref: '#/definitions/request.PublishReq'
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 发布文章
+      tags:
+      - Blog
+  /blog/cases:
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.PageResult'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取案例管理列表
+      tags:
+      - Blog
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 案例草稿
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.SaveCaseStudyReq'
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.AdminCaseStudy'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 创建案例草稿
+      tags:
+      - Blog
+  /blog/cases/{id}:
+    delete:
+      parameters:
+      - description: 案例 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 删除案例
+      tags:
+      - Blog
+    get:
+      parameters:
+      - description: 案例 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.AdminCaseStudy'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取案例管理详情
+      tags:
+      - Blog
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 案例 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 案例内容
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.SaveCaseStudyReq'
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.AdminCaseStudy'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 更新案例内容、精选及排序
+      tags:
+      - Blog
+  /blog/cases/{id}/offline:
+    post:
+      parameters:
+      - description: 案例 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 下线案例
+      tags:
+      - Blog
+  /blog/cases/{id}/publish:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 案例 ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 可选发布时间
+        in: body
+        name: data
+        schema:
+          $ref: '#/definitions/request.PublishReq'
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 发布案例
+      tags:
+      - Blog
+  /blog/site-profile:
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.AdminSiteProfile'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取站点管理资料
+      tags:
+      - Blog
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 站点资料
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.SaveSiteProfileReq'
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.AdminSiteProfile'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 更新站点资料
+      tags:
+      - Blog
   /casbin/UpdateCasbin:
     post:
       consumes:
@@ -4600,6 +5221,127 @@ paths:
       summary: 更新菜单
       tags:
       - Menu
+  /public/articles:
+    get:
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: pageSize
+        type: integer
+      - description: 仅精选
+        in: query
+        name: featured
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.PageResult'
+              type: object
+      summary: 获取已发布文章列表
+      tags:
+      - PublicBlog
+  /public/articles/{slug}:
+    get:
+      parameters:
+      - description: 文章 slug
+        in: path
+        name: slug
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.PublicArticleDetail'
+              type: object
+      summary: 获取已发布文章详情
+      tags:
+      - PublicBlog
+  /public/cases:
+    get:
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: pageSize
+        type: integer
+      - description: 仅精选
+        in: query
+        name: featured
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.PageResult'
+              type: object
+      summary: 获取已发布案例列表
+      tags:
+      - PublicBlog
+  /public/cases/{slug}:
+    get:
+      parameters:
+      - description: 案例 slug
+        in: path
+        name: slug
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.PublicCaseDetail'
+              type: object
+      summary: 获取已发布案例详情
+      tags:
+      - PublicBlog
+  /public/site-profile:
+    get:
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.PublicSiteProfile'
+              type: object
+      summary: 获取公开站点资料（仅已授权联系方式）
+      tags:
+      - PublicBlog
   /sysDictionary/createSysDictionary:
     post:
       consumes:
