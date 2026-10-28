@@ -16,40 +16,44 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import Screenfull from '@/view/layout/screenfull/index.vue'
-  import { emitter } from '@/utils/bus.js'
+  import { emitter } from '@/utils/bus'
   import { Sunny, Moon } from '@element-plus/icons-vue'
-  import { ref, watchEffect } from 'vue'
+  import { ref, watchEffect, onUnmounted } from 'vue'
 
   defineOptions({
     name: 'BtnBox'
   })
-  const isDark = ref(localStorage.getItem('isDark') === 'true' || true)
+  const isDark = ref<boolean>(localStorage.getItem('isDark') === 'true' || true)
 
   watchEffect(() => {
     if (isDark.value) {
       document.documentElement.classList.add('dark')
-      localStorage.setItem('isDark', true)
+      localStorage.setItem('isDark', 'true')
     } else {
       document.documentElement.classList.remove('dark')
-      localStorage.setItem('isDark', false)
+      localStorage.setItem('isDark', 'false')
     }
   })
   const reload = ref(false)
+  const reloadTimers = new Set<ReturnType<typeof setTimeout>>()
+  onUnmounted(() => reloadTimers.forEach(clearTimeout))
   const handleReload = () => {
     reload.value = true
     emitter.emit('reload')
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       reload.value = false
+      reloadTimers.delete(timer)
     }, 500)
+    reloadTimers.add(timer)
   }
   const toService = () => {
     window.open('https://support.qq.com/product/371961')
   }
 
-  const handleDarkSwitch = (e) => {
-    isDark.value = e
+  const handleDarkSwitch = (e: string | number | boolean) => {
+    isDark.value = Boolean(e)
   }
 </script>
 <style scoped lang="scss">

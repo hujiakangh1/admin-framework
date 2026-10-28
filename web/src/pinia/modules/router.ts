@@ -1,11 +1,11 @@
-import { asyncRouterHandle } from '@/utils/asyncRouter'
-import { emitter } from '@/utils/bus.js'
+import { asyncRouterHandle, type AsyncRouterItem } from '@/utils/asyncRouter'
+import { emitter } from '@/utils/bus'
 import { asyncMenu } from '@/api/menu'
 import { defineStore } from 'pinia'
 import { ref, watchEffect } from 'vue'
 import { useRoute, type RouteLocationNormalizedLoaded, type RouteRecordNormalized, type RouteRecordRaw } from 'vue-router'
 import pathInfo from '@/pathInfo.json'
-import { config } from '@/core/config.js'
+import { config } from '@/core/config'
 import type { ApiResponse } from '@/types/api'
 import type { MenuRecord } from '@/types/menu'
 
@@ -194,7 +194,7 @@ export const useRouterStore = defineStore('router', () => {
     if (notLayoutRouterArr.length) {
       baseRouter.push(...notLayoutRouterArr)
     }
-    asyncRouterHandle(baseRouter as unknown[])
+    asyncRouterHandle(baseRouter as unknown as AsyncRouterItem[])
     keepAliveFilter(dynamicRoutes)
     asyncRouters.value = baseRouter as unknown as RouteRecordRaw[]
     return true

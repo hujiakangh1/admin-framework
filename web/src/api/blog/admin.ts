@@ -89,3 +89,16 @@ export const updateSiteProfile = (data: SaveSiteProfilePayload) =>
     method: 'put',
     data
   })
+
+// Existing integrations may continue using the master API export names.
+export const createAdminArticle = createArticle
+export const updateAdminArticle = updateArticle
+export const deleteAdminArticle = deleteArticle
+export const publishAdminArticle = publishArticle
+export const offlineAdminArticle = offlineArticle
+export const createAdminCase = createCase
+export const updateAdminCase = updateCase
+export const deleteAdminCase = deleteCase
+export const publishAdminCase = publishCase
+export const offlineAdminCase = offlineCase
+export const saveAdminSiteProfile = updateSiteProfile

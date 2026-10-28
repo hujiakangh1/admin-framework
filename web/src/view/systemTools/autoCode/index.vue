@@ -790,7 +790,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import FieldDialog from '@/view/systemTools/autoCode/component/fieldDialog.vue'
   import PreviewCodeDialog from '@/view/systemTools/autoCode/component/previewCodeDialog.vue'
   import {
@@ -816,6 +816,8 @@
   import WarningBar from '@/components/warningBar/warningBar.vue'
   import Sortable from 'sortablejs'
   import { useUserStore } from "@/pinia";
+  import type { CheckboxValueType, FormInstance, FormRules } from 'element-plus'
+  import type { AutoCodeField, AutoCodeForm, AutoCodeOption, AutoCodePackage, BusinessDatabase, DatabaseColumn, DatabaseOption, DatabaseTable } from './types'
 
   const userStore = useUserStore()
 
@@ -831,22 +833,25 @@
     document.removeEventListener('paste', handlePaste);
   }
 
-  const handleKeydown = (event) => {
+  const handleKeydown = (event: KeyboardEvent) => {
     if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
       llmAutoFunc()
     }
   }
 
-  const handlePaste = (event) => {
-    const items = event.clipboardData.items;
+  const handlePaste = (event: ClipboardEvent) => {
+    const items = event.clipboardData?.items;
+    if (!items) return
     for (let i = 0; i < items.length; i++) {
       if (items[i].type.indexOf('image') !== -1) {
         const file = items[i].getAsFile();
+        if (!file) continue
         const reader = new FileReader();
         reader.onload =async (e) => {
-          const base64String = e.target.result;
+          const base64String = e.target?.result;
+          if (typeof base64String !== 'string') return
           const res = await llmAuto({ _file_path: base64String,mode:"eye" })
-          if (res.code === 0) {
+          if (res.code === 0 && typeof res.data.text === 'string') {
             prompt.value = res.data.text
             llmAutoFunc()
           }
@@ -871,15 +876,16 @@
     input.type = 'file';
     input.accept = 'image/*';
 
-    input.onchange = (event) => {
-      const file = event.target.files[0];
+    input.onchange = () => {
+      const file = input.files?.[0];
       if (file) {
         const reader = new FileReader();
         reader.onload = async (e) => {
-          const base64String = e.target.result;
+          const base64String = e.target?.result;
+          if (typeof base64String !== 'string') return
 
           const res = await llmAuto({ _file_path: base64String,mode:'eye' })
-          if (res.code === 0) {
+          if (res.code === 0 && typeof res.data.text === 'string') {
             prompt.value = res.data.text
             llmAutoFunc()
           }
@@ -892,7 +898,7 @@
   }
 
 
-  const llmAutoFunc = async (flag) => {
+  const llmAutoFunc = async (flag = false) => {
     if (flag && !form.value.structName) {
       ElMessage.error('请输入结构体名称')
       return
@@ -921,16 +927,14 @@
       prompt: flag ? '结构体名称为' + form.value.structName : prompt.value,
       mode: "ai"
     })
-    if (res.code === 0) {
+    if (res.code === 0 && typeof res.data.text === 'string') {
       form.value.fields = []
-      const json = JSON.parse(res.data.text)
+      const json = JSON.parse(res.data.text) as Partial<AutoCodeForm>
       json.fields?.forEach((item) => {
         item.fieldName = toUpperCase(item.fieldName)
       })
 
-      for (let key in json) {
-        form.value[key] = json[key]
-      }
+      Object.assign(form.value, json)
 
       form.value.generateServer = true
       form.value.generateWeb = true
@@ -943,15 +947,17 @@
   // 行拖拽
   const rowDrop = () => {
     // 要拖拽元素的父容器
-    const tbody = document.querySelector(
+    const tbody = document.querySelector<HTMLElement>(
       '.draggable .el-table__body-wrapper tbody'
     )
+    if (!tbody) return
     Sortable.create(tbody, {
       //  可被拖拽的子元素
       draggable: '.draggable .el-table__row',
       handle: '.drag-column',
       onEnd: async ({ newIndex, oldIndex }) => {
         await nextTick()
+        if (oldIndex === undefined || newIndex === undefined) return
         const currRow = form.value.fields.splice(oldIndex, 1)[0]
         form.value.fields.splice(newIndex, 0, currRow)
       }
@@ -969,7 +975,7 @@
 
   const dataModelList = ['created_by', 'updated_by', 'deleted_by']
 
-  const typeOptions = ref([
+  const typeOptions = ref<AutoCodeOption[]>([
     {
       label: '字符串',
       value: 'string'
@@ -1024,7 +1030,7 @@
     }
   ])
 
-  const typeSearchOptions = ref([
+  const typeSearchOptions = ref<AutoCodeOption[]>([
     {
       label: '=',
       value: '='
@@ -1055,7 +1061,7 @@
     }
   ])
 
-  const typeIndexOptions = ref([
+  const typeIndexOptions = ref<AutoCodeOption[]>([
     {
       label: 'index',
       value: 'index'
@@ -1066,7 +1072,7 @@
     }
   ])
 
-  const fieldTemplate = {
+  const fieldTemplate: AutoCodeField = {
     fieldName: '',
     fieldDesc: '',
     fieldType: '',
@@ -1099,16 +1105,16 @@
   }
   const route = useRoute()
   const router = useRouter()
-  const preViewCode = ref({})
+  const preViewCode = ref<Record<string, string>>({})
   const dbform = ref({
     businessDB: '',
     dbName: '',
     tableName: ''
   })
-  const tableOptions = ref([])
+  const tableOptions = ref<DatabaseTable[]>([])
   const addFlag = ref('')
-  const fdMap = ref({})
-  const form = ref({
+  const fdMap = ref<Record<string, string>>({})
+  const form = ref<AutoCodeForm>({
     structName: '',
     tableName: '',
     packageName: '',
@@ -1129,7 +1135,7 @@
     treeJson: "",
     fields: []
   })
-  const rules = ref({
+  const rules = ref<FormRules<AutoCodeForm>>({
     structName: [
       { required: true, message: '请输入结构体名称', trigger: 'blur' }
     ],
@@ -1148,12 +1154,12 @@
     ],
     package: [{ required: true, message: '请选择package', trigger: 'blur' }]
   })
-  const dialogMiddle = ref({})
-  const bk = ref({})
+  const dialogMiddle = ref<AutoCodeField>(structuredClone(fieldTemplate))
+  const bk = ref<AutoCodeField>(structuredClone(fieldTemplate))
   const dialogFlag = ref(false)
   const previewFlag = ref(false)
 
-  const useGva = (e) => {
+  const useGva = (e: CheckboxValueType) => {
     if (e && form.value.fields.length) {
       ElMessageBox.confirm(
         '如果您开启框架默认结构，会自动添加 ID、CreatedAt、UpdatedAt、DeletedAt 字段，此行为将自动清除您目前在下方创建的重名字段，是否继续？',
@@ -1176,17 +1182,17 @@
     }
   }
 
-  const toLowerCaseFunc = (form, key) => {
+  const toLowerCaseFunc = (form: AutoCodeForm, key: 'packageName') => {
     form[key] = toLowerCase(form[key])
   }
-  const previewNode = ref(null)
+  const previewNode = ref<InstanceType<typeof PreviewCodeDialog> | null>(null)
   const selectText = () => {
-    previewNode.value.selectText()
+    previewNode.value?.selectText()
   }
   const copy = () => {
-    previewNode.value.copy()
+    previewNode.value?.copy()
   }
-  const editAndAddField = (item) => {
+  const editAndAddField = (item?: AutoCodeField) => {
     dialogFlag.value = true
     if (item) {
       addFlag.value = 'edit'
@@ -1209,9 +1215,9 @@
     }
   }
 
-  const fieldDialogNode = ref(null)
+  const fieldDialogNode = ref<InstanceType<typeof FieldDialog> | null>(null)
   const enterDialog = () => {
-    fieldDialogNode.value.fieldDialogForm.validate((valid) => {
+    fieldDialogNode.value?.fieldDialogForm?.validate((valid) => {
       if (valid) {
         dialogMiddle.value.fieldName = toUpperCase(dialogMiddle.value.fieldName)
         if (addFlag.value === 'add') {
@@ -1219,7 +1225,7 @@
         }
         dialogFlag.value = false
       } else {
-        return false
+        return
       }
     })
   }
@@ -1229,7 +1235,7 @@
     }
     dialogFlag.value = false
   }
-  const deleteField = (index) => {
+  const deleteField = (index: number) => {
     ElMessageBox.confirm('确定要删除吗?', '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
@@ -1238,8 +1244,8 @@
       form.value.fields.splice(index, 1)
     })
   }
-  const autoCodeForm = ref(null)
-  const enterForm = async (isPreview) => {
+  const autoCodeForm = ref<FormInstance | null>(null)
+  const enterForm = async (isPreview: boolean) => {
     if (form.value.isTree && !form.value.treeJson){
       ElMessage({
         type: 'error',
@@ -1313,13 +1319,13 @@
       }
     }
 
-    autoCodeForm.value.validate(async (valid) => {
+    autoCodeForm.value?.validate(async (valid) => {
       if (valid) {
-        for (const key in form.value) {
-          if (typeof form.value[key] === 'string') {
-            form.value[key] = form.value[key].trim()
-          }
-        }
+        Object.assign(form.value, Object.fromEntries(
+          Object.entries(form.value).map(([key, value]) => [
+            key, typeof value === 'string' ? value.trim() : value
+          ])
+        ))
         form.value.structName = toUpperCase(form.value.structName)
         form.value.tableName = form.value.tableName.replace(' ', '')
         if (!form.value.tableName) {
@@ -1330,7 +1336,7 @@
             type: 'error',
             message: 'structName和struct简称不能相同'
           })
-          return false
+          return
         }
         form.value.humpPackageName = toSQLLine(form.value.packageName)
 
@@ -1376,16 +1382,16 @@
     })
   }
 
-  const dbList = ref([])
-  const dbOptions = ref([])
+  const dbList = ref<BusinessDatabase[]>([])
+  const dbOptions = ref<DatabaseOption[]>([])
 
   const getDbFunc = async () => {
     dbform.value.dbName = ''
     dbform.value.tableName = ''
     const res = await getDB({ businessDB: dbform.value.businessDB })
     if (res.code === 0) {
-      dbOptions.value = res.data.dbs
-      dbList.value = res.data.dbList
+      dbOptions.value = res.data.dbs ?? []
+      dbList.value = res.data.dbList ?? []
     }
   }
   const getTableFunc = async () => {
@@ -1394,7 +1400,7 @@
       dbName: dbform.value.dbName
     })
     if (res.code === 0) {
-      tableOptions.value = res.data.tables
+      tableOptions.value = res.data.tables ?? []
     }
     dbform.value.tableName = ''
   }
@@ -1408,7 +1414,7 @@
           (item) => item.aliasName === dbform.value.businessDB
         )
         const dbraw = toRaw(dbtmp)
-        dbtype = dbraw.dbtype
+        dbtype = dbraw?.dbtype || ''
       }
       form.value.gvaModel = false
       const tbHump = toHump(dbform.value.tableName)
@@ -1421,8 +1427,8 @@
       form.value.generateServer = true
       form.value.generateWeb = true
       form.value.fields = []
-      res.data.columns &&
-        res.data.columns.forEach((item) => {
+      const columns = res.data.columns
+      columns?.forEach((item) => {
           if (needAppend(item)) {
             const fbHump = toHump(item.columnName)
             form.value.fields.push({
@@ -1464,7 +1470,7 @@
     }
   }
 
-  const needAppend = (item) => {
+  const needAppend = (item: DatabaseColumn) => {
     let isAppend = true
     if (
       form.value.gvaModel &&
@@ -1491,12 +1497,12 @@
         })
     })
   }
-  const getAutoCodeJson = async (id) => {
+  const getAutoCodeJson = async (id: string | string[]) => {
     const res = await getMeta({ id: Number(id) })
     if (res.code === 0) {
       const add = route.query.isAdd
-      isAdd.value = add
-      form.value = JSON.parse(res.data.meta)
+      isAdd.value = Boolean(add)
+      form.value = JSON.parse(res.data.meta) as AutoCodeForm
       if (isAdd.value) {
         form.value.fields.forEach((item) => {
           item.disabled = true
@@ -1505,7 +1511,7 @@
     }
   }
 
-  const pkgs = ref([])
+  const pkgs = ref<AutoCodePackage[]>([])
   const getPkgs = async () => {
     const res = await getPackageApi()
     if (res.code === 0) {
@@ -1550,7 +1556,7 @@
   const getCatch = () => {
     const data = window.sessionStorage.getItem('autoCode')
     if (data) {
-      form.value = JSON.parse(data)
+      form.value = JSON.parse(data) as AutoCodeForm
     }
   }
 
@@ -1571,6 +1577,8 @@
       autoCreateResource: false,
       onlyTemplate: false,
       isTree: false,
+      generateWeb: true,
+      generateServer: true,
       treeJson: "",
       fields: []
     }
@@ -1593,11 +1601,13 @@
     URL.revokeObjectURL(url)
   }
 
-  const importJson = (file) => {
+  const importJson = (file: File) => {
     const reader = new FileReader()
     reader.onload = (e) => {
       try {
-        form.value = JSON.parse(e.target.result)
+        const result = e.target?.result
+        if (typeof result !== 'string') throw new Error('Invalid file content')
+        form.value = JSON.parse(result) as AutoCodeForm
         form.value.generateServer = true
         form.value.generateWeb = true
         ElMessage.success('JSON 文件导入成功')
@@ -1632,7 +1642,7 @@
     }
   )
 
-  const canSelect = (fieldType,item) => {
+  const canSelect = (fieldType: string, item: string) => {
     if (fieldType === 'richtext') {
       return item !== 'LIKE';
     }

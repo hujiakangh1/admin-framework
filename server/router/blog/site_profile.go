@@ -10,10 +10,11 @@ type SiteProfileRouter struct{}
 
 func (r *SiteProfileRouter) InitSiteProfileRouter(privateGroup, publicGroup *gin.RouterGroup) {
 	api := v1.ApiGroupApp.BlogApiGroup.SiteProfileApi
-	private := privateGroup.Group("blog/site-profile").Use(middleware.OperationRecordWithoutBody())
-	private.GET("", api.GetAdmin)
-	private.PUT("", api.Save)
+	private := privateGroup.Group("blog/site-profile")
+	writes := private.Group("").Use(middleware.OperationRecordWithoutBody())
 	public := publicGroup.Group("public/site-profile")
-	public.Use(func(c *gin.Context) { c.Header("Cache-Control", "no-store"); c.Next() })
+	public.Use(noStore)
+	private.GET("", api.GetAdmin)
+	writes.PUT("", api.Save)
 	public.GET("", api.GetPublic)
 }

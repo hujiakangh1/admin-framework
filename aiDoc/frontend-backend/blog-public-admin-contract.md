@@ -12,7 +12,7 @@
 | `GET /public/cases/:slug` | 案例条目加 `painPoints, solution, technicalImplementation, resultMetrics, technologyStack, publishedAt` |
 | `GET /public/site-profile` | `brandName, roleDescription, heroTitle, heroSummary, avatarUrl, brandLogoUrl, capabilities, biography, professionalFocus, collaborationApproach, contactChannels` |
 
-公开 DTO 不包含数据库 ID、发布状态、创建/更新时间。联系渠道 `{ kind, label, value, isPublic }` 仅返回明确 `isPublic=true` 的条目；前端再次过滤。资料未初始化时返回空资料，不由匿名 GET 创建记录。
+公开 DTO 不包含数据库 ID、发布状态、创建/更新时间。联系渠道 `{ kind, label, value, isPublic }` 仅返回明确 `isPublic=true` 的条目；前端再次过滤。资料未初始化时使用统一不存在响应，不由匿名 GET 创建记录；初始化命令或后台资料读取负责建立单例。
 
 文章与案例查询在 SQL 中限制 `status=published`，自动排除软删除。不存在、草稿、下线、删除详情均返回 HTTP 200 和 `{ code: 7, data: {}, msg: '内容不存在' }`；前端在原链接中呈现统一公开 404。其他公开错误不返回数据库信息。
 

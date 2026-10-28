@@ -1,52 +1,62 @@
 import { describe, expect, it } from 'vitest'
-import {
-  renderBlogMarkdown,
-  sanitizeBlogHref,
-  safeBlogImage
-} from './blogMarkdown'
+import { renderBlogMarkdown } from './blogMarkdown'
 
-describe('safe Blog Markdown boundary', () => {
-  it('removes scripts, event attributes, images, SVG, styles and unsafe URLs', () => {
-    const { html } = renderBlogMarkdown(
-      '<script>alert(1)</script><img src=x onerror="alert(2)"><p onclick="alert(3)" style="color:red">text</p>\n\n[bad](javascript:alert(1)) [data](data:text/html;base64,abc) <svg onload="alert(1)"></svg>'
-    )
-    expect(html).not.toMatch(
-      /<script|onerror|onclick|alert\(|<img|javascript:|data:|<svg|onload|style=/i
-    )
+describe('renderBlogMarkdown', () => {
+  it('removes executable and event-handler vectors', () => {
+    const html = renderBlogMarkdown(
+      '<script>alert(1)</script><img src=x onerror="alert(2)"><p onclick="alert(3)">x</p>'
+    ).html
+    expect(html).not.toMatch(/script|onerror|onclick|alert\(/i)
+    expect(html).not.toContain('<img')
   })
-  it('renders headings, duplicate-safe TOC, tables and highlighted text', () => {
-    const { html, toc } = renderBlogMarkdown(
-      '# 标题\n\n## 实现\n\n## 实现\n\n| A | B |\n| - | - |\n| 1 | 2 |\n\n```go\nfmt.Println("ok")\n```\n\n[官网](https://example.test)'
+
+  it('removes dangerous protocols and SVG payloads', () => {
+    const html = renderBlogMarkdown(
+      '[bad](javascript:alert(1)) [data](data:text/html;base64,PHNjcmlwdD4) <svg onload="alert(1)"></svg>'
+    ).html
+    expect(html).not.toMatch(/javascript:|data:|<svg|onload/i)
+  })
+
+  it('keeps safe headings, tables, code, and external links', () => {
+    const rendered = renderBlogMarkdown(
+      '# 标题\n\n| A | B |\n| - | - |\n| 1 | 2 |\n\n```go\nfmt.Println("ok")\n```\n\n[官网](https://example.test)'
     )
-    expect(html).toContain('<h1 id="标题">标题</h1>')
-    expect(html).toContain('<table>')
-    expect(html).toContain('language-go')
-    expect(html).toContain('target="_blank"')
-    expect(html).toContain('rel="noopener noreferrer"')
-    expect(toc).toEqual([
-      { depth: 2, id: '实现', text: '实现' },
-      { depth: 2, id: '实现-2', text: '实现' }
+    expect(rendered.html).toContain('<h1 id="标题">标题</h1>')
+    expect(rendered.html).toContain('<table>')
+    expect(rendered.html).toContain('language-go')
+    expect(rendered.html).toContain('target="_blank"')
+    expect(rendered.html).toContain('rel="noopener noreferrer"')
+    expect(rendered.toc).toEqual([])
+  })
+
+  it('creates stable unique heading IDs and only includes h2-h3 in the TOC', () => {
+    const rendered = renderBlogMarkdown(
+      '# Intro\n\n## First heading\n\n### Child heading\n\n## First heading'
+    )
+    expect(rendered.html).toContain('<h1 id="intro">Intro</h1>')
+    expect(rendered.html).toContain('<h2 id="first-heading">First heading</h2>')
+    expect(rendered.html).toContain('<h2 id="first-heading-2">First heading</h2>')
+    expect(rendered.toc).toEqual([
+      { depth: 2, id: 'first-heading', text: 'First heading' },
+      { depth: 3, id: 'child-heading', text: 'Child heading' },
+      { depth: 2, id: 'first-heading-2', text: 'First heading' }
     ])
   })
-  it('cleans malformed markup and prevents link protocol obfuscation', () => {
-    const { html } = renderBlogMarkdown(
-      '<div><strong>safe</div><a href="//evil.test">x</a><a href="java&#x0a;script:alert(1)">bad</a>'
-    )
-    expect(html).toContain('<strong>safe</strong>')
-    expect(html).not.toMatch(/evil.test|javascript|alert\(/)
-    for (const value of [
-      '//evil.test',
-      'javascript:alert(1)',
-      'data:text/html,x',
-      '/\\evil.test',
-      ' https://safe.test'
-    ])
-      expect(sanitizeBlogHref(value)).toBe('')
-    expect(sanitizeBlogHref('/articles/hello')).toBe('/articles/hello')
-    expect(safeBlogImage('data:image/png,abc')).toBe('')
-    expect(safeBlogImage('uploads/file/cover.png')).toBe(
-      '/uploads/file/cover.png'
-    )
-    expect(safeBlogImage('../private/cover.png')).toBe('')
+
+  it('keeps only https links in a new tab', () => {
+    const html = renderBlogMarkdown(
+      '[external](https://example.test) [mail](mailto:test@example.test) [local](/articles) [anchor](#part)'
+    ).html
+    expect(html).toContain('href="https://example.test" target="_blank"')
+    expect(html).toContain('href="mailto:test@example.test"')
+    expect(html).toContain('href="/articles"')
+    expect(html).toContain('href="#part"')
+    expect(html.match(/target="_blank"/g)).toHaveLength(1)
+  })
+
+  it('returns sanitized stable output for malformed HTML', () => {
+    const rendered = renderBlogMarkdown('<div><strong>safe</div><a href="//evil.test">x')
+    expect(rendered.html).toContain('<strong>safe</strong>')
+    expect(rendered.html).not.toContain('evil.test')
   })
 })

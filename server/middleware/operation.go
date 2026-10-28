@@ -29,21 +29,10 @@ func init() {
 }
 
 func OperationRecord() gin.HandlerFunc {
-	return operationRecord(false)
-}
-
-// OperationRecordWithoutBody retains audit metadata for credential-bearing APIs.
-func OperationRecordWithoutBody() gin.HandlerFunc {
-	return operationRecord(true)
-}
-
-func operationRecord(omitBody bool) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		var body []byte
 		var userId int
-		if omitBody {
-			body = nil
-		} else if c.Request.Method != http.MethodGet {
+		if c.Request.Method != http.MethodGet {
 			var err error
 			body, err = io.ReadAll(c.Request.Body)
 			if err != nil {
@@ -84,9 +73,7 @@ func operationRecord(omitBody bool) gin.HandlerFunc {
 		}
 
 		// 上传文件时候 中间件日志进行裁断操作
-		if omitBody {
-			record.Body = "[敏感内容不记录]"
-		} else if strings.Contains(c.GetHeader("Content-Type"), "multipart/form-data") {
+		if strings.Contains(c.GetHeader("Content-Type"), "multipart/form-data") {
 			record.Body = "[文件]"
 		} else {
 			if len(body) > bufferSize {
@@ -99,7 +86,6 @@ func operationRecord(omitBody bool) gin.HandlerFunc {
 		writer := responseBodyWriter{
 			ResponseWriter: c.Writer,
 			body:           &bytes.Buffer{},
-			omitBody:       omitBody,
 		}
 		c.Writer = writer
 		now := time.Now()
@@ -111,10 +97,6 @@ func operationRecord(omitBody bool) gin.HandlerFunc {
 		record.Status = c.Writer.Status()
 		record.Latency = latency
 		record.Resp = writer.body.String()
-		if omitBody {
-			record.Resp = "[敏感内容不记录]"
-			record.ErrorMessage = ""
-		}
 
 		if strings.Contains(c.Writer.Header().Get("Pragma"), "public") ||
 			strings.Contains(c.Writer.Header().Get("Expires"), "0") ||
@@ -136,7 +118,51 @@ func operationRecord(omitBody bool) gin.HandlerFunc {
 			}
 			return
 		}
-		if err := global.GVA_DB.Create(&record).Error; err != nil {
+		if err := global.GVA_DB.Create(&record).Error; err != nil && global.GVA_LOG != nil {
+			global.GVA_LOG.Error("create operation record error:", zap.Error(err))
+		}
+	}
+}
+
+func OperationRecordWithoutBody() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		var userId int
+		claims, _ := utils.GetClaims(c)
+		if claims != nil && claims.BaseClaims.ID != 0 {
+			userId = int(claims.BaseClaims.ID)
+		} else {
+			id, err := strconv.Atoi(c.Request.Header.Get("x-user-id"))
+			if err != nil {
+				userId = 0
+			}
+			userId = id
+		}
+
+		record := system.SysOperationRecord{
+			Ip:     c.ClientIP(),
+			Method: c.Request.Method,
+			Path:   c.Request.URL.Path,
+			Agent:  c.Request.UserAgent(),
+			Body:   "[敏感内容不记录]",
+			Resp:   "[敏感内容不记录]",
+			UserID: userId,
+		}
+		now := time.Now()
+
+		c.Next()
+
+		if len(c.Errors.ByType(gin.ErrorTypePrivate)) > 0 {
+			record.ErrorMessage = "[敏感内容不记录]"
+		}
+		record.Status = c.Writer.Status()
+		record.Latency = time.Since(now)
+		if global.GVA_DB == nil {
+			if global.GVA_LOG != nil {
+				global.GVA_LOG.Error("operation audit unavailable: database is not initialized")
+			}
+			return
+		}
+		if err := global.GVA_DB.Create(&record).Error; err != nil && global.GVA_LOG != nil {
 			global.GVA_LOG.Error("create operation record error:", zap.Error(err))
 		}
 	}
@@ -144,13 +170,10 @@ func operationRecord(omitBody bool) gin.HandlerFunc {
 
 type responseBodyWriter struct {
 	gin.ResponseWriter
-	body     *bytes.Buffer
-	omitBody bool
+	body *bytes.Buffer
 }
 
 func (r responseBodyWriter) Write(b []byte) (int, error) {
-	if !r.omitBody {
-		r.body.Write(b)
-	}
+	r.body.Write(b)
 	return r.ResponseWriter.Write(b)
 }

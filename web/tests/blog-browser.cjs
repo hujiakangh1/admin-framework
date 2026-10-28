@@ -396,6 +396,9 @@ async function main() {
     const preview = page.locator('.blog-contact-preview')
     assert.equal(await preview.getByText('public@example.test').count(), 1)
     assert.equal(await preview.getByText('private@example.test').count(), 0)
+    await page.goto(base + '/layout/no-such-page')
+    await page.getByText('页面被神秘力量吸走了', { exact: true }).waitFor()
+    assert.equal(new URL(page.url()).pathname, '/layout/404')
     assert.deepEqual(errors, [])
     console.log(
       'PASS: public desktop/mobile, no anonymous admin bootstrap, missing/error/retry, safe Markdown, authenticated editor preview/save/publish/offline, case draft, contact privacy.'

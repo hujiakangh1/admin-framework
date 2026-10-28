@@ -8,8 +8,13 @@ type RouterGroup struct {
 	SiteProfileRouter
 }
 
-func (r *RouterGroup) InitBlogRouter(private, public *gin.RouterGroup) {
-	r.InitArticleRouter(private, public)
-	r.InitCaseStudyRouter(private, public)
-	r.InitSiteProfileRouter(private, public)
+func noStore(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	c.Next()
+}
+
+func (r *RouterGroup) InitBlogRouter(privateGroup, publicGroup *gin.RouterGroup) {
+	r.ArticleRouter.InitArticleRouter(privateGroup, publicGroup)
+	r.CaseStudyRouter.InitCaseStudyRouter(privateGroup, publicGroup)
+	r.SiteProfileRouter.InitSiteProfileRouter(privateGroup, publicGroup)
 }

@@ -13,7 +13,10 @@
     <el-button type="primary" icon="crop"> 裁剪上传</el-button>
   </el-upload>
 
-  <el-dialog v-model="dialogVisible" title="图片裁剪" width="1200px" append-to-body @close="dialogVisible = false" :close-on-click-modal="false" draggable>
+  <el-dialog
+    v-model="dialogVisible" title="图片裁剪" width="1200px" append-to-body
+    @close="dialogVisible = false" :close-on-click-modal="false" draggable
+  >
     <div class="flex gap-[30px] h-[600px]">
       <!-- 左侧编辑区 -->
       <div class="flex flex-col flex-1">
@@ -65,7 +68,10 @@
                :style="{'width': previews.w + 'px', 'height': previews.h + 'px'}"
           >
             <div class="w-full h-full relative overflow-hidden">
-              <img :src="previews.url" :style="previews.img" alt="" class="max-w-none absolute transition-all duration-300 ease-in-out image-render-pixelated origin-[0_0]" />
+              <img
+                :src="previews.url" :style="previews.img" alt=""
+                class="max-w-none absolute transition-all duration-300 ease-in-out image-render-pixelated origin-[0_0]"
+              />
             </div>
           </div>
         </div>

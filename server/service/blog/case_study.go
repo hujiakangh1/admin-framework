@@ -3,192 +3,295 @@ package blog
 import (
 	"encoding/json"
 	"errors"
-	model "github.com/flipped-aurora/gin-vue-admin/server/model/blog"
-	req "github.com/flipped-aurora/gin-vue-admin/server/model/blog/request"
-	res "github.com/flipped-aurora/gin-vue-admin/server/model/blog/response"
-	common "github.com/flipped-aurora/gin-vue-admin/server/model/common/response"
-	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 	"strings"
 	"time"
+
+	blog "github.com/flipped-aurora/gin-vue-admin/server/model/blog"
+	blogReq "github.com/flipped-aurora/gin-vue-admin/server/model/blog/request"
+	blogRes "github.com/flipped-aurora/gin-vue-admin/server/model/blog/response"
+	commonRes "github.com/flipped-aurora/gin-vue-admin/server/model/common/response"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
+
+var errInvalidTechnologyStack = errors.New("技术栈必须是字符串数组")
 
 type CaseStudyService struct{ db *gorm.DB }
 
-func NewCaseStudyService(db *gorm.DB) *CaseStudyService { return &CaseStudyService{db: db} }
-func caseSummary(a model.CaseStudy) res.PublicCaseSummary {
-	return res.PublicCaseSummary{Title: a.Title, Slug: a.Slug, Scenario: a.Scenario, ResultSummary: a.ResultSummary, CoverImageURL: a.CoverImageURL, Featured: a.Featured}
+func NewCaseStudyService(db *gorm.DB) *CaseStudyService {
+	return &CaseStudyService{db: db}
 }
-func caseDetail(a model.CaseStudy) (res.PublicCaseDetail, error) {
-	stack, err := decodeStrings(a.TechnologyStackJSON)
-	return res.PublicCaseDetail{PublicCaseSummary: caseSummary(a), PainPoints: string(a.PainPoints), Solution: string(a.Solution), TechnicalImplementation: string(a.TechnicalImplementation), ResultMetrics: string(a.ResultMetrics), TechnologyStack: stack, PublishedAt: a.PublishedAt}, err
-}
-func caseAdmin(a model.CaseStudy) (res.AdminCaseStudy, error) {
-	detail, err := caseDetail(a)
-	return res.AdminCaseStudy{PublicCaseDetail: detail, ID: a.ID, Status: a.Status, SortOrder: a.SortOrder, CreatedAt: a.CreatedAt, UpdatedAt: a.UpdatedAt}, err
-}
-func validateCase(a model.CaseStudy) error {
-	return required("发布案例缺少：", "标题", a.Title, "Slug", a.Slug, "行业/场景", a.Scenario, "背景与痛点", string(a.PainPoints), "解决方案", string(a.Solution), "成果指标", string(a.ResultMetrics))
-}
-func (s *CaseStudyService) Save(input req.SaveCaseStudyReq) (res.AdminCaseStudy, error) {
-	var entity model.CaseStudy
-	slug, err := ValidateSlug(input.Slug)
+
+func (s *CaseStudyService) Save(req blogReq.SaveCaseStudyReq) (blogRes.AdminCaseStudy, error) {
+	slug, err := ValidateSlug(req.Slug)
 	if err != nil {
-		return res.AdminCaseStudy{}, err
+		return blogRes.AdminCaseStudy{}, err
 	}
-	stack, err := stringArray(input.TechnologyStack, 20)
+	technologyStackJSON, err := marshalTechnologyStack(req.TechnologyStack)
 	if err != nil {
-		return res.AdminCaseStudy{}, invalid("技术栈必须是字符串数组，最多 20 项且不能为空")
+		return blogRes.AdminCaseStudy{}, err
 	}
-	encoded, _ := json.Marshal(stack)
-	for _, field := range []struct {
-		value string
-		max   int
-		label string
-	}{{input.Title, 200, "标题"}, {input.Scenario, 300, "场景"}, {input.ResultSummary, 1000, "成果摘要"}, {input.PainPoints, 100000, "痛点"}, {input.Solution, 100000, "解决方案"}, {input.TechnicalImplementation, 100000, "技术实现"}, {input.ResultMetrics, 100000, "成果"}} {
-		if err = bounded(field.value, field.max, field.label); err != nil {
-			return res.AdminCaseStudy{}, err
-		}
+	if err := validateMedia(s.db, strings.TrimSpace(req.CoverImageURL)); err != nil {
+		return blogRes.AdminCaseStudy{}, err
 	}
-	if err = validateMedia(s.db, input.CoverImageURL); err != nil {
-		return res.AdminCaseStudy{}, err
-	}
+
+	var caseStudy blog.CaseStudy
 	err = s.db.Transaction(func(tx *gorm.DB) error {
-		if input.ID != 0 {
-			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&entity, input.ID).Error; err != nil {
+		if req.ID == 0 {
+			caseStudy = blog.CaseStudy{Status: blog.PublicationStatusDraft}
+			if err := tx.Create(&caseStudy).Error; err != nil {
 				return err
 			}
-			if entity.PublishedAt != nil && entity.Slug != slug {
-				return invalid("已发布内容不能修改 slug")
-			}
-			if err := ReplaceReservation(tx, entity.Slug, slug, "case", entity.ID); err != nil {
+			if err := ReserveSlug(tx, slug, "case", caseStudy.ID); err != nil {
 				return err
 			}
-		}
-		entity.Title = strings.TrimSpace(input.Title)
-		entity.Slug = slug
-		entity.Scenario = strings.TrimSpace(input.Scenario)
-		entity.ResultSummary = strings.TrimSpace(input.ResultSummary)
-		entity.PainPoints = model.LongText(input.PainPoints)
-		entity.Solution = model.LongText(input.Solution)
-		entity.TechnicalImplementation = model.LongText(input.TechnicalImplementation)
-		entity.ResultMetrics = model.LongText(input.ResultMetrics)
-		entity.TechnologyStackJSON = model.LongText(encoded)
-		entity.CoverImageURL = input.CoverImageURL
-		entity.SortOrder = input.SortOrder
-		entity.Featured = input.Featured
-		if input.ID == 0 {
-			entity.Status = model.PublicationStatusDraft
-			if err := ReserveSlug(tx, slug, "case", 0); err != nil {
+		} else {
+			if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&caseStudy, req.ID).Error; err != nil {
 				return err
 			}
-			if err := tx.Create(&entity).Error; err != nil {
-				return err
+			if caseStudy.PublishedAt != nil && caseStudy.Slug != slug {
+				return errors.New("已发布内容不能修改 slug")
 			}
-			return tx.Model(&model.SlugReservation{}).Where("slug = ? AND resource_type = ? AND resource_id = ?", slug, "case", 0).Update("resource_id", entity.ID).Error
-		}
-		if entity.Status == model.PublicationStatusPublished {
-			if err := validateCase(entity); err != nil {
+			if err := ReplaceReservation(tx, caseStudy.Slug, slug, "case", caseStudy.ID); err != nil {
 				return err
 			}
 		}
-		return tx.Save(&entity).Error
+
+		caseStudy.Title = strings.TrimSpace(req.Title)
+		caseStudy.Slug = slug
+		caseStudy.Scenario = strings.TrimSpace(req.Scenario)
+		caseStudy.ResultSummary = strings.TrimSpace(req.ResultSummary)
+		caseStudy.PainPoints = blog.LongText(req.PainPoints)
+		caseStudy.Solution = blog.LongText(req.Solution)
+		caseStudy.TechnicalImplementation = blog.LongText(req.TechnicalImplementation)
+		caseStudy.ResultMetrics = blog.LongText(req.ResultMetrics)
+		caseStudy.TechnologyStackJSON = blog.LongText(technologyStackJSON)
+		caseStudy.CoverImageURL = strings.TrimSpace(req.CoverImageURL)
+		caseStudy.SortOrder = req.SortOrder
+		caseStudy.Featured = req.Featured
+		if caseStudy.Status == blog.PublicationStatusPublished {
+			if err := required("发布案例缺少：", "标题", caseStudy.Title, "Slug", caseStudy.Slug, "行业/场景", caseStudy.Scenario, "背景与痛点", string(caseStudy.PainPoints), "解决方案", string(caseStudy.Solution), "成果指标", string(caseStudy.ResultMetrics)); err != nil {
+				return err
+			}
+		}
+		return tx.Save(&caseStudy).Error
 	})
 	if err != nil {
-		return res.AdminCaseStudy{}, err
+		return blogRes.AdminCaseStudy{}, err
 	}
-	return caseAdmin(entity)
+	return toAdminCaseStudy(caseStudy)
 }
-func (s *CaseStudyService) FindAdminByID(id uint) (res.AdminCaseStudy, error) {
-	var a model.CaseStudy
-	if err := s.db.First(&a, id).Error; err != nil {
-		return res.AdminCaseStudy{}, err
-	}
-	return caseAdmin(a)
-}
+
 func (s *CaseStudyService) Delete(id uint) error {
-	result := s.db.Delete(&model.CaseStudy{}, id)
-	if result.Error == nil && result.RowsAffected == 0 {
-		return gorm.ErrRecordNotFound
+	return s.db.Delete(&blog.CaseStudy{}, id).Error
+}
+
+func (s *CaseStudyService) FindAdminByID(id uint) (blogRes.AdminCaseStudy, error) {
+	var caseStudy blog.CaseStudy
+	if err := s.db.First(&caseStudy, id).Error; err != nil {
+		return blogRes.AdminCaseStudy{}, err
 	}
-	return result.Error
+	return toAdminCaseStudy(caseStudy)
 }
-func (s *CaseStudyService) Publish(id uint, at *time.Time) error {
-	return s.db.Transaction(func(tx *gorm.DB) error {
-		var a model.CaseStudy
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&a, id).Error; err != nil {
-			return err
-		}
-		if err := validateCase(a); err != nil {
-			return err
-		}
-		if _, err := decodeStrings(a.TechnologyStackJSON); err != nil {
-			return err
-		}
-		return tx.Model(&a).Updates(map[string]interface{}{"status": model.PublicationStatusPublished, "published_at": publicationTime(at)}).Error
-	})
-}
-func (s *CaseStudyService) Offline(id uint) error {
-	result := s.db.Model(&model.CaseStudy{}).Where("id = ?", id).Update("status", model.PublicationStatusDraft)
-	if result.Error == nil && result.RowsAffected == 0 {
-		var a model.CaseStudy
-		return s.db.First(&a, id).Error
+
+func (s *CaseStudyService) ListAdmin(req blogReq.AdminListReq) (commonRes.PageResult, error) {
+	query := s.db.Model(&blog.CaseStudy{})
+	if req.Status != "" {
+		query = query.Where("status = ?", req.Status)
 	}
-	return result.Error
+
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return commonRes.PageResult{}, err
+	}
+	var caseStudies []blog.CaseStudy
+	if err := query.Order("id DESC").Scopes(req.Paginate()).Find(&caseStudies).Error; err != nil {
+		return commonRes.PageResult{}, err
+	}
+	list := make([]blogRes.AdminCaseStudy, len(caseStudies))
+	for i := range caseStudies {
+		mapped, err := toAdminCaseStudy(caseStudies[i])
+		if err != nil {
+			return commonRes.PageResult{}, err
+		}
+		list[i] = mapped
+	}
+	return commonRes.PageResult{List: list, Total: total, Page: req.Page, PageSize: req.PageSize}, nil
 }
-func (s *CaseStudyService) FindPublicBySlug(slug string) (res.PublicCaseDetail, error) {
-	var a model.CaseStudy
-	err := s.db.Where("slug = ? AND status = ?", slug, model.PublicationStatusPublished).First(&a).Error
+
+func (s *CaseStudyService) ListPublic(req blogReq.PublicListReq) (commonRes.PageResult, error) {
+	query := s.db.Model(&blog.CaseStudy{}).
+		Where("status = ?", blog.PublicationStatusPublished).
+		Order("sort_order ASC").
+		Order("published_at DESC").
+		Order("id DESC")
+	if req.Featured != nil {
+		query = query.Where("featured = ?", *req.Featured)
+	}
+
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return commonRes.PageResult{}, err
+	}
+	var caseStudies []blog.CaseStudy
+	if err := query.Select("title", "slug", "scenario", "result_summary", "cover_image_url", "featured").
+		Scopes(req.Paginate()).Find(&caseStudies).Error; err != nil {
+		return commonRes.PageResult{}, err
+	}
+	list := make([]blogRes.PublicCaseSummary, len(caseStudies))
+	for i := range caseStudies {
+		list[i] = toPublicCaseSummary(caseStudies[i])
+	}
+	return commonRes.PageResult{List: list, Total: total, Page: req.Page, PageSize: req.PageSize}, nil
+}
+
+func (s *CaseStudyService) FindPublicBySlug(slug string) (blogRes.PublicCaseDetail, error) {
+	var caseStudy blog.CaseStudy
+	err := s.db.Select(
+		"title", "slug", "scenario", "result_summary", "pain_points", "solution",
+		"technical_implementation", "result_metrics", "technology_stack_json", "cover_image_url",
+		"featured", "published_at",
+	).Where("slug = ? AND status = ?", slug, blog.PublicationStatusPublished).First(&caseStudy).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		err = ErrPublicContentNotFound
+		return blogRes.PublicCaseDetail{}, ErrPublicContentNotFound
 	}
 	if err != nil {
-		return res.PublicCaseDetail{}, err
+		return blogRes.PublicCaseDetail{}, err
 	}
-	return caseDetail(a)
+	return toPublicCaseDetail(caseStudy)
 }
-func (s *CaseStudyService) ListPublic(input req.PublicListReq) (common.PageResult, error) {
-	page, size := pagination(input.Page, input.PageSize)
-	db := s.db.Model(&model.CaseStudy{}).Where("status = ?", model.PublicationStatusPublished)
-	if input.Featured != nil && *input.Featured {
-		db = db.Where("featured = ?", true)
-	}
-	var total int64
-	if err := db.Count(&total).Error; err != nil {
-		return common.PageResult{}, err
-	}
-	rows := []model.CaseStudy{}
-	err := db.Select("id", "title", "slug", "scenario", "result_summary", "cover_image_url", "featured", "sort_order", "published_at").Order("sort_order ASC").Order("published_at DESC").Order("id DESC").Offset((page - 1) * size).Limit(size).Find(&rows).Error
-	result := []res.PublicCaseSummary{}
-	for _, row := range rows {
-		result = append(result, caseSummary(row))
-	}
-	return common.PageResult{List: result, Total: total, Page: page, PageSize: size}, err
+
+func (s *CaseStudyService) Publish(id uint, publishedAt *time.Time) error {
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		var caseStudy blog.CaseStudy
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&caseStudy, id).Error; err != nil {
+			return err
+		}
+		for _, field := range []struct {
+			value string
+			label string
+		}{
+			{caseStudy.Title, "标题"},
+			{caseStudy.Slug, "链接标识"},
+			{caseStudy.Scenario, "场景"},
+			{string(caseStudy.PainPoints), "痛点"},
+			{string(caseStudy.Solution), "解决方案"},
+			{string(caseStudy.ResultMetrics), "成果指标"},
+		} {
+			if strings.TrimSpace(field.value) == "" {
+				return errors.New("发布案例缺少：" + field.label)
+			}
+		}
+		at := time.Now().UTC()
+		if publishedAt != nil {
+			at = publishedAt.UTC()
+		}
+		return tx.Model(&caseStudy).Updates(map[string]interface{}{
+			"status":       blog.PublicationStatusPublished,
+			"published_at": at,
+		}).Error
+	})
 }
-func (s *CaseStudyService) ListAdmin(input req.AdminListReq) (common.PageResult, error) {
-	page, size := pagination(input.Page, input.PageSize)
-	db := s.db.Model(&model.CaseStudy{})
-	if input.Status != "" {
-		if input.Status != "draft" && input.Status != "published" {
-			return common.PageResult{}, invalid("内容状态无效")
+
+func (s *CaseStudyService) Offline(id uint) error {
+	return s.db.Model(&blog.CaseStudy{}).Where("id = ?", id).Update("status", blog.PublicationStatusDraft).Error
+}
+
+func marshalTechnologyStack(stack []string) (string, error) {
+	normalized, err := normalizeTechnologyStack(stack)
+	if err != nil {
+		return "", err
+	}
+	encoded, err := json.Marshal(normalized)
+	if err != nil {
+		return "", err
+	}
+	return string(encoded), nil
+}
+
+func normalizeTechnologyStack(stack []string) ([]string, error) {
+	if len(stack) > 20 {
+		return nil, errInvalidTechnologyStack
+	}
+
+	normalized := make([]string, 0, len(stack))
+	seen := make(map[string]struct{}, len(stack))
+	for _, technology := range stack {
+		technology = strings.TrimSpace(technology)
+		if technology == "" {
+			return nil, errInvalidTechnologyStack
 		}
-		db = db.Where("status = ?", input.Status)
-	}
-	var total int64
-	if err := db.Count(&total).Error; err != nil {
-		return common.PageResult{}, err
-	}
-	rows := []model.CaseStudy{}
-	if err := db.Order("sort_order ASC").Order("id DESC").Offset((page - 1) * size).Limit(size).Find(&rows).Error; err != nil {
-		return common.PageResult{}, err
-	}
-	result := []res.AdminCaseStudy{}
-	for _, row := range rows {
-		mapped, err := caseAdmin(row)
-		if err != nil {
-			return common.PageResult{}, err
+		if _, exists := seen[technology]; exists {
+			continue
 		}
-		result = append(result, mapped)
+		seen[technology] = struct{}{}
+		normalized = append(normalized, technology)
 	}
-	return common.PageResult{List: result, Total: total, Page: page, PageSize: size}, nil
+	return normalized, nil
+}
+
+func decodeTechnologyStack(encoded string) ([]string, error) {
+	var rawStack []json.RawMessage
+	if err := json.Unmarshal([]byte(encoded), &rawStack); err != nil || rawStack == nil {
+		return nil, errInvalidTechnologyStack
+	}
+
+	stack := make([]string, len(rawStack))
+	for i, rawTechnology := range rawStack {
+		if string(rawTechnology) == "null" || json.Unmarshal(rawTechnology, &stack[i]) != nil {
+			return nil, errInvalidTechnologyStack
+		}
+	}
+	normalized, err := normalizeTechnologyStack(stack)
+	if err != nil || len(normalized) != len(stack) {
+		return nil, errInvalidTechnologyStack
+	}
+	for i := range stack {
+		if normalized[i] != stack[i] {
+			return nil, errInvalidTechnologyStack
+		}
+	}
+	return stack, nil
+}
+
+func toPublicCaseSummary(caseStudy blog.CaseStudy) blogRes.PublicCaseSummary {
+	return blogRes.PublicCaseSummary{
+		Title:         caseStudy.Title,
+		Slug:          caseStudy.Slug,
+		Scenario:      caseStudy.Scenario,
+		ResultSummary: caseStudy.ResultSummary,
+		CoverImageURL: caseStudy.CoverImageURL,
+		Featured:      caseStudy.Featured,
+	}
+}
+
+func toPublicCaseDetail(caseStudy blog.CaseStudy) (blogRes.PublicCaseDetail, error) {
+	technologyStack, err := decodeTechnologyStack(string(caseStudy.TechnologyStackJSON))
+	if err != nil {
+		return blogRes.PublicCaseDetail{}, err
+	}
+	return blogRes.PublicCaseDetail{
+		PublicCaseSummary:       toPublicCaseSummary(caseStudy),
+		PainPoints:              string(caseStudy.PainPoints),
+		Solution:                string(caseStudy.Solution),
+		TechnicalImplementation: string(caseStudy.TechnicalImplementation),
+		ResultMetrics:           string(caseStudy.ResultMetrics),
+		TechnologyStack:         technologyStack,
+		PublishedAt:             caseStudy.PublishedAt,
+	}, nil
+}
+
+func toAdminCaseStudy(caseStudy blog.CaseStudy) (blogRes.AdminCaseStudy, error) {
+	public, err := toPublicCaseDetail(caseStudy)
+	if err != nil {
+		return blogRes.AdminCaseStudy{}, err
+	}
+	return blogRes.AdminCaseStudy{
+		PublicCaseDetail: public,
+		ID:               caseStudy.ID,
+		Status:           caseStudy.Status,
+		SortOrder:        caseStudy.SortOrder,
+		CreatedAt:        caseStudy.CreatedAt,
+		UpdatedAt:        caseStudy.UpdatedAt,
+	}, nil
 }

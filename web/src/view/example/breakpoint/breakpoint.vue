@@ -11,7 +11,7 @@
               v-show="false"
               id="file"
               ref="FileInput"
-              multiple="multiple"
+              multiple
               type="file"
               @change="choseFile"
             />
@@ -49,7 +49,8 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+import type { ApiResponse } from '@/types/api'
 import SparkMD5 from 'spark-md5'
 import {
   findFile,
@@ -64,23 +65,36 @@ defineOptions({
   name: 'BreakPoint'
 })
 
-const file = ref(null)
+interface UploadChunk {
+  key: number
+  formData: FormData
+}
+interface BreakpointFile {
+  ExaFileChunk?: Array<{ FileChunkNumber: number }>
+  IsFinish: boolean
+}
+type RemoveChunkPayload = { fileName: string; fileMd5: string; filePath: string }
+const removeChunkRequest = removeChunk as unknown as (
+  _data: RemoveChunkPayload
+) => ReturnType<typeof removeChunk>
+const file = ref<File | null>(null)
 const fileMd5 = ref('')
-const formDataList = ref([])
-const waitUpLoad = ref([])
+const formDataList = ref<UploadChunk[]>([])
+const waitUpLoad = ref<UploadChunk[]>([])
 const waitNum = ref(NaN)
 const limitFileSize = ref(false)
 const percentage = ref(0)
 const percentageFlage = ref(true)
 
 // 选中文件的函数
-const choseFile = async (e) => {
+const choseFile = async (e: Event) => {
   // 点击选择文件后取消 直接return
-  if (!e.target.files.length) {
+  const input = e.target
+  if (!(input instanceof HTMLInputElement) || !input.files?.length) {
     return
   }
   const fileR = new FileReader() // 创建一个reader用来读取文件流
-  const fileInput = e.target.files[0] // 获取当前文件
+  const fileInput = input.files[0] // 获取当前文件
   const maxSize = 5 * 1024 * 1024
   file.value = fileInput // file 丢全局方便后面用 可以改进为func传参形式
   percentage.value = 0
@@ -88,7 +102,8 @@ const choseFile = async (e) => {
     fileR.readAsArrayBuffer(file.value) // 把文件读成ArrayBuffer  主要为了保持跟后端的流一致
     fileR.onload = async (e) => {
       // 读成arrayBuffer的回调 e 为方法自带参数 相当于 dom的e 流存在e.target.result 中
-      const blob = e.target.result
+      const blob = e.target?.result
+      if (!(blob instanceof ArrayBuffer) || !file.value) return
       const spark = new SparkMD5.ArrayBuffer() // 创建md5制造工具 （md5用于检测文件一致性 这里不懂就打电话问我）
       spark.append(blob) // 文件流丢进工具
       fileMd5.value = spark.end() // 工具结束 产生一个a 总文件的md5
@@ -105,7 +120,7 @@ const choseFile = async (e) => {
         const formData = new window.FormData() // 创建FormData用于存储传给后端的信息
         formData.append('fileMd5', fileMd5.value) // 存储总文件的Md5 让后端知道自己是谁的切片
         formData.append('file', fileSlice) // 当前的切片
-        formData.append('chunkNumber', i) // 当前是第几片
+        formData.append('chunkNumber', String(i)) // 当前是第几片
         formData.append('fileName', file.value.name) // 当前文件的文件名 用于后端文件切片的命名  formData.appen 为 formData对象添加参数的方法
         formDataList.value.push({ key: i, formData }) // 把当前切片信息 自己是第几片 存入我们方才准备好的池子
         i++
@@ -115,7 +130,7 @@ const choseFile = async (e) => {
         fileMd5: fileMd5.value,
         chunkTotal: formDataList.value.length
       }
-      const res = await findFile(params)
+      const res = await findFile(params) as unknown as ApiResponse<{ file: BreakpointFile }>
       // 全部切完以后 发一个请求给后端 拉当前文件后台存储的切片信息 用于检测有多少上传成功的切片
       const finishList = res.data.file.ExaFileChunk // 上传成功的切片
       const IsFinish = res.data.file.IsFinish // 是否是同文件不同命 （文件md5相同 文件名不同 则默认是同一个文件但是不同文件名 此时后台数据库只需要拷贝一下数据库文件即可 不需要上传文件 即秒传功能）
@@ -159,13 +174,16 @@ const sliceFile = () => {
   waitUpLoad.value &&
   waitUpLoad.value.forEach((item) => {
     // 需要上传的切片
-    item.formData.append('chunkTotal', formDataList.value.length) // 切片总数携带给后台 总有用的
+    item.formData.append('chunkTotal', String(formDataList.value.length)) // 切片总数携带给后台 总有用的
     const fileR = new FileReader() // 功能同上
     const fileF = item.formData.get('file')
+    if (!(fileF instanceof Blob)) return
     fileR.readAsArrayBuffer(fileF)
     fileR.onload = (e) => {
       const spark = new SparkMD5.ArrayBuffer()
-      spark.append(e.target.result)
+      const result = e.target?.result
+      if (!(result instanceof ArrayBuffer)) return
+      spark.append(result)
       item.formData.append('chunkMd5', spark.end()) // 获取当前切片md5 后端用于验证切片完整性
       upLoadFileSlice(item)
     }
@@ -183,21 +201,21 @@ watch(
   }
 )
 
-const upLoadFileSlice = async (item) => {
+const upLoadFileSlice = async (item: UploadChunk) => {
   // 切片上传
   const fileRe = await breakpointContinue(item.formData)
   if (fileRe.code !== 0) {
     return
   }
   waitNum.value-- // 百分数增加
-  if (waitNum.value === 0) {
+  if (waitNum.value === 0 && file.value) {
     // 切片传完以后 合成文件
     const params = {
       fileName: file.value.name,
       fileMd5: fileMd5.value
     }
-    const res = await breakpointContinueFinish(params)
-    if (res.code === 0) {
+    const res = await breakpointContinueFinish(params) as unknown as ApiResponse<{ filePath: string }>
+    if (res.code === 0 && file.value) {
       // 合成文件过后 删除缓存切片
       const params = {
         fileName: file.value.name,
@@ -205,14 +223,14 @@ const upLoadFileSlice = async (item) => {
         filePath: res.data.filePath
       }
       ElMessage.success('上传成功')
-      await removeChunk(params)
+      await removeChunkRequest(params)
     }
   }
 }
 
-const FileInput = ref(null)
+const FileInput = ref<HTMLInputElement>()
 const inputChange = () => {
-  FileInput.value.dispatchEvent(new MouseEvent('click'))
+  FileInput.value?.dispatchEvent(new MouseEvent('click'))
 }
 </script>
 

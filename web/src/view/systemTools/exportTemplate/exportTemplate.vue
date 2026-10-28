@@ -29,7 +29,7 @@
             type="datetime"
             placeholder="开始日期"
             :disabled-date="
-              (time) =>
+              (time: Date) =>
                 searchInfo.endCreatedAt
                   ? time.getTime() > searchInfo.endCreatedAt.getTime()
                   : false
@@ -41,7 +41,7 @@
             type="datetime"
             placeholder="结束日期"
             :disabled-date="
-              (time) =>
+              (time: Date) =>
                 searchInfo.startCreatedAt
                   ? time.getTime() < searchInfo.startCreatedAt.getTime()
                   : false
@@ -504,7 +504,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import {
     createSysExportTemplate,
     deleteSysExportTemplate,
@@ -512,8 +512,27 @@
     updateSysExportTemplate,
     findSysExportTemplate,
     getSysExportTemplateList
-  } from '@/api/exportTemplate.js'
-  import { previewSQL } from '@/api/exportTemplate.js'
+  } from '@/api/exportTemplate'
+  import { previewSQL } from '@/api/exportTemplate'
+  import type { SysExportTemplate, ExportCondition, ExportJoin, ExportTemplateQuery } from '@/api/exportTemplate'
+  import type { FormInstance, FormRules } from 'element-plus'
+  import type { BusinessDatabase, DatabaseTable, DatabaseColumn } from '@/types/autoCode'
+
+  type PreviewValue = string | number | boolean | undefined
+  interface PreviewForm {
+    filterDeleted: boolean
+    order: string
+    limit: number
+    offset: number
+    [key: string]: PreviewValue
+  }
+  interface ExportAIResult {
+    name: string
+    tableName: string
+    templateID: string
+    templateInfo: Record<string, string>
+    joinTemplate: ExportJoin[]
+  }
 
   // 全量引入格式化工具 请按需保留
   import { formatDate } from '@/utils/format'
@@ -546,7 +565,7 @@ JOINS模式下不支持导入
 `
 
   // 自动化生成的字典（可能为空）以及字段
-  const formData = ref({
+  const formData = ref<SysExportTemplate>({
     name: '',
     tableName: '',
     dbName: '',
@@ -563,7 +582,7 @@ JOINS模式下不支持导入
   const activeName = ref('auto')
 
   const prompt = ref('')
-  const tables = ref([])
+  const tables = ref<string[]>([])
 
   const typeSearchOptions = ref([
     {
@@ -621,7 +640,7 @@ JOINS模式下不支持导入
   }
 
   // 验证规则
-  const rule = reactive({
+  const rule = reactive<FormRules>({
     name: [
       {
         required: true,
@@ -672,7 +691,7 @@ JOINS模式下不支持导入
     ]
   })
 
-  const searchRule = reactive({
+  const searchRule = reactive<FormRules>({
     createdAt: [
       {
         validator: (rule, value, callback) => {
@@ -704,29 +723,29 @@ JOINS模式下不支持导入
     ]
   })
 
-  const elFormRef = ref()
-  const elSearchFormRef = ref()
+  const elFormRef = ref<FormInstance>()
+  const elSearchFormRef = ref<FormInstance>()
 
   // =========== 表格控制部分 ===========
   const page = ref(1)
   const total = ref(0)
   const pageSize = ref(10)
-  const tableData = ref([])
-  const searchInfo = ref({})
+  const tableData = ref<SysExportTemplate[]>([])
+  const searchInfo = ref<Omit<ExportTemplateQuery, 'page' | 'pageSize'>>({})
 
-  const dbList = ref([])
-  const tableOptions = ref([])
+  const dbList = ref<BusinessDatabase[]>([])
+  const tableOptions = ref<DatabaseTable[]>([])
   const aiLoading = ref(false)
 
   const getTablesCloumn = async () => {
-    const tablesMap = {}
+    const tablesMap: Record<string, DatabaseColumn[]> = {}
     const promises = tables.value.map(async (item) => {
       const res = await getColumn({
         businessDB: formData.value.dbName,
         tableName: item
       })
       if (res.code === 0) {
-        tablesMap[item] = res.data.columns
+        tablesMap[item] = res.data.columns ?? []
       }
     })
     await Promise.all(promises)
@@ -750,7 +769,8 @@ JOINS模式下不支持导入
     })
     aiLoading.value = false
     if (aiRes.code === 0) {
-      const aiData = JSON.parse(aiRes.data)
+      if (typeof aiRes.data !== 'string') return
+      const aiData: ExportAIResult = JSON.parse(aiRes.data)
       formData.value.name = aiData.name
       formData.value.tableName = aiData.tableName
       formData.value.templateID = aiData.templateID
@@ -762,7 +782,7 @@ JOINS模式下不支持导入
   const getDbFunc = async () => {
     const res = await getDB()
     if (res.code === 0) {
-      dbList.value = res.data.dbList
+      dbList.value = res.data.dbList ?? []
     }
   }
 
@@ -778,12 +798,12 @@ JOINS模式下不支持导入
   const getTableFunc = async () => {
     const res = await getTable({ businessDB: formData.value.dbName })
     if (res.code === 0) {
-      tableOptions.value = res.data.tables
+      tableOptions.value = res.data.tables ?? []
     }
     formData.value.tableName = ''
   }
   getTableFunc()
-  const getColumnFunc = async (aiFLag) => {
+  const getColumnFunc = async (aiFLag: boolean) => {
     if (!formData.value.tableName) {
       ElMessage({
         type: 'error',
@@ -804,7 +824,11 @@ JOINS模式下不支持导入
           mode: 'exportCompletion'
         })
         if (aiRes.code === 0) {
-          const aiData = JSON.parse(aiRes.data)
+          if (typeof aiRes.data !== 'string') {
+            aiLoading.value = false
+            return
+          }
+          const aiData: ExportAIResult = JSON.parse(aiRes.data)
           aiLoading.value = false
           formData.value.templateInfo = JSON.stringify(
             aiData.templateInfo,
@@ -819,8 +843,9 @@ JOINS模式下不支持导入
       }
 
       // 把返回值的data.columns做尊换，制作一组JSON数据，columnName做key，columnComment做value
-      const templateInfo = {}
-      res.data.columns.forEach((item) => {
+      const templateInfo: Record<string, string> = {}
+      const columns = res.data.columns ?? []
+      columns.forEach((item) => {
         templateInfo[item.columnName] = item.columnComment || item.columnName
       })
       formData.value.templateInfo = JSON.stringify(templateInfo, null, 2)
@@ -844,13 +869,13 @@ JOINS模式下不支持导入
   }
 
   // 分页
-  const handleSizeChange = (val) => {
+  const handleSizeChange = (val: number) => {
     pageSize.value = val
     getTableData()
   }
 
   // 修改页面容量
-  const handleCurrentChange = (val) => {
+  const handleCurrentChange = (val: number) => {
     page.value = val
     getTableData()
   }
@@ -881,14 +906,14 @@ JOINS模式下不支持导入
   setOptions()
 
   // 多选数据
-  const multipleSelection = ref([])
+  const multipleSelection = ref<SysExportTemplate[]>([])
   // 多选
-  const handleSelectionChange = (val) => {
+  const handleSelectionChange = (val: SysExportTemplate[]) => {
     multipleSelection.value = val
   }
 
   // 删除行
-  const deleteRow = (row) => {
+  const deleteRow = (row: SysExportTemplate) => {
     ElMessageBox.confirm('确定要删除吗?', '提示', {
       confirmButtonText: '确定',
       cancelButtonText: '取消',
@@ -905,7 +930,7 @@ JOINS模式下不支持导入
       cancelButtonText: '取消',
       type: 'warning'
     }).then(async () => {
-      const ids = []
+      const ids: number[] = []
       if (multipleSelection.value.length === 0) {
         ElMessage({
           type: 'warning',
@@ -915,7 +940,7 @@ JOINS模式下不支持导入
       }
       multipleSelection.value &&
         multipleSelection.value.map((item) => {
-          ids.push(item.ID)
+          if (item.ID !== undefined) ids.push(item.ID)
         })
       const res = await deleteSysExportTemplateByIds({ ids })
       if (res.code === 0) {
@@ -935,9 +960,9 @@ JOINS模式下不支持导入
   const type = ref('')
 
   // 复制
-  const copyFunc = async (row) => {
-    let copyData
-    const res = await findSysExportTemplate({ ID: row.ID })
+  const copyFunc = async (row: SysExportTemplate) => {
+    let copyData: SysExportTemplate
+    const res = await findSysExportTemplate({ ID: row.ID! })
     if (res.code === 0) {
       copyData = JSON.parse(JSON.stringify(res.data.resysExportTemplate))
       if (!copyData.conditions) {
@@ -963,8 +988,8 @@ JOINS模式下不支持导入
   }
 
   // 更新行
-  const updateSysExportTemplateFunc = async (row) => {
-    const res = await findSysExportTemplate({ ID: row.ID })
+  const updateSysExportTemplateFunc = async (row: SysExportTemplate) => {
+    const res = await findSysExportTemplate({ ID: row.ID! })
     type.value = 'update'
     if (res.code === 0) {
       formData.value = res.data.resysExportTemplate
@@ -990,7 +1015,7 @@ JOINS模式下不支持导入
   }
 
   // 删除行
-  const deleteSysExportTemplateFunc = async (row) => {
+  const deleteSysExportTemplateFunc = async (row: SysExportTemplate) => {
     const res = await deleteSysExportTemplate({ ID: row.ID })
     if (res.code === 0) {
       ElMessage({
@@ -1010,22 +1035,22 @@ JOINS模式下不支持导入
 
   const webCode = ref('')
 
-  const showCode = (row) => {
+  const showCode = (row: SysExportTemplate) => {
     webCode.value = getCode(row.templateID)
     activeTab.value = 'code'
     drawerVisible.value = true
   }
 
   // 预览 SQL
-  const previewForm = ref({ filterDeleted: true, order: '', limit: 0, offset: 0 })
+  const previewForm = ref<PreviewForm>({ filterDeleted: true, order: '', limit: 0, offset: 0 })
   const previewSQLCode = ref('')
-  const previewTemplate = ref(null)
-  const previewConditions = ref([])
+  const previewTemplate = ref<SysExportTemplate | null>(null)
+  const previewConditions = ref<ExportCondition[]>([])
   const aceOptions = { wrap: true, showPrintMargin: false, fontSize: 14 }
 
-  const openPreview = async (row) => {
+  const openPreview = async (row: SysExportTemplate) => {
     // 获取模板完整信息以展示条件输入项
-    const res = await findSysExportTemplate({ ID: row.ID })
+    const res = await findSysExportTemplate({ ID: row.ID! })
     if (res.code === 0) {
       previewTemplate.value = res.data.resysExportTemplate
       previewConditions.value = (previewTemplate.value.conditions || []).map((c) => ({
@@ -1046,7 +1071,7 @@ JOINS模式下不支持导入
   const runPreview = async () => {
     if (!previewTemplate.value) return
     // 组装 params，与导出组件保持一致
-    const paramsCopy = JSON.parse(JSON.stringify(previewForm.value))
+    const paramsCopy: Record<string, PreviewValue> = { ...previewForm.value }
     // 将布尔与数值等按照导出组件规则编码
     if (paramsCopy.filterDeleted) paramsCopy.filterDeleted = 'true'
     const entries = Object.entries(paramsCopy).filter(([key, v]) => {
@@ -1055,7 +1080,7 @@ JOINS模式下不支持导入
       return true
     })
     const params = entries
-      .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+      .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(value))}`)
       .join('&')
 
     const res = await previewSQL({ templateID: previewTemplate.value.templateID, params })
@@ -1100,7 +1125,7 @@ JOINS模式下不支持导入
       return
     }
 
-    const reqData = JSON.parse(JSON.stringify(formData.value))
+    const reqData: SysExportTemplate = JSON.parse(JSON.stringify(formData.value))
     if (activeName.value === 'sql') {
       reqData.conditions = []
       reqData.joinTemplate = []

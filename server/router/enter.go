@@ -10,8 +10,8 @@ import (
 var RouterGroupApp = new(RouterGroup)
 
 type RouterGroup struct {
-	Blog        blog.RouterGroup
 	System      system.RouterGroup
+	Blog        blog.RouterGroup
 	Example     example.RouterGroup
 	Integration integration.RouterGroup
 }

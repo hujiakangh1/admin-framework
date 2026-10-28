@@ -121,10 +121,10 @@
   </div>
 </template>
 
-<script setup>
-  // @ts-ignore
+<script setup lang="ts">
+  import type { FormInstance } from 'element-plus'
   import { initDB } from '@/api/initdb'
-  import { reactive, ref } from 'vue'
+  import { reactive, ref, onUnmounted } from 'vue'
   import { ElLoading, ElMessage, ElMessageBox } from 'element-plus'
   import { useRouter } from 'vue-router'
 
@@ -139,11 +139,16 @@
     showForm: false
   })
 
+  const formRef = ref<FormInstance>()
+  const formTimers = new Set<ReturnType<typeof setTimeout>>()
+  onUnmounted(() => formTimers.forEach(clearTimeout))
   const showNext = () => {
     page.showReadme = false
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       page.showForm = true
+      formTimers.delete(timer)
     }, 20)
+    formTimers.add(timer)
   }
 
   const goDoc = () => {
@@ -152,7 +157,20 @@
 
   const out = ref(false)
 
-  const form = reactive({
+  type DatabaseType = 'mysql' | 'pgsql' | 'oracle' | 'mssql' | 'sqlite'
+  type InitForm = {
+    adminPassword: string
+    dbType: DatabaseType
+    host: string
+    port: string
+    userName: string
+    password: string
+    dbName: string
+    dbPath: string
+    template?: string
+    reAdminPassword?: string
+  }
+  const form = reactive<InitForm>({
     adminPassword: '123456',
     dbType: 'mysql',
     host: '127.0.0.1',
@@ -163,7 +181,7 @@
     dbPath: ''
   })
 
-  const changeDB = (val) => {
+  const changeDB = (val: DatabaseType) => {
     switch (val) {
       case 'mysql':
         Object.assign(form, {

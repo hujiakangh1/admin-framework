@@ -51,13 +51,13 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import GvaAside from '@/view/layout/aside/index.vue'
   import GvaHeader from '@/view/layout/header/index.vue'
   import useResponsive from '@/hooks/responsive'
   import GvaTabs from './tabs/index.vue'
-  import { emitter } from '@/utils/bus.js'
-  import { ref, onMounted, nextTick, reactive, watchEffect } from 'vue'
+  import { emitter } from '@/utils/bus'
+  import { ref, onMounted, onUnmounted, nextTick, reactive, watchEffect } from 'vue'
   import { useRouter, useRoute } from 'vue-router'
   import { useRouterStore } from '@/pinia/modules/router'
   import { useUserStore } from '@/pinia/modules/user'
@@ -95,7 +95,7 @@
   const userStore = useUserStore()
 
   const reloadFlag = ref(true)
-  let reloadTimer = null
+  let reloadTimer: number | null = null
   const reload = async () => {
     if (reloadTimer) {
       window.clearTimeout(reloadTimer)
@@ -111,6 +111,10 @@
       }
     }, 400)
   }
+  onUnmounted(() => {
+    emitter.off('reload', reload)
+    if (reloadTimer !== null) window.clearTimeout(reloadTimer)
+  })
 </script>
 
 <style lang="scss"></style>

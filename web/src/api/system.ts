@@ -14,5 +14,5 @@ export const getSystemState = (): Promise<ApiResponse<RecordPayload>> =>
     donNotShowLoading: true
   })
 
-export const reloadSystem = (data: RecordPayload): Promise<ApiResponse<RecordPayload>> =>
+export const reloadSystem = (data: RecordPayload = {}): Promise<ApiResponse<RecordPayload>> =>
   request({ url: '/system/reloadSystem', method: 'post', data })

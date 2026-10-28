@@ -6,12 +6,16 @@
         <button
           v-for="(item, index) in shortcuts"
           :key="index"
-          class="group flex w-full items-center gap-3 rounded-lg border border-black/10 bg-white/70 p-2.5 text-left transition-all duration-200 hover:border-[var(--el-color-primary)] hover:shadow-sm dark:border-white/10 dark:bg-white/[0.02]"
+          class="group flex w-full items-center gap-3 rounded-lg border border-black/10 bg-white/70 p-2.5
+            text-left transition-all duration-200 hover:border-[var(--el-color-primary)] hover:shadow-sm
+            dark:border-white/10 dark:bg-white/[0.02]"
           type="button"
           @click="toPath(item)"
         >
           <span
-            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-700 transition-colors group-hover:bg-[var(--el-color-primary)] group-hover:text-white dark:bg-slate-800 dark:text-slate-200"
+            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-700
+              transition-colors group-hover:bg-[var(--el-color-primary)] group-hover:text-white
+              dark:bg-slate-800 dark:text-slate-200"
           >
             <el-icon><component :is="item.icon" /></el-icon>
           </span>
@@ -26,7 +30,9 @@
         <button
           v-for="(item, index) in recentVisits"
           :key="index"
-          class="flex w-full items-center justify-between rounded-lg border border-black/10 bg-white/70 px-3 py-2 text-left transition-all duration-200 hover:border-[var(--el-color-primary)] hover:shadow-sm dark:border-white/10 dark:bg-white/[0.02]"
+          class="flex w-full items-center justify-between rounded-lg border border-black/10 bg-white/70 px-3 py-2
+            text-left transition-all duration-200 hover:border-[var(--el-color-primary)] hover:shadow-sm
+            dark:border-white/10 dark:bg-white/[0.02]"
           type="button"
           @click="openLink(item)"
         >
@@ -41,7 +47,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import {
     Menu,
     Link,
@@ -51,14 +57,21 @@
     Memo
   } from '@element-plus/icons-vue'
   import { useRouter } from 'vue-router'
+  import type { Component } from 'vue'
+
+  interface QuickLink {
+    icon: Component
+    title: string
+    path: string
+  }
 
   const router = useRouter()
 
-  const toPath = (item) => {
+  const toPath = (item: QuickLink) => {
     router.push({ name: item.path })
   }
 
-  const openLink = (item) => {
+  const openLink = (item: QuickLink) => {
     window.open(item.path, '_blank', 'noopener,noreferrer')
   }
 

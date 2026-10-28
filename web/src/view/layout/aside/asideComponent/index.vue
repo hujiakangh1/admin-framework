@@ -14,7 +14,8 @@
   </component>
 </template>
 
-<script setup>
+<script setup lang="ts">
+  import type { MenuRecord } from '@/types/menu'
   import MenuItem from './menuItem.vue'
   import AsyncSubmenu from './asyncSubmenu.vue'
   import { computed } from 'vue'
@@ -23,16 +24,13 @@
     name: 'AsideComponent'
   })
 
-  const props = defineProps({
-    routerInfo: {
-      type: Object,
-      default: () => null
-    },
-    mode: {
-      type: String,
-      default: 'vertical'
-    }
-  })
+  interface MenuNode extends Pick<MenuRecord, 'name' | 'meta' | 'hidden'> {
+    children?: MenuNode[]
+  }
+  const props = withDefaults(defineProps<{
+    routerInfo: MenuNode
+    mode?: string
+  }>(), { mode: 'vertical' })
 
   const menuComponent = computed(() => {
     if (

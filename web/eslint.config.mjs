@@ -35,7 +35,8 @@ export default [
       globals: globals.node
     },
     rules: {
-      'no-undef': 'off'
+      'no-undef': 'off',
+      'no-unused-vars': ['warn', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }]
     }
   },
   {

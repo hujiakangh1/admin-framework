@@ -1,47 +1,233 @@
-import { describe, expect, it } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { publicRoutes } from './publicRoutes'
-import { resolveAdminEntry } from './blogGuard'
+import { describe, expect, it, vi } from 'vitest'
+import type { RouteLocationNormalized } from 'vue-router'
+import { createNavigationGuard } from '@/permission'
+import { staticRoutes } from './index'
 
-describe('Blog route boundary', () => {
-  const router = createRouter({
+const createStaticRouter = () =>
+  createRouter({
     history: createMemoryHistory(),
-    routes: publicRoutes
+    routes: staticRoutes
   })
-  it('permits every public route and keeps admin paths protected', () => {
-    for (const path of [
-      '/',
-      '/articles',
-      '/articles/bos-plugin',
-      '/cases',
-      '/cases/example',
-      '/about',
-      '/unknown'
-    ])
-      expect(router.resolve(path).meta.public).toBe(true)
-    expect(router.resolve('/admin').meta.public).not.toBe(true)
-    expect(router.resolve('/layout/brand-site/articles').name).toBe(
-      'AdminLayoutFallback'
-    )
-    expect(router.resolve('/layout/404').name).toBe('AdminNotFound')
+
+const asNavigationLocation = (path: string, router: ReturnType<typeof createStaticRouter>) =>
+  router.resolve(path) as unknown as RouteLocationNormalized
+
+const routeByPath = (path: string) => createStaticRouter().resolve(path)
+
+describe('public route boundary', () => {
+  it('marks every portal page public without marking the admin entry public', () => {
+    expect(routeByPath('/').meta.public).toBe(true)
+    expect(routeByPath('/articles/bos-plugin').meta.public).toBe(true)
+    expect(routeByPath('/cases/warehouse').meta.public).toBe(true)
+    expect(routeByPath('/about').meta.public).toBe(true)
+    expect(routeByPath('/admin').meta.public).not.toBe(true)
   })
-  it('requires login at the admin entry and initializes authorized routing once', async () => {
-    let calls = 0
-    const setup = async () => {
-      calls++
-      return true
+
+  it('has a protected layout fallback before the public catch-all', () => {
+    expect(routeByPath('/layout/private-page').name).toBe('AdminLayoutFallback')
+    expect(routeByPath('/unknown-page').name).toBe('PublicNotFound')
+    expect(routeByPath('/layout/404').name).toBe('AdminNotFound')
+  })
+
+  it('allows anonymous public navigation without initializing private stores', async () => {
+    const router = createStaticRouter()
+    const setupRouter = vi.fn()
+    const guard = createNavigationGuard({
+      router,
+      getUserStore: () => {
+        throw new Error('public navigation must not access the user store')
+      },
+      getRouterStore: () => {
+        throw new Error('public navigation must not access the router store')
+      },
+      setupRouter
+    })
+
+    await expect(
+      guard(
+        asNavigationLocation('/articles/bos-plugin', router),
+        asNavigationLocation('/', router)
+      )
+    ).resolves.toBe(true)
+    expect(setupRouter).not.toHaveBeenCalled()
+  })
+
+  it('redirects anonymous admin navigation to login with its original path', async () => {
+    const router = createStaticRouter()
+    const userStore = {
+      token: '',
+      GetUserInfo: vi.fn(),
+      ClearStorage: vi.fn(),
+      userInfo: { authority: {} }
     }
-    const defaultRoute = () => 'dashboard'
-    expect(
-      await resolveAdminEntry('', '/admin', false, setup, defaultRoute)
-    ).toEqual({ name: 'Login', query: { redirect: '/admin' } })
-    expect(calls).toBe(0)
-    expect(
-      await resolveAdminEntry('token', '/admin', false, setup, defaultRoute)
-    ).toEqual({ name: 'dashboard' })
-    expect(
-      await resolveAdminEntry('token', '/admin', true, setup, defaultRoute)
-    ).toEqual({ name: 'dashboard' })
-    expect(calls).toBe(1)
+    const routerStore = {
+      asyncRouterFlag: 0,
+      asyncRouters: [],
+      SetAsyncRouter: vi.fn(),
+      handleKeepAlive: vi.fn()
+    }
+    const guard = createNavigationGuard({
+      router,
+      getUserStore: () => userStore,
+      getRouterStore: () => routerStore,
+      setupRouter: vi.fn()
+    })
+
+    await expect(
+      guard(asNavigationLocation('/admin', router), asNavigationLocation('/', router))
+    ).resolves.toEqual({
+      name: 'Login',
+      query: { redirect: '/admin' }
+    })
+    expect(userStore.GetUserInfo).not.toHaveBeenCalled()
+  })
+
+  it('initializes dynamic routes before accepting an authenticated public catch-all', async () => {
+    const router = createStaticRouter()
+    const userStore = {
+      token: 'token',
+      GetUserInfo: vi.fn(),
+      ClearStorage: vi.fn(),
+      userInfo: { authority: {} }
+    }
+    const routerStore = {
+      asyncRouterFlag: 0,
+      asyncRouters: [],
+      SetAsyncRouter: vi.fn(),
+      handleKeepAlive: vi.fn()
+    }
+    const setupRouter = vi.fn(async () => {
+      router.addRoute({ path: '/reports', name: 'AuthorizedReports', component: {} })
+      routerStore.asyncRouterFlag = 1
+      return true
+    })
+    const guard = createNavigationGuard({
+      router,
+      getUserStore: () => userStore,
+      getRouterStore: () => routerStore,
+      setupRouter
+    })
+
+    const result = await guard(
+      asNavigationLocation('/reports', router),
+      asNavigationLocation('/', router)
+    )
+    expect(result).toEqual({ path: '/reports' })
+    expect(setupRouter).toHaveBeenCalledTimes(1)
+    expect(router.resolve('/reports').name).toBe('AuthorizedReports')
+  })
+
+  it('retries authenticated layout fallback after registering dynamic routes', async () => {
+    const router = createStaticRouter()
+    const userStore = {
+      token: 'token',
+      GetUserInfo: vi.fn(),
+      ClearStorage: vi.fn(),
+      userInfo: { authority: {} }
+    }
+    const routerStore = {
+      asyncRouterFlag: 0,
+      asyncRouters: [],
+      SetAsyncRouter: vi.fn(),
+      handleKeepAlive: vi.fn()
+    }
+    const setupRouter = vi.fn(async () => {
+      router.addRoute({
+        path: '/layout/reports',
+        name: 'AuthorizedLayoutReports',
+        component: {}
+      })
+      routerStore.asyncRouterFlag = 1
+      return true
+    })
+    const guard = createNavigationGuard({
+      router,
+      getUserStore: () => userStore,
+      getRouterStore: () => routerStore,
+      setupRouter
+    })
+
+    await expect(
+      guard(
+        asNavigationLocation('/layout/reports', router),
+        asNavigationLocation('/', router)
+      )
+    ).resolves.toEqual({ path: '/layout/reports' })
+    expect(setupRouter).toHaveBeenCalledTimes(1)
+    expect(router.resolve('/layout/reports').name).toBe('AuthorizedLayoutReports')
+  })
+
+  it('redirects authenticated layout fallback to the protected 404 route', async () => {
+    const router = createStaticRouter()
+    const userStore = {
+      token: 'token',
+      GetUserInfo: vi.fn(),
+      ClearStorage: vi.fn(),
+      userInfo: { authority: {} }
+    }
+    const routerStore = {
+      asyncRouterFlag: 1,
+      asyncRouters: [],
+      SetAsyncRouter: vi.fn(),
+      handleKeepAlive: vi.fn()
+    }
+    const guard = createNavigationGuard({
+      router,
+      getUserStore: () => userStore,
+      getRouterStore: () => routerStore,
+      setupRouter: vi.fn()
+    })
+
+    await expect(
+      guard(
+        asNavigationLocation('/layout/unknown-route', router),
+        asNavigationLocation('/', router)
+      )
+    ).resolves.toEqual({ path: '/layout/404' })
+  })
+
+  it('initializes authenticated admin navigation once before redirecting to its default route', async () => {
+    const router = createStaticRouter()
+    router.addRoute({
+      path: '/layout/dashboard',
+      name: 'AuthorizedDashboard',
+      component: {}
+    })
+    const userStore = {
+      token: 'token',
+      GetUserInfo: vi.fn(),
+      ClearStorage: vi.fn(),
+      userInfo: { authority: { defaultRouter: 'AuthorizedDashboard' } }
+    }
+    const routerStore = {
+      asyncRouterFlag: 0,
+      asyncRouters: [],
+      SetAsyncRouter: vi.fn(),
+      handleKeepAlive: vi.fn()
+    }
+    const setupRouter = vi.fn(async () => {
+      routerStore.asyncRouterFlag = 1
+      return true
+    })
+    const guard = createNavigationGuard({
+      router,
+      getUserStore: () => userStore,
+      getRouterStore: () => routerStore,
+      setupRouter
+    })
+    const adminRoute = asNavigationLocation('/admin', router)
+
+    await expect(
+      guard(adminRoute, asNavigationLocation('/', router))
+    ).resolves.toEqual({
+      name: 'AuthorizedDashboard'
+    })
+    await expect(
+      guard(adminRoute, asNavigationLocation('/', router))
+    ).resolves.toEqual({
+      name: 'AuthorizedDashboard'
+    })
+    expect(setupRouter).toHaveBeenCalledTimes(1)
   })
 })

@@ -9,8 +9,8 @@
   </template>
 </template>
 
-<script setup>
-import { computed, useAttrs } from 'vue';
+<script setup lang="ts">
+import { computed, useAttrs, type StyleValue } from 'vue';
 import { Icon } from '@iconify/vue'
 
 /**
@@ -39,6 +39,6 @@ const attrs = useAttrs();
 
 const bindAttrs = computed(() => ({
   class: (attrs.class) || '',
-  style: (attrs.style) || ''
+  style: (attrs.style as StyleValue) || ''
 }))
 </script>

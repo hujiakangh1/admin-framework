@@ -7,6 +7,7 @@ interface ImportMetaEnv {
   readonly VITE_CLI_PORT: string
   readonly VITE_POSITION?: string
   readonly VITE_EDITOR?: string
+  readonly VITE_FILE_API?: string
 }
 
 interface ImportMeta {

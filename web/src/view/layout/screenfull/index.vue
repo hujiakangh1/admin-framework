@@ -5,7 +5,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import screenfull from 'screenfull' // 引入screenfull
   import { onMounted, onUnmounted, ref } from 'vue'
 
@@ -13,19 +13,10 @@
     name: 'Screenfull'
   })
 
-  defineProps({
-    width: {
-      type: Number,
-      default: 22
-    },
-    height: {
-      type: Number,
-      default: 22
-    },
-    fill: {
-      type: String,
-      default: '#48576a'
-    }
+  withDefaults(defineProps<{ width?: number; height?: number; fill?: string }>(), {
+    width: 22,
+    height: 22,
+    fill: '#48576a'
   })
 
   onMounted(() => {
@@ -35,7 +26,7 @@
   })
 
   onUnmounted(() => {
-    screenfull.off('change')
+    if (screenfull.isEnabled) screenfull.off('change', changeFullShow)
   })
 
   const clickFull = () => {

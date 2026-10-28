@@ -7,8 +7,8 @@
     "serve": "vite --host --mode development",
     "build": "vite build --mode production",
     "preview": "vite preview",
-    "typecheck": "vue-tsc --noEmit",
     "test:unit": "vitest run",
+    "typecheck": "vue-tsc --noEmit",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix"
   },
@@ -27,8 +27,8 @@
     "ace-builds": "^1.36.4",
     "axios": "1.8.2",
     "chokidar": "^4.0.0",
+    "dompurify": "^3.2.6",
     "echarts": "5.5.1",
-    "dompurify": "^3.2.7",
     "element-plus": "^2.13.6",
     "highlight.js": "^11.10.0",
     "marked": "14.1.1",
@@ -67,15 +67,15 @@
     "eslint": "^8.57.0",
     "eslint-plugin-vue": "^9.19.2",
     "globals": "^16.3.0",
+    "jsdom": "^26.1.0",
     "sass": "^1.78.0",
     "terser": "^5.31.6",
     "typescript": "^5.7.3",
     "vite": "^6.2.3",
-    "vitest": "^3.2.4",
-    "jsdom": "^26.1.0",
     "vite-plugin-banner": "^0.8.0",
     "vite-plugin-importer": "^0.2.5",
     "vite-plugin-vue-devtools": "^7.0.16",
+    "vitest": "^3.2.4",
     "vue-tsc": "^2.2.8"
   }
 }

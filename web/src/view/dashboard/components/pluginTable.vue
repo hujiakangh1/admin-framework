@@ -29,26 +29,41 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import { getShopPluginList } from '@/api/plugin/api'
   import { ref } from 'vue'
 
-  const tableData = ref([])
+  import type { ApiResponse } from '@/types/api'
+
+  interface ShopPlugin {
+    name: string
+    resume: string
+    money: number
+  }
+
+  interface ShopPluginPage {
+    list: ShopPlugin[]
+    total: number
+  }
+
+  const tableData = ref<ShopPlugin[]>([])
   const page = ref(1)
   const pageSize = ref(5)
   const total = ref(0)
 
-  const handleCurrentChange = (val) => {
+  const handleCurrentChange = (val: number) => {
     page.value = val
     getTableData()
   }
-  const handleSizeChange = (val) => {
+  const handleSizeChange = (val: number) => {
     pageSize.value = val
     getTableData()
   }
 
   const getTableData = async() => {
-    const res = await getShopPluginList({ page: page.value, pageSize: pageSize.value ,updatedAt: 1})
+    const res = await getShopPluginList({
+      page: page.value, pageSize: pageSize.value, updatedAt: 1
+    }) as unknown as ApiResponse<ShopPluginPage>
     if (res.code === 0) {
       tableData.value = res.data.list
       total.value = res.data.total

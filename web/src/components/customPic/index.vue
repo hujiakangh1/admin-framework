@@ -19,7 +19,7 @@
   </span>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import noAvatarPng from '@/assets/noBody.png'
   import { useUserStore } from '@/pinia/modules/user'
   import { computed, ref } from 'vue'

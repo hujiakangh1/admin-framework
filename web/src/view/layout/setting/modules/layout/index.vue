@@ -128,7 +128,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { storeToRefs } from 'pinia'
 import { useAppStore } from '@/pinia'
 import LayoutModeCard from '../../components/layoutModeCard.vue'

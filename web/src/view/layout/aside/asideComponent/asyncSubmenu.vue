@@ -28,7 +28,9 @@
   </el-sub-menu>
 </template>
 
-<script setup>
+<script setup lang="ts">
+  import type { MenuRecord } from '@/types/menu'
+  import type { Ref } from 'vue'
   import { inject, computed } from 'vue'
   import { useAppStore } from '@/pinia'
   import { storeToRefs } from 'pinia'
@@ -42,16 +44,9 @@
     name: 'AsyncSubmenu'
   })
 
-  const props = defineProps({
-    routerInfo: {
-      default: function () {
-        return null
-      },
-      type: Object
-    }
-  })
+  const props = defineProps<{ routerInfo: Pick<MenuRecord, 'name' | 'meta'> }>()
 
-  const isCollapse = inject('isCollapse', {
+  const isCollapse = inject<Ref<boolean> | { default: boolean }>('isCollapse', {
     default: false
   })
 

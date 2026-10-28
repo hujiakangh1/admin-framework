@@ -105,8 +105,8 @@ func validateMedia(db *gorm.DB, raw string) error {
 		return invalid("请选择媒体库中的图片")
 	}
 	var count int64
-	if err = db.Model(&example.ExaFileUploadAndDownload{}).Where("url = ?", raw).Count(&count).Error; err != nil {
-		return invalid("请选择媒体库中的图片")
+	if err = db.Model(&example.ExaFileUploadAndDownload{}).Where("url = ? AND is_server_uploaded = ?", raw, true).Count(&count).Error; err != nil {
+		return err
 	}
 	if count == 0 {
 		return invalid("请选择媒体库中的图片")

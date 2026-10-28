@@ -303,7 +303,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import {
   deleteSysVersion,
   deleteSysVersionByIds,
@@ -325,6 +325,28 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { UploadFilled } from '@element-plus/icons-vue'
 import { ref, watch } from 'vue'
 import { useAppStore } from "@/pinia"
+import type { FormInstance, UploadInstance, UploadFile } from 'element-plus'
+import type { MenuRecord } from '@/types/menu'
+import type { SysApi } from '@/api/api'
+import type { SysVersion, VersionQuery, ExportVersionRequest, VersionPackage } from '@/api/version'
+
+type MenuNode = MenuRecord & { title?: string }
+type ApiNode = Partial<Omit<SysApi, 'ID'>> & { ID: number | string; description: string; onlyId?: string; children?: ApiNode[] }
+interface DictionaryNode {
+  ID?: number
+  name?: string
+  type?: string
+  desc?: string
+  label?: string
+  value?: string
+  sysDictionaryDetails?: DictionaryNode[] | null
+}
+interface SelectionTree<T> {
+  filter(_value: string): void
+  getCheckedNodes(_leafOnly?: boolean, _includeHalfChecked?: boolean): T[]
+}
+type CheckedState = { checkedKeys: Array<string | number> }
+
 
 defineOptions({
   name: 'SysVersion'
@@ -338,7 +360,7 @@ const showAllQuery = ref(false)
 // 导出相关数据
 const exportDialogVisible = ref(false)
 const exportLoading = ref(false)
-const exportForm = ref({
+const exportForm = ref<ExportVersionRequest>({
   versionName: '',
   versionCode: '',
   description: '',
@@ -348,26 +370,26 @@ const exportForm = ref({
 })
 
 // 树形结构相关数据
-const menuTreeData = ref([])
-const apiTreeData = ref([])
-const dictTreeData = ref([])
-const selectedMenuIds = ref([])
-const selectedApiIds = ref([])
-const selectedDictIds = ref([])
+const menuTreeData = ref<MenuNode[]>([])
+const apiTreeData = ref<ApiNode[]>([])
+const dictTreeData = ref<DictionaryNode[]>([])
+const selectedMenuIds = ref<Array<string | number>>([])
+const selectedApiIds = ref<Array<string | number>>([])
+const selectedDictIds = ref<Array<string | number>>([])
 const menuFilterText = ref('')
 const apiFilterTextName = ref('')
 const apiFilterTextPath = ref('')
 const dictFilterText = ref('')
 
 // 树形组件引用
-const menuTreeRef = ref(null)
-const apiTreeRef = ref(null)
-const dictTreeRef = ref(null)
+const menuTreeRef = ref<SelectionTree<MenuNode> | null>(null)
+const apiTreeRef = ref<SelectionTree<ApiNode> | null>(null)
+const dictTreeRef = ref<SelectionTree<DictionaryNode> | null>(null)
 
 // 树形属性配置
 const menuTreeProps = ref({
   children: 'children',
-  label: function (data) {
+  label: function (data: MenuNode) {
     return data.meta?.title || data.title
   }
 })
@@ -379,7 +401,7 @@ const apiTreeProps = ref({
 
 const dictTreeProps = ref({
   children: 'sysDictionaryDetails',
-  label: function (data) {
+  label: function (data: DictionaryNode) {
     // 如果是字典主项，显示字典名称
     if (data.name) {
       return data.name
@@ -396,22 +418,22 @@ const dictTreeProps = ref({
 const importDialogVisible = ref(false)
 const importLoading = ref(false)
 const importJsonContent = ref('')
-const importPreviewData = ref(null)
-const uploadRef = ref(null)
-const previewMenuTreeData = ref([])
-const previewApiTreeData = ref([])
-const previewDictTreeData = ref([])
+const importPreviewData = ref<VersionPackage | null>(null)
+const uploadRef = ref<UploadInstance>()
+const previewMenuTreeData = ref<MenuNode[]>([])
+const previewApiTreeData = ref<ApiNode[]>([])
+const previewDictTreeData = ref<DictionaryNode[]>([])
 
 
 
-const elSearchFormRef = ref()
+const elSearchFormRef = ref<FormInstance>()
 
 // =========== 表格控制部分 ===========
 const page = ref(1)
 const total = ref(0)
 const pageSize = ref(10)
-const tableData = ref([])
-const searchInfo = ref({})
+const tableData = ref<SysVersion[]>([])
+const searchInfo = ref<Omit<VersionQuery, 'page' | 'pageSize'>>({})
 // 重置
 const onReset = () => {
   searchInfo.value = {}
@@ -428,13 +450,13 @@ const onSubmit = () => {
 }
 
 // 分页
-const handleSizeChange = (val) => {
+const handleSizeChange = (val: number) => {
   pageSize.value = val
   getTableData()
 }
 
 // 修改页面容量
-const handleCurrentChange = (val) => {
+const handleCurrentChange = (val: number) => {
   page.value = val
   getTableData()
 }
@@ -455,14 +477,14 @@ getTableData()
 // ============== 表格控制部分结束 ===============
 
 // 多选数据
-const multipleSelection = ref([])
+const multipleSelection = ref<SysVersion[]>([])
 // 多选
-const handleSelectionChange = (val) => {
+const handleSelectionChange = (val: SysVersion[]) => {
   multipleSelection.value = val
 }
 
 // 删除行
-const deleteRow = (row) => {
+const deleteRow = (row: SysVersion) => {
   ElMessageBox.confirm('确定要删除吗?', '提示', {
     confirmButtonText: '确定',
     cancelButtonText: '取消',
@@ -479,7 +501,7 @@ const onDelete = async () => {
     cancelButtonText: '取消',
     type: 'warning'
   }).then(async () => {
-    const IDs = []
+    const IDs: number[] = []
     if (multipleSelection.value.length === 0) {
       ElMessage({
         type: 'warning',
@@ -506,7 +528,7 @@ const onDelete = async () => {
 }
 
 // 删除行
-const deleteSysVersionFunc = async (row) => {
+const deleteSysVersionFunc = async (row: SysVersion) => {
   const res = await deleteSysVersion({ ID: row.ID })
   if (res.code === 0) {
     ElMessage({
@@ -520,7 +542,7 @@ const deleteSysVersionFunc = async (row) => {
   }
 }
 
-const detailForm = ref({})
+const detailForm = ref<Partial<SysVersion>>({})
 
 // 查看详情控制标记
 const detailShow = ref(false)
@@ -533,7 +555,7 @@ const openDetailShow = () => {
 
 
 // 打开详情
-const getDetails = async (row) => {
+const getDetails = async (row: SysVersion) => {
   // 打开弹窗
   const res = await findSysVersion({ ID: row.ID })
   if (res.code === 0) {
@@ -587,17 +609,17 @@ const getDictList = async () => {
 }
 
 // 构建API树形结构
-const buildApiTree = (apis) => {
-  const apiObj = {}
+const buildApiTree = (apis: SysApi[]): ApiNode[] => {
+  const apiObj: Record<string, ApiNode[]> = {}
   apis.forEach((item) => {
-    item.onlyId = 'p:' + item.path + 'm:' + item.method
+    const node: ApiNode = { ...item, onlyId: 'p:' + item.path + 'm:' + item.method }
     if (Object.prototype.hasOwnProperty.call(apiObj, item.apiGroup)) {
-      apiObj[item.apiGroup].push(item)
+      apiObj[item.apiGroup].push(node)
     } else {
-      Object.assign(apiObj, { [item.apiGroup]: [item] })
+      Object.assign(apiObj, { [item.apiGroup]: [node] })
     }
   })
-  const apiTree = []
+  const apiTree: ApiNode[] = []
   for (const key in apiObj) {
     const treeNode = {
       ID: key,
@@ -610,13 +632,13 @@ const buildApiTree = (apis) => {
 }
 
 // 树形组件事件处理方法
-const filterMenuNode = (value, data) => {
+const filterMenuNode = (value: string, data: MenuNode) => {
   if (!value) return true
   const title = data.meta?.title || data.title || ''
   return title.indexOf(value) !== -1
 }
 
-const filterApiNode = (value, data) => {
+const filterApiNode = (value: string, data: ApiNode) => {
   if (!apiFilterTextName.value && !apiFilterTextPath.value) return true
   let matchesName, matchesPath
   if (!apiFilterTextName.value) {
@@ -629,10 +651,10 @@ const filterApiNode = (value, data) => {
   } else {
     matchesPath = data.path && data.path.includes(apiFilterTextPath.value)
   }
-  return matchesName && matchesPath
+  return Boolean(matchesName && matchesPath)
 }
 
-const filterDictNode = (value, data) => {
+const filterDictNode = (value: string, data: DictionaryNode) => {
   if (!value) return true
   const name = data.name || ''
   const type = data.type || ''
@@ -646,19 +668,19 @@ const filterDictNode = (value, data) => {
     dataValue.indexOf(value) !== -1
 }
 
-const onMenuCheck = (data, checked) => {
+const onMenuCheck = (data: MenuNode, checked: CheckedState) => {
   if (checked.checkedKeys) {
     selectedMenuIds.value = checked.checkedKeys
   }
 }
 
-const onApiCheck = (data, checked) => {
+const onApiCheck = (data: ApiNode, checked: CheckedState) => {
   if (checked.checkedKeys) {
     selectedApiIds.value = checked.checkedKeys
   }
 }
 
-const onDictCheck = (data, checked) => {
+const onDictCheck = (data: DictionaryNode, checked: CheckedState) => {
   if (checked.checkedKeys) {
     selectedDictIds.value = checked.checkedKeys
   }
@@ -722,9 +744,9 @@ const handleExport = async () => {
     const checkedApis = apiTreeRef.value ? apiTreeRef.value.getCheckedNodes(true) : []
     const checkedDicts = dictTreeRef.value ? dictTreeRef.value.getCheckedNodes(true) : []
 
-    const menuIds = checkedMenus.map(menu => menu.ID)
-    const apiIds = checkedApis.map(api => api.ID)
-    const dictIds = checkedDicts.map(dict => dict.ID)
+    const menuIds = checkedMenus.map(menu => menu.ID).filter((id): id is number => typeof id === 'number')
+    const apiIds = checkedApis.map(api => api.ID).filter((id): id is number => typeof id === 'number')
+    const dictIds = checkedDicts.map(dict => dict.ID).filter((id): id is number => typeof id === 'number')
 
     exportForm.value.menuIds = menuIds
     exportForm.value.apiIds = apiIds
@@ -760,18 +782,18 @@ const closeImportDialog = () => {
   previewApiTreeData.value = []
   // 清理上传文件
   if (uploadRef.value) {
-    uploadRef.value.clearFiles()
+    uploadRef.value?.clearFiles()
   }
 }
 
 // 文件上传处理函数
-const handleFileChange = (file) => {
+const handleFileChange = (file: UploadFile) => {
   if (!file.raw) return
 
   // 验证文件类型
   if (!file.name.toLowerCase().endsWith('.json')) {
     ElMessage.error('只能上传JSON文件')
-    uploadRef.value.clearFiles()
+    uploadRef.value?.clearFiles()
     return
   }
 
@@ -779,7 +801,8 @@ const handleFileChange = (file) => {
   const reader = new FileReader()
   reader.onload = (e) => {
     try {
-      const content = e.target.result
+      const content = e.target?.result
+      if (typeof content !== 'string') throw new Error('文件内容不可读')
       // 验证JSON格式
       JSON.parse(content)
       importJsonContent.value = content
@@ -787,7 +810,7 @@ const handleFileChange = (file) => {
       ElMessage.success('文件上传成功')
     } catch (error) {
       ElMessage.error('JSON文件格式错误')
-      uploadRef.value.clearFiles()
+      uploadRef.value?.clearFiles()
     }
   }
   reader.readAsText(file.raw)
@@ -804,7 +827,7 @@ const handleFileRemove = () => {
 const getTotalMenuCount = () => {
   if (!importPreviewData.value?.menus) return 0
 
-  const countMenus = (menus) => {
+  const countMenus = (menus: MenuRecord[]): number => {
     let count = 0
     menus.forEach(menu => {
       count += 1 // 当前菜单
@@ -830,10 +853,11 @@ const handleJsonContentChange = () => {
   }
 
   try {
-    const data = JSON.parse(importJsonContent.value)
+    const data: VersionPackage = JSON.parse(importJsonContent.value)
 
     // 构建预览数据
     importPreviewData.value = {
+      version: data.version,
       menus: data.menus || [],
       apis: data.apis || [],
       dictionaries: data.dictionaries || []
@@ -848,7 +872,7 @@ const handleJsonContentChange = () => {
 
     // 构建API树形数据（按分组组织）
     if (data.apis && data.apis.length > 0) {
-      const apiGroups = {}
+      const apiGroups: Record<string, ApiNode> = {}
       data.apis.forEach(api => {
         const group = api.apiGroup || '未分组'
         if (!apiGroups[group]) {
@@ -860,7 +884,7 @@ const handleJsonContentChange = () => {
             children: []
           }
         }
-        apiGroups[group].children.push(api)
+        apiGroups[group].children?.push(api)
       })
       previewApiTreeData.value = Object.values(apiGroups)
     } else {
@@ -897,7 +921,7 @@ const handleImport = async () => {
 
   importLoading.value = true
   try {
-    const data = JSON.parse(importJsonContent.value)
+    const data: VersionPackage = JSON.parse(importJsonContent.value)
     const res = await importVersion(data)
     if (res.code === 0) {
       ElMessage.success('导入成功')
@@ -915,19 +939,14 @@ const handleImport = async () => {
 }
 
 // 下载版本JSON
-const downloadJson = async (row) => {
+const downloadJson = async (row: SysVersion) => {
   try {
     const res = await downloadVersionJson({ ID: row.ID })
     // 处理axios响应，获取实际的blob数据
     // 当responseType为blob时，axios拦截器会返回完整的response对象
-    let blob
-    if (res instanceof Blob) {
-      blob = res
-    } else if (res.data instanceof Blob) {
-      blob = res.data
-    } else {
-      // 如果不是blob，可能是错误响应，尝试从response中获取
-      blob = res
+    const blob = res instanceof Blob ? res : res.data
+    if (!(blob instanceof Blob)) {
+      throw new Error('下载响应不是有效文件')
     }
 
     const url = window.URL.createObjectURL(blob)

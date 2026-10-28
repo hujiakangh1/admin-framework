@@ -3,134 +3,263 @@ package blog
 import (
 	"context"
 	"errors"
-	adapter "github.com/casbin/gorm-adapter/v3"
-	model "github.com/flipped-aurora/gin-vue-admin/server/model/blog"
-	"github.com/flipped-aurora/gin-vue-admin/server/model/system"
-	sysService "github.com/flipped-aurora/gin-vue-admin/server/service/system"
-	"gorm.io/gorm"
 	"strconv"
+
+	gormadapter "github.com/casbin/gorm-adapter/v3"
+	blogModel "github.com/flipped-aurora/gin-vue-admin/server/model/blog"
+	"github.com/flipped-aurora/gin-vue-admin/server/model/system"
+	systemService "github.com/flipped-aurora/gin-vue-admin/server/service/system"
+	"gorm.io/gorm"
 )
 
-var BlogAPIs = []system.SysApi{
-	{ApiGroup: "个人品牌站", Method: "GET", Path: "/blog/articles", Description: "文章管理列表"},
-	{ApiGroup: "个人品牌站", Method: "POST", Path: "/blog/articles", Description: "创建文章草稿"},
-	{ApiGroup: "个人品牌站", Method: "GET", Path: "/blog/articles/:id", Description: "文章管理详情"},
-	{ApiGroup: "个人品牌站", Method: "PUT", Path: "/blog/articles/:id", Description: "更新文章"},
-	{ApiGroup: "个人品牌站", Method: "DELETE", Path: "/blog/articles/:id", Description: "删除文章"},
-	{ApiGroup: "个人品牌站", Method: "POST", Path: "/blog/articles/:id/publish", Description: "发布文章"},
-	{ApiGroup: "个人品牌站", Method: "POST", Path: "/blog/articles/:id/offline", Description: "下线文章"},
-	{ApiGroup: "个人品牌站", Method: "GET", Path: "/blog/cases", Description: "案例管理列表"},
-	{ApiGroup: "个人品牌站", Method: "POST", Path: "/blog/cases", Description: "创建案例草稿"},
-	{ApiGroup: "个人品牌站", Method: "GET", Path: "/blog/cases/:id", Description: "案例管理详情"},
-	{ApiGroup: "个人品牌站", Method: "PUT", Path: "/blog/cases/:id", Description: "更新案例"},
-	{ApiGroup: "个人品牌站", Method: "DELETE", Path: "/blog/cases/:id", Description: "删除案例"},
-	{ApiGroup: "个人品牌站", Method: "POST", Path: "/blog/cases/:id/publish", Description: "发布案例"},
-	{ApiGroup: "个人品牌站", Method: "POST", Path: "/blog/cases/:id/offline", Description: "下线案例"},
-	{ApiGroup: "个人品牌站", Method: "GET", Path: "/blog/site-profile", Description: "获取站点资料"},
-	{ApiGroup: "个人品牌站", Method: "PUT", Path: "/blog/site-profile", Description: "更新站点资料"},
+const (
+	httpMethodGET = "GET"
+	blogAPIGroups = "个人品牌站"
+)
+
+var blogPublicGETPaths = []string{
+	"/public/articles",
+	"/public/articles/:slug",
+	"/public/cases",
+	"/public/cases/:slug",
+	"/public/site-profile",
 }
+
+// PublicGETPaths returns the Blog public GET paths without exposing their backing storage.
+func PublicGETPaths() []string {
+	return append([]string(nil), blogPublicGETPaths...)
+}
+
+// BlogAPIs is the sole manifest for Blog private API metadata.
+var BlogAPIs = []system.SysApi{
+	{ApiGroup: blogAPIGroups, Method: "GET", Path: "/blog/articles", Description: "获取文章管理列表"},
+	{ApiGroup: blogAPIGroups, Method: "POST", Path: "/blog/articles", Description: "创建文章草稿"},
+	{ApiGroup: blogAPIGroups, Method: "GET", Path: "/blog/articles/:id", Description: "获取文章管理详情"},
+	{ApiGroup: blogAPIGroups, Method: "PUT", Path: "/blog/articles/:id", Description: "更新文章草稿"},
+	{ApiGroup: blogAPIGroups, Method: "DELETE", Path: "/blog/articles/:id", Description: "删除文章"},
+	{ApiGroup: blogAPIGroups, Method: "POST", Path: "/blog/articles/:id/publish", Description: "发布文章"},
+	{ApiGroup: blogAPIGroups, Method: "POST", Path: "/blog/articles/:id/offline", Description: "下线文章"},
+	{ApiGroup: blogAPIGroups, Method: "GET", Path: "/blog/cases", Description: "获取案例管理列表"},
+	{ApiGroup: blogAPIGroups, Method: "POST", Path: "/blog/cases", Description: "创建案例草稿"},
+	{ApiGroup: blogAPIGroups, Method: "GET", Path: "/blog/cases/:id", Description: "获取案例管理详情"},
+	{ApiGroup: blogAPIGroups, Method: "PUT", Path: "/blog/cases/:id", Description: "更新案例草稿"},
+	{ApiGroup: blogAPIGroups, Method: "DELETE", Path: "/blog/cases/:id", Description: "删除案例"},
+	{ApiGroup: blogAPIGroups, Method: "POST", Path: "/blog/cases/:id/publish", Description: "发布案例"},
+	{ApiGroup: blogAPIGroups, Method: "POST", Path: "/blog/cases/:id/offline", Description: "下线案例"},
+	{ApiGroup: blogAPIGroups, Method: "GET", Path: "/blog/site-profile", Description: "获取站点资料"},
+	{ApiGroup: blogAPIGroups, Method: "PUT", Path: "/blog/site-profile", Description: "更新站点资料"},
+}
+
+// BlogMenus is the sole manifest for Blog management navigation.
 var BlogMenus = []system.SysBaseMenu{
-	{Path: "brand-site", Name: "brandSite", Component: "view/routerHolder.vue", Sort: 10, Meta: system.Meta{Title: "个人品牌站", Icon: "document"}},
+	{MenuLevel: 0, ParentId: 0, Path: "brand-site", Name: "brandSite", Component: "view/routerHolder.vue", Sort: 10, Meta: system.Meta{Title: "个人品牌站", Icon: "document"}},
 	{MenuLevel: 1, Path: "articles", Name: "blogArticle", Component: "view/blog/articles/index.vue", Sort: 1, Meta: system.Meta{Title: "文章管理", Icon: "reading"}},
 	{MenuLevel: 1, Path: "cases", Name: "blogCase", Component: "view/blog/cases/index.vue", Sort: 2, Meta: system.Meta{Title: "案例管理", Icon: "briefcase"}},
 	{MenuLevel: 1, Path: "profile", Name: "blogProfile", Component: "view/blog/profile/index.vue", Sort: 3, Meta: system.Meta{Title: "站点资料", Icon: "user"}},
 }
 
-func BlogPolicies(authorityID uint) []adapter.CasbinRule {
-	rows := make([]adapter.CasbinRule, 0, len(BlogAPIs))
+// BlogPolicies returns the exact private access rules for one authority.
+func BlogPolicies(authorityID uint) []gormadapter.CasbinRule {
+	authority := strconv.Itoa(int(authorityID))
+	policies := make([]gormadapter.CasbinRule, 0, len(BlogAPIs))
 	for _, api := range BlogAPIs {
-		rows = append(rows, adapter.CasbinRule{Ptype: "p", V0: strconv.FormatUint(uint64(authorityID), 10), V1: api.Path, V2: api.Method})
+		policies = append(policies, gormadapter.CasbinRule{
+			Ptype: "p", V0: authority, V1: api.Path, V2: api.Method,
+		})
 	}
-	return rows
+	return policies
 }
 
+// Provisioner installs only Blog-owned schema and metadata.
 type Provisioner struct {
 	db           *gorm.DB
 	authorityID  uint
-	ReloadCasbin func() error
+	reloadCasbin func() error
 }
 
 func NewProvisioner(db *gorm.DB, authorityID uint) *Provisioner {
-	return &Provisioner{db: db, authorityID: authorityID, ReloadCasbin: sysService.CasbinServiceApp.FreshCasbin}
+	return &Provisioner{
+		db:           db,
+		authorityID:  authorityID,
+		reloadCasbin: systemService.CasbinServiceApp.FreshCasbin,
+	}
 }
+
+// SetPolicyReloader allows maintenance commands to avoid refreshing a serving
+// enforcer in their separate process. The API process reloads on restart.
+func (p *Provisioner) SetPolicyReloader(reload func() error) {
+	p.reloadCasbin = reload
+}
+
+// Migrate creates or updates only Blog-owned tables.
 func (p *Provisioner) Migrate(ctx context.Context) error {
-	return p.db.WithContext(ctx).AutoMigrate(&model.Article{}, &model.CaseStudy{}, &model.SiteProfile{}, &model.SlugReservation{})
+	if p.db == nil {
+		return errors.New("blog provisioner requires a database")
+	}
+	return p.db.WithContext(ctx).AutoMigrate(
+		&blogModel.Article{}, &blogModel.CaseStudy{},
+		&blogModel.SiteProfile{}, &blogModel.SlugReservation{},
+	)
 }
+
+// Apply upserts Blog metadata without changing non-Blog access.
 func (p *Provisioner) Apply(ctx context.Context) error {
 	if p.authorityID == 0 {
-		return errors.New("目标角色不能为空")
+		return errors.New("blog provisioner requires a non-zero authority ID")
 	}
-	changed := false
+	if p.db == nil {
+		return errors.New("blog provisioner requires a database")
+	}
+
+	policyChanged := false
 	err := p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var authority system.SysAuthority
-		if err := tx.First(&authority, "authority_id = ?", p.authorityID).Error; err != nil {
+		if err := upsertBlogAPIs(tx); err != nil {
 			return err
 		}
-		for _, definition := range BlogAPIs {
-			var existing system.SysApi
-			err := tx.Where("path = ? AND method = ?", definition.Path, definition.Method).First(&existing).Error
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				if err = tx.Create(&definition).Error; err != nil {
-					return err
-				}
-			} else if err != nil {
-				return err
-			} else {
-				if err = tx.Model(&existing).Updates(map[string]interface{}{"api_group": definition.ApiGroup, "description": definition.Description}).Error; err != nil {
-					return err
-				}
-			}
+		if err := upsertPublicIgnores(tx); err != nil {
+			return err
 		}
-		var parentID uint
-		for _, definition := range BlogMenus {
-			definition.ParentId = parentID
-			var existing system.SysBaseMenu
-			err := tx.Where("name = ?", definition.Name).First(&existing).Error
-			if errors.Is(err, gorm.ErrRecordNotFound) {
-				if err = tx.Create(&definition).Error; err != nil {
-					return err
-				}
-				existing = definition
-			} else if err != nil {
-				return err
-			} else {
-				if err = tx.Model(&existing).Updates(map[string]interface{}{"path": definition.Path, "component": definition.Component, "sort": definition.Sort, "title": definition.Title, "icon": definition.Icon, "parent_id": definition.ParentId, "menu_level": definition.MenuLevel}).Error; err != nil {
-					return err
-				}
-			}
-			if parentID == 0 {
-				parentID = existing.ID
-			}
-			var count int64
-			if err = tx.Table("sys_authority_menus").Where("sys_authority_authority_id = ? AND sys_base_menu_id = ?", p.authorityID, existing.ID).Count(&count).Error; err != nil {
-				return err
-			}
-			if count == 0 {
-				if err = tx.Model(&authority).Association("SysBaseMenus").Append(&existing); err != nil {
-					return err
-				}
-			}
+		if err := upsertBlogMenus(tx, p.authorityID); err != nil {
+			return err
 		}
-		for _, definition := range BlogPolicies(p.authorityID) {
-			var count int64
-			if err := tx.Model(&adapter.CasbinRule{}).Where("ptype = ? AND v0 = ? AND v1 = ? AND v2 = ?", definition.Ptype, definition.V0, definition.V1, definition.V2).Count(&count).Error; err != nil {
-				return err
-			}
-			if count == 0 {
-				if err := tx.Create(&definition).Error; err != nil {
-					return err
-				}
-				changed = true
-			}
+		changed, err := upsertBlogPolicies(tx, p.authorityID)
+		if err != nil {
+			return err
 		}
-		_, err := NewSiteProfileService(tx).EnsureSingleton(tx)
+		policyChanged = changed
+		_, err = NewSiteProfileService(tx).EnsureSingleton(tx)
 		return err
 	})
 	if err != nil {
 		return err
 	}
-	if changed && p.ReloadCasbin != nil {
-		return p.ReloadCasbin()
+	if policyChanged && p.reloadCasbin != nil {
+		return p.reloadCasbin()
 	}
 	return nil
+}
+
+func upsertBlogAPIs(tx *gorm.DB) error {
+	for _, desired := range BlogAPIs {
+		var existing system.SysApi
+		err := tx.Where("method = ? AND path = ?", desired.Method, desired.Path).First(&existing).Error
+		switch {
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			if err := tx.Create(&desired).Error; err != nil {
+				return err
+			}
+		case err != nil:
+			return err
+		case existing.ApiGroup != desired.ApiGroup || existing.Description != desired.Description:
+			if err := tx.Model(&existing).Updates(map[string]interface{}{
+				"api_group":   desired.ApiGroup,
+				"description": desired.Description,
+			}).Error; err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func upsertPublicIgnores(tx *gorm.DB) error {
+	for _, path := range PublicGETPaths() {
+		var existing system.SysIgnoreApi
+		err := tx.Where("method = ? AND path = ?", httpMethodGET, path).First(&existing).Error
+		switch {
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			if err := tx.Create(&system.SysIgnoreApi{Method: httpMethodGET, Path: path}).Error; err != nil {
+				return err
+			}
+		case err != nil:
+			return err
+		}
+	}
+	return nil
+}
+
+func upsertBlogMenus(tx *gorm.DB, authorityID uint) error {
+	var authority system.SysAuthority
+	if err := tx.Where("authority_id = ?", authorityID).First(&authority).Error; err != nil {
+		return err
+	}
+
+	menus := make([]system.SysBaseMenu, len(BlogMenus))
+	parent, err := upsertBlogMenu(tx, BlogMenus[0], 0)
+	if err != nil {
+		return err
+	}
+	menus[0] = parent
+	for index := 1; index < len(BlogMenus); index++ {
+		menu, err := upsertBlogMenu(tx, BlogMenus[index], parent.ID)
+		if err != nil {
+			return err
+		}
+		menus[index] = menu
+	}
+
+	for _, menu := range menus {
+		var count int64
+		if err := tx.Table("sys_authority_menus").Where("sys_authority_authority_id = ? AND sys_base_menu_id = ?", authority.AuthorityId, menu.ID).Count(&count).Error; err != nil {
+			return err
+		}
+		if count == 0 {
+			if err := tx.Model(&authority).Association("SysBaseMenus").Append(&menu); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func upsertBlogMenu(tx *gorm.DB, desired system.SysBaseMenu, parentID uint) (system.SysBaseMenu, error) {
+	var existing system.SysBaseMenu
+	err := tx.Where("name = ?", desired.Name).First(&existing).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		desired.ParentId = parentID
+		if err := tx.Create(&desired).Error; err != nil {
+			return system.SysBaseMenu{}, err
+		}
+		return desired, nil
+	}
+	if err != nil {
+		return system.SysBaseMenu{}, err
+	}
+	if err := tx.Model(&existing).Updates(map[string]interface{}{
+		"menu_level": desired.MenuLevel,
+		"parent_id":  parentID,
+		"path":       desired.Path,
+		"component":  desired.Component,
+		"sort":       desired.Sort,
+		"title":      desired.Meta.Title,
+		"icon":       desired.Meta.Icon,
+	}).Error; err != nil {
+		return system.SysBaseMenu{}, err
+	}
+	existing.MenuLevel = desired.MenuLevel
+	existing.ParentId = parentID
+	existing.Path = desired.Path
+	existing.Component = desired.Component
+	existing.Sort = desired.Sort
+	existing.Meta.Title = desired.Meta.Title
+	existing.Meta.Icon = desired.Meta.Icon
+	return existing, nil
+}
+
+func upsertBlogPolicies(tx *gorm.DB, authorityID uint) (bool, error) {
+	changed := false
+	for _, desired := range BlogPolicies(authorityID) {
+		var existing gormadapter.CasbinRule
+		err := tx.Where("ptype = ? AND v0 = ? AND v1 = ? AND v2 = ?", desired.Ptype, desired.V0, desired.V1, desired.V2).First(&existing).Error
+		switch {
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			if err := tx.Create(&desired).Error; err != nil {
+				return false, err
+			}
+			changed = true
+		case err != nil:
+			return false, err
+		}
+	}
+	return changed, nil
 }

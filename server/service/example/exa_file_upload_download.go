@@ -46,11 +46,13 @@ func (e *FileUploadAndDownloadService) DeleteFile(file example.ExaFileUploadAndD
 	if err != nil {
 		return
 	}
-	oss := upload.NewOss()
-	if err = oss.DeleteFile(fileFromDb.Key); err != nil {
-		return errors.New("文件删除失败")
+	if fileFromDb.IsServerUploaded {
+		oss := upload.NewOss()
+		if err = oss.DeleteFile(fileFromDb.Key); err != nil {
+			return errors.New("文件删除失败")
+		}
 	}
-	err = global.GVA_DB.Where("id = ?", file.ID).Unscoped().Delete(&file).Error
+	err = global.GVA_DB.Unscoped().Delete(&fileFromDb).Error
 	return err
 }
 
@@ -101,20 +103,15 @@ func (e *FileUploadAndDownloadService) UploadFile(header *multipart.FileHeader, 
 	}
 	s := strings.Split(header.Filename, ".")
 	f := example.ExaFileUploadAndDownload{
-		Url:     filePath,
-		Name:    header.Filename,
-		ClassId: classId,
-		Tag:     s[len(s)-1],
-		Key:     key,
+		Url:              filePath,
+		Name:             header.Filename,
+		ClassId:          classId,
+		Tag:              s[len(s)-1],
+		Key:              key,
+		IsServerUploaded: true,
 	}
 	if noSave == "0" {
-		// 检查是否已存在相同key的记录
-		var existingFile example.ExaFileUploadAndDownload
-		err = global.GVA_DB.Where(&example.ExaFileUploadAndDownload{Key: key}).First(&existingFile).Error
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return f, e.Upload(f)
-		}
-		return f, err
+		return f, e.persistServerUploadedFile(f)
 	}
 	return f, nil
 }
@@ -126,5 +123,28 @@ func (e *FileUploadAndDownloadService) UploadFile(header *multipart.FileHeader, 
 //@return: error
 
 func (e *FileUploadAndDownloadService) ImportURL(file *[]example.ExaFileUploadAndDownload) error {
-	return global.GVA_DB.Create(&file).Error
+	for index := range *file {
+		(*file)[index].IsServerUploaded = false
+	}
+	return global.GVA_DB.Create(file).Error
+}
+
+func (e *FileUploadAndDownloadService) persistServerUploadedFile(file example.ExaFileUploadAndDownload) error {
+	file.IsServerUploaded = true
+
+	var existing example.ExaFileUploadAndDownload
+	err := global.GVA_DB.Where(&example.ExaFileUploadAndDownload{
+		Key: file.Key,
+		Url: file.Url,
+	}).First(&existing).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return e.Upload(file)
+	}
+	if err != nil {
+		return err
+	}
+	if !existing.IsServerUploaded {
+		return global.GVA_DB.Model(&existing).Update("is_server_uploaded", true).Error
+	}
+	return nil
 }

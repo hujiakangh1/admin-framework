@@ -10,8 +10,8 @@ import (
 var ServiceGroupApp = new(ServiceGroup)
 
 type ServiceGroup struct {
-	BlogServiceGroup        blog.ServiceGroup
 	SystemServiceGroup      system.ServiceGroup
+	BlogServiceGroup        blog.ServiceGroup
 	ExampleServiceGroup     example.ServiceGroup
 	IntegrationServiceGroup integration.ServiceGroup
 }

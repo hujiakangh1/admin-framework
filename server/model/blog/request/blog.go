@@ -1,58 +1,63 @@
 package request
 
 import (
-	"github.com/flipped-aurora/gin-vue-admin/server/model/blog"
 	"time"
+
+	blog "github.com/flipped-aurora/gin-vue-admin/server/model/blog"
+	commonReq "github.com/flipped-aurora/gin-vue-admin/server/model/common/request"
 )
 
-type PublicListReq struct {
-	Page     int   `json:"page" form:"page"`
-	PageSize int   `json:"pageSize" form:"pageSize"`
-	Featured *bool `json:"featured" form:"featured"`
-}
-type AdminListReq struct {
-	Page     int    `json:"page" form:"page"`
-	PageSize int    `json:"pageSize" form:"pageSize"`
-	Status   string `json:"status" form:"status"`
-}
 type SaveArticleReq struct {
-	ID              uint   `json:"-"`
-	Title           string `json:"title"`
-	Slug            string `json:"slug"`
-	Summary         string `json:"summary"`
-	ContentMarkdown string `json:"contentMarkdown"`
-	CoverImageURL   string `json:"coverImageUrl"`
-	SEODescription  string `json:"seoDescription"`
-	Featured        bool   `json:"featured"`
+	ID              uint   `json:"id" form:"id" swaggerignore:"true"`
+	Title           string `json:"title" form:"title"`
+	Slug            string `json:"slug" form:"slug"`
+	Summary         string `json:"summary" form:"summary"`
+	ContentMarkdown string `json:"contentMarkdown" form:"contentMarkdown"`
+	CoverImageURL   string `json:"coverImageUrl" form:"coverImageUrl"`
+	SEODescription  string `json:"seoDescription" form:"seoDescription"`
+	Featured        bool   `json:"featured" form:"featured"`
 }
+
 type SaveCaseStudyReq struct {
-	ID                      uint     `json:"-"`
-	Title                   string   `json:"title"`
-	Slug                    string   `json:"slug"`
-	Scenario                string   `json:"scenario"`
-	ResultSummary           string   `json:"resultSummary"`
-	PainPoints              string   `json:"painPoints"`
-	Solution                string   `json:"solution"`
-	TechnicalImplementation string   `json:"technicalImplementation"`
-	ResultMetrics           string   `json:"resultMetrics"`
-	TechnologyStack         []string `json:"technologyStack"`
-	CoverImageURL           string   `json:"coverImageUrl"`
-	SortOrder               int      `json:"sortOrder"`
-	Featured                bool     `json:"featured"`
+	ID                      uint     `json:"id" form:"id" swaggerignore:"true"`
+	Title                   string   `json:"title" form:"title"`
+	Slug                    string   `json:"slug" form:"slug"`
+	Scenario                string   `json:"scenario" form:"scenario"`
+	ResultSummary           string   `json:"resultSummary" form:"resultSummary"`
+	PainPoints              string   `json:"painPoints" form:"painPoints"`
+	Solution                string   `json:"solution" form:"solution"`
+	TechnicalImplementation string   `json:"technicalImplementation" form:"technicalImplementation"`
+	ResultMetrics           string   `json:"resultMetrics" form:"resultMetrics"`
+	TechnologyStack         []string `json:"technologyStack" form:"technologyStack"`
+	CoverImageURL           string   `json:"coverImageUrl" form:"coverImageUrl"`
+	SortOrder               int      `json:"sortOrder" form:"sortOrder"`
+	Featured                bool     `json:"featured" form:"featured"`
 }
+
 type SaveSiteProfileReq struct {
-	BrandName             string                `json:"brandName"`
-	RoleDescription       string                `json:"roleDescription"`
-	HeroTitle             string                `json:"heroTitle"`
-	HeroSummary           string                `json:"heroSummary"`
-	AvatarURL             string                `json:"avatarUrl"`
-	BrandLogoURL          string                `json:"brandLogoUrl"`
-	Capabilities          []string              `json:"capabilities"`
-	Biography             string                `json:"biography"`
-	ProfessionalFocus     string                `json:"professionalFocus"`
-	CollaborationApproach string                `json:"collaborationApproach"`
-	ContactChannels       []blog.ContactChannel `json:"contactChannels"`
+	BrandName             string                `json:"brandName" form:"brandName"`
+	RoleDescription       string                `json:"roleDescription" form:"roleDescription"`
+	HeroTitle             string                `json:"heroTitle" form:"heroTitle"`
+	HeroSummary           string                `json:"heroSummary" form:"heroSummary"`
+	AvatarURL             string                `json:"avatarUrl" form:"avatarUrl"`
+	BrandLogoURL          string                `json:"brandLogoUrl" form:"brandLogoUrl"`
+	Capabilities          []string              `json:"capabilities" form:"capabilities"`
+	Biography             string                `json:"biography" form:"biography"`
+	ProfessionalFocus     string                `json:"professionalFocus" form:"professionalFocus"`
+	CollaborationApproach string                `json:"collaborationApproach" form:"collaborationApproach"`
+	ContactChannels       []blog.ContactChannel `json:"contactChannels" form:"contactChannels"`
 }
+
 type PublishReq struct {
-	PublishedAt *time.Time `json:"publishedAt"`
+	PublishedAt *time.Time `json:"publishedAt" form:"publishedAt"`
+}
+
+type PublicListReq struct {
+	Featured *bool `json:"featured" form:"featured"`
+	commonReq.PageInfo
+}
+
+type AdminListReq struct {
+	Status string `json:"status" form:"status"`
+	commonReq.PageInfo
 }

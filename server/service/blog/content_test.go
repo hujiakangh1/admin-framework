@@ -10,25 +10,11 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	model "github.com/flipped-aurora/gin-vue-admin/server/model/blog"
 	req "github.com/flipped-aurora/gin-vue-admin/server/model/blog/request"
+	commonReq "github.com/flipped-aurora/gin-vue-admin/server/model/common/request"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/example"
 	svc "github.com/flipped-aurora/gin-vue-admin/server/service/blog"
-	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
-	"gorm.io/gorm/logger"
 )
-
-func newBlogTestDB(t *testing.T) *gorm.DB {
-	t.Helper()
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
-	require.NoError(t, err)
-	sqlDB, err := db.DB()
-	require.NoError(t, err)
-	sqlDB.SetMaxOpenConns(1)
-	t.Cleanup(func() { _ = sqlDB.Close() })
-	require.NoError(t, db.AutoMigrate(&model.Article{}, &model.CaseStudy{}, &model.SiteProfile{}, &model.SlugReservation{}))
-	return db
-}
 
 func article(slug string) req.SaveArticleReq {
 	return req.SaveArticleReq{Title: "BOS 实践", Slug: slug, Summary: "技术摘要", ContentMarkdown: "## 实现\n正文", Featured: true}
@@ -68,6 +54,7 @@ func TestArticleServicePublicationVisibilityAndPermanentURLs(t *testing.T) {
 	public, err := s.FindPublicBySlug(a.Slug)
 	require.NoError(t, err)
 	require.Equal(t, "BOS 实践", public.Title)
+	require.Equal(t, "技术摘要", public.SEODescription)
 	encoded, err := json.Marshal(public)
 	require.NoError(t, err)
 	var fields map[string]json.RawMessage
@@ -133,7 +120,7 @@ func TestArticleServiceListsOnlyPublishedAndClampsPagination(t *testing.T) {
 			require.NoError(t, s.Publish(a.ID, &at))
 		}
 	}
-	page, err := s.ListPublic(req.PublicListReq{Page: -1, PageSize: 200})
+	page, err := s.ListPublic(req.PublicListReq{PageInfo: commonReq.PageInfo{Page: -1, PageSize: 200}})
 	require.NoError(t, err)
 	require.EqualValues(t, 3, page.Total)
 	require.Equal(t, 1, page.Page)
@@ -232,10 +219,26 @@ func TestContentSaveReportsSameTypeSlugConflict(t *testing.T) {
 	require.EqualError(t, err, "slug 已被文章或案例使用")
 }
 
+func TestPublishedSaveCannotClearRequiredArticleContent(t *testing.T) {
+	db := newBlogTestDB(t)
+	s := svc.NewArticleService(db)
+	input := article("published-save-validation")
+	a, err := s.Save(input)
+	require.NoError(t, err)
+	require.NoError(t, s.Publish(a.ID, nil))
+	input.ID = a.ID
+	input.Summary = ""
+	_, err = s.Save(input)
+	require.Error(t, err)
+	public, err := s.FindPublicBySlug(input.Slug)
+	require.NoError(t, err)
+	require.Equal(t, "技术摘要", public.Summary)
+}
+
 func TestContentSaveAcceptsExistingLocalMediaAndRejectsOtherImages(t *testing.T) {
 	db := newBlogTestDB(t)
 	require.NoError(t, db.AutoMigrate(&example.ExaFileUploadAndDownload{}))
-	media := example.ExaFileUploadAndDownload{Name: "封面", Url: "uploads/file/cover.png"}
+	media := example.ExaFileUploadAndDownload{Name: "封面", Url: "uploads/file/cover.png", IsServerUploaded: true}
 	require.NoError(t, db.Create(&media).Error)
 	input := article("local-cover")
 	input.CoverImageURL = media.Url

@@ -16,7 +16,7 @@
           unique-opened
           @select="selectTopMenuItem"
         >
-          <template v-for="item in routerStore.asyncRouters[0]?.children || []">
+          <template v-for="item in menus">
             <el-menu-item
               v-if="!item.hidden && (!item.children || item.children.length === 0)"
               :key="item.name"
@@ -30,7 +30,7 @@
                 <component :is="item.meta.icon" />
               </el-icon>
               <template v-else>
-                {{ item.meta.title[0] }}
+                {{ item.meta.title?.[0] }}
               </template>
               <template #title>
                 {{ item.meta.title }}
@@ -50,7 +50,7 @@
                 <component :is="item.meta.icon" />
               </el-icon>
               <template v-else>
-                {{ item.meta.title[0] }}
+                {{ item.meta.title?.[0] }}
                 </template>
               <template #title>
                 {{ item.meta.title }}
@@ -103,7 +103,8 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+  import type { LocationQueryRaw, RouteParamsRaw } from 'vue-router'
   import AsideComponent from '@/view/layout/aside/asideComponent/index.vue'
   import { ref, provide, watchEffect, computed } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
@@ -122,9 +123,15 @@
   const router = useRouter()
   const routerStore = useRouterStore()
   const isCollapse = ref(false)
+  type NavigationMenu = (typeof routerStore.routeMap)[string] & {
+    parameters?: Array<{ type: string; key: string; value: string }>
+  }
+  const menus = computed(() =>
+    (routerStore.asyncRouters[0]?.children || []) as unknown as NavigationMenu[]
+  )
   const active = ref('')
   const topActive = ref('')
-  const secondLevelMenus = ref([])
+  const secondLevelMenus = ref<NavigationMenu[]>([])
 
   const layoutSideWidth = computed(() => {
     if (!isCollapse.value) {
@@ -138,19 +145,19 @@
   provide('isCollapse', isCollapse)
 
   // 更新二级菜单
-  const updateSecondLevelMenus = (menuName) => {
-    const menu = routerStore.asyncRouters[0]?.children.find(item => item.name === menuName)
+  const updateSecondLevelMenus = (menuName: string) => {
+    const menu = menus.value.find(item => item.name === menuName)
     if (menu && menu.children && menu.children.length > 0) {
       secondLevelMenus.value = menu.children
     }
   }
 
   // 选择一级菜单
-  const selectTopMenuItem = (index) => {
+  const selectTopMenuItem = (index: string) => {
     topActive.value = index
 
     // 获取选中的菜单项
-    const menu = routerStore.asyncRouters[0]?.children.find(item => item.name === index)
+    const menu = menus.value.find(item => item.name === index)
 
     // 只有当选中的菜单有子菜单时，才更新二级菜单区域
     if (menu && menu.children && menu.children.length > 0) {
@@ -168,16 +175,16 @@
   }
 
   // 选择二级或更深层级的菜单
-  const selectMenuItem = (index) => {
+  const selectMenuItem = (index: string) => {
     navigateToMenuItem(index)
   }
 
   // 导航到指定菜单
-  const navigateToMenuItem = (index) => {
-    const query = {}
-    const params = {}
-    routerStore.routeMap[index]?.parameters &&
-      routerStore.routeMap[index]?.parameters.forEach((item) => {
+  const navigateToMenuItem = (index: string) => {
+    const query: LocationQueryRaw = {}
+    const params: RouteParamsRaw = {}
+    const menu = routerStore.routeMap[index] as NavigationMenu | undefined
+    menu?.parameters?.forEach((item) => {
         if (item.type === 'query') {
           query[item.key] = item.value
         } else {
@@ -201,23 +208,23 @@
 
   watchEffect(() => {
     if (route.name === 'gvaLayoutIframe') {
-      active.value = decodeURIComponent(route.query.url)
+      active.value = decodeURIComponent(String(route.query.url))
       return
     }
-    active.value = route.meta.activeName || route.name
+    active.value = route.meta.activeName || String(route.name ?? '')
 
     // 找到当前路由所属的一级菜单
     const findParentMenu = () => {
       // 首先检查当前路由是否就是一级菜单
-      const isTopMenu = routerStore.asyncRouters[0]?.children.some(
+      const isTopMenu = menus.value.some(
         item => !item.hidden && item.name === route.name
       )
 
       if (isTopMenu) {
-        return route.name
+        return String(route.name ?? '')
       }
 
-      for (const topMenu of routerStore.asyncRouters[0]?.children || []) {
+      for (const topMenu of menus.value) {
         if (topMenu.hidden) continue
 
         // 检查当前路由是否是这个一级菜单的子菜单
@@ -226,7 +233,7 @@
         }
 
         // 递归检查更深层级
-        const checkChildren = (items) => {
+        const checkChildren = (items: NavigationMenu[] | undefined): boolean => {
           for (const item of items || []) {
             if (item.name === route.name) {
               return true
@@ -250,13 +257,13 @@
       topActive.value = parentMenu
 
       // 只有当父菜单有子菜单时，才更新二级菜单区域
-      const menu = routerStore.asyncRouters[0]?.children.find(item => item.name === parentMenu)
+      const menu = menus.value.find(item => item.name === parentMenu)
       if (menu && menu.children && menu.children.length > 0) {
         updateSecondLevelMenus(parentMenu)
       } else {
         // 如果找到的父菜单没有子菜单，保持当前一级菜单高亮，但需要显示一些二级菜单
         // 寻找第一个有子菜单的一级菜单来显示其子菜单
-        const firstMenuWithChildren = routerStore.asyncRouters[0].children.find(
+        const firstMenuWithChildren = menus.value.find(
           item => !item.hidden && item.children && item.children.length > 0
         )
 
@@ -265,17 +272,17 @@
           updateSecondLevelMenus(firstMenuWithChildren.name)
         }
       }
-    } else if (routerStore.asyncRouters[0]?.children?.length > 0) {
+    } else if (menus.value.length > 0) {
       // 如果没有找到父菜单，保持当前路由名称作为高亮，但需要显示一些二级菜单
       // 寻找第一个有子菜单的一级菜单来显示其子菜单
-      const firstMenuWithChildren = routerStore.asyncRouters[0].children.find(
+      const firstMenuWithChildren = menus.value.find(
         item => !item.hidden && item.children && item.children.length > 0
       )
 
       if (firstMenuWithChildren) {
         // 只更新二级菜单区域，高亮状态保持为当前路由
-        topActive.value = route.name
-        secondLevelMenus.value = firstMenuWithChildren.children
+        topActive.value = String(route.name ?? '')
+        secondLevelMenus.value = firstMenuWithChildren.children || []
       }
     }
   })

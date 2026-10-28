@@ -11,15 +11,15 @@
   </el-carousel>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import banner from '@/assets/banner.jpg'
   import banner2 from '@/assets/banner2.jpg'
 
-  const openLink = (link) => {
+  const openLink = (link: string) => {
     window.open(link, '_blank')
   }
 
-  const banners = []
+  const banners: Array<{ img: string; link: string }> = []
 </script>
 
 <style scoped lang="scss"></style>

@@ -4,7 +4,8 @@
       v-for="item in wikis"
       :key="item.url"
       :href="item.url"
-      class="text-sm text-black/70 dark:text-white/70 no-underline hover:text-[var(--el-color-primary)] dark:hover:text-white"
+      class="text-sm text-black/70 dark:text-white/70 no-underline
+        hover:text-[var(--el-color-primary)] dark:hover:text-white"
       target="_blank"
     >
       {{ item.title }}
@@ -12,7 +13,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   const wikis = [
     {
       title: 'Vue3',

@@ -78,7 +78,10 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+import type { FormInstance } from 'element-plus'
+type McpParam = { name: string; description: string; type: string; required: boolean; default?: string }
+type McpForm = { name: string; description: string; type: string; params: McpParam[]; response: { type: string }[] }
 import { ref, reactive } from 'vue'
 import { ElMessage } from 'element-plus'
 import { mcp } from '@/api/autoCode'
@@ -87,8 +90,8 @@ defineOptions({
   name: 'MCP'
 })
 
-const formRef = ref(null)
-const form = reactive({
+const formRef = ref<FormInstance>()
+const form = reactive<McpForm>({
   name: '',
   description: '',
   type: '',
@@ -111,7 +114,7 @@ function addParam() {
   })
 }
 
-function removeParam(index) {
+function removeParam(index: number) {
   form.params.splice(index, 1)
 }
 
@@ -121,12 +124,12 @@ function addResponse() {
   })
 }
 
-function removeResponse(index) {
+function removeResponse(index: number) {
   form.response.splice(index, 1)
 }
 
 function submit() {
-  formRef.value.validate(async (valid) => {
+  formRef.value?.validate(async (valid) => {
     if (!valid) return
     // 简单校验参数
     for (const p of form.params) {

@@ -45,7 +45,9 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+  import type { Info, InfoDataSource } from '@/plugin/announcement/api/info'
+  import type { FormInstance } from 'element-plus'
   import {
     getInfoDataSource,
     createInfo,
@@ -69,7 +71,7 @@
   const router = useRouter()
 
   const type = ref('')
-  const formData = ref({
+  const formData = ref<Info>({
     title: '',
     content: '',
     userID: undefined,
@@ -78,8 +80,8 @@
   // 验证规则
   const rule = reactive({})
 
-  const elFormRef = ref()
-  const dataSource = ref([])
+  const elFormRef = ref<FormInstance>()
+  const dataSource = ref<InfoDataSource>({})
   const getDataSourceFunc = async () => {
     const res = await getInfoDataSource()
     if (res.code === 0) {

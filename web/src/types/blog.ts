@@ -88,3 +88,9 @@ export interface AdminListParams {
   pageSize?: number
   status?: PublicationStatus | ''
 }
+
+// Retain the existing API contract names for consumers already on master.
+export type ArticlePageResult = PageResult<PublicArticleSummary>
+export type CasePageResult = PageResult<PublicCaseSummary>
+export type AdminArticlePageResult = PageResult<AdminArticle>
+export type AdminCaseStudyPageResult = PageResult<AdminCaseStudy>

@@ -1,8 +1,9 @@
 package response
 
 import (
-	"github.com/flipped-aurora/gin-vue-admin/server/model/blog"
 	"time"
+
+	blog "github.com/flipped-aurora/gin-vue-admin/server/model/blog"
 )
 
 type PublicArticleSummary struct {
@@ -13,11 +14,13 @@ type PublicArticleSummary struct {
 	PublishedAt   *time.Time `json:"publishedAt"`
 	Featured      bool       `json:"featured"`
 }
+
 type PublicArticleDetail struct {
 	PublicArticleSummary
 	ContentMarkdown string `json:"contentMarkdown"`
 	SEODescription  string `json:"seoDescription"`
 }
+
 type PublicCaseSummary struct {
 	Title         string `json:"title"`
 	Slug          string `json:"slug"`
@@ -26,6 +29,7 @@ type PublicCaseSummary struct {
 	CoverImageURL string `json:"coverImageUrl"`
 	Featured      bool   `json:"featured"`
 }
+
 type PublicCaseDetail struct {
 	PublicCaseSummary
 	PainPoints              string     `json:"painPoints"`
@@ -35,6 +39,7 @@ type PublicCaseDetail struct {
 	TechnologyStack         []string   `json:"technologyStack"`
 	PublishedAt             *time.Time `json:"publishedAt"`
 }
+
 type PublicSiteProfile struct {
 	BrandName             string                `json:"brandName"`
 	RoleDescription       string                `json:"roleDescription"`
@@ -48,6 +53,7 @@ type PublicSiteProfile struct {
 	CollaborationApproach string                `json:"collaborationApproach"`
 	ContactChannels       []blog.ContactChannel `json:"contactChannels"`
 }
+
 type AdminArticle struct {
 	PublicArticleDetail
 	ID        uint      `json:"id"`
@@ -55,6 +61,7 @@ type AdminArticle struct {
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
+
 type AdminCaseStudy struct {
 	PublicCaseDetail
 	ID        uint      `json:"id"`
@@ -63,6 +70,7 @@ type AdminCaseStudy struct {
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
+
 type AdminSiteProfile struct {
 	PublicSiteProfile
 	ID        uint      `json:"id"`

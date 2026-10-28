@@ -42,7 +42,7 @@
         <div v-else class="contact-qr">
           <img
             v-if="!failed[channel.value]"
-            :src="getUrl(channel.value)"
+            :src="safeBlogImage(getUrl(channel.value) || '')"
             :alt="`${channel.label}二维码`"
             loading="lazy"
             @error="failed[channel.value] = true"

@@ -10,8 +10,8 @@ import (
 var ApiGroupApp = new(ApiGroup)
 
 type ApiGroup struct {
-	BlogApiGroup        blog.ApiGroup
 	SystemApiGroup      system.ApiGroup
+	BlogApiGroup        blog.ApiGroup
 	ExampleApiGroup     example.ApiGroup
 	IntegrationApiGroup integration.ApiGroup
 }

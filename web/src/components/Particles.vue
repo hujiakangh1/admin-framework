@@ -9,16 +9,16 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 
-const canvasRef = ref(null)
+const canvasRef = ref<HTMLCanvasElement | null>(null)
 const canvasWidth = ref(1920)
 const canvasHeight = ref(1080)
 
-let ctx = null
-let animationId = null
-let particles = []
+let ctx: CanvasRenderingContext2D | null = null
+let animationId: number | null = null
+let particles: Particle[] = []
 
 const props = defineProps({
   particleCount: {
@@ -48,7 +48,14 @@ const props = defineProps({
 })
 
 class Particle {
-  constructor(canvas) {
+  canvas: HTMLCanvasElement
+  x!: number
+  y!: number
+  vx!: number
+  vy!: number
+  size!: number
+
+  constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
     this.reset()
   }
@@ -77,7 +84,7 @@ class Particle {
     }
   }
 
-  draw(ctx) {
+  draw(ctx: CanvasRenderingContext2D) {
     ctx.beginPath()
     ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2)
     ctx.fillStyle = props.particleColor
@@ -94,7 +101,7 @@ const initParticles = () => {
   }
 }
 
-const drawLines = (ctx) => {
+const drawLines = (ctx: CanvasRenderingContext2D) => {
   for (let i = 0; i < particles.length; i++) {
     for (let j = i + 1; j < particles.length; j++) {
       const dx = particles[i].x - particles[j].x
@@ -121,7 +128,7 @@ const animate = () => {
 
   particles.forEach((particle) => {
     particle.update()
-    particle.draw(ctx)
+    if (ctx) particle.draw(ctx)
   })
 
   drawLines(ctx)

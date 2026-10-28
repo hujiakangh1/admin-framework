@@ -5,7 +5,7 @@
       :action="`${getBaseUrl()}/autoCode/installPlugin`"
       :show-file-list="false"
       :on-success="handleSuccess"
-      :on-error="handleSuccess"
+      :on-error="handleError"
       :headers="{'x-token': token}"
       name="plug"
     >
@@ -60,7 +60,8 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+  import type { PluginInfo, PluginInstallResponse } from '@/api/autoCode'
   import { ref, onMounted } from 'vue'
   import { ElMessage } from 'element-plus'
   import { getBaseUrl } from '@/utils/format'
@@ -70,22 +71,22 @@
 
   const userStore = useUserStore()
   const token = userStore.token
-  const pluginList = ref([])
+  const pluginList = ref<PluginInfo[]>([])
 
   const getTableData = async () => {
     const res = await getPluginList()
     if (res.code === 0) {
-      pluginList.value = res.data
+      pluginList.value = res.data ?? []
     }
   }
 
-  const typeMap = {
+  const typeMap: Record<string, string> = {
     "server": "后端插件",
     "web": "前端插件",
     "full": "全栈插件"
   }
 
-  const deletePlugin = (row) => {
+  const deletePlugin = (row: PluginInfo) => {
     ElMessageBox.confirm(
     '此操作将永久删除该插件及其关联的API、菜单和字典数据, 是否继续?',
     '提示',
@@ -110,7 +111,11 @@
     getTableData()
   })
 
-  const handleSuccess = (res) => {
+  const handleError = (error: Error) => {
+    ElMessage.error(error.message || '插件上传失败')
+  }
+
+  const handleSuccess = (res: PluginInstallResponse) => {
     if (res.code === 0) {
       let msg = ``
       res.data &&

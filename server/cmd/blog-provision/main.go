@@ -73,7 +73,7 @@ func execute(o options) (err error) {
 	p := blog.NewProvisioner(global.GVA_DB, o.authority)
 	// This one-shot process has no serving enforcer; the API process must restart
 	// after provisioning to load its persisted policies.
-	p.ReloadCasbin = func() error { return nil }
+	p.SetPolicyReloader(func() error { return nil })
 	if o.migrate {
 		if err = p.Migrate(context.Background()); err != nil {
 			return err

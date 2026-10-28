@@ -10,16 +10,17 @@ type CaseStudyRouter struct{}
 
 func (r *CaseStudyRouter) InitCaseStudyRouter(privateGroup, publicGroup *gin.RouterGroup) {
 	api := v1.ApiGroupApp.BlogApiGroup.CaseStudyApi
-	private := privateGroup.Group("blog/cases").Use(middleware.OperationRecordWithoutBody())
-	private.GET("", api.ListAdmin)
-	private.POST("", api.Create)
-	private.GET("/:id", api.FindAdmin)
-	private.PUT("/:id", api.Update)
-	private.DELETE("/:id", api.Delete)
-	private.POST("/:id/publish", api.Publish)
-	private.POST("/:id/offline", api.Offline)
+	private := privateGroup.Group("blog/cases")
+	writes := private.Group("").Use(middleware.OperationRecordWithoutBody())
 	public := publicGroup.Group("public/cases")
-	public.Use(func(c *gin.Context) { c.Header("Cache-Control", "no-store"); c.Next() })
+	public.Use(noStore)
+	private.GET("", api.ListAdmin)
+	writes.POST("", api.Create)
+	private.GET("/:id", api.FindAdmin)
+	writes.PUT("/:id", api.Update)
+	writes.DELETE("/:id", api.Delete)
+	writes.POST("/:id/publish", api.Publish)
+	writes.POST("/:id/offline", api.Offline)
 	public.GET("", api.ListPublic)
 	public.GET("/:slug", api.FindPublic)
 }

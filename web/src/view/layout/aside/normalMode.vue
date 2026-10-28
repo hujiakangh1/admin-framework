@@ -15,7 +15,7 @@
         unique-opened
         @select="selectMenuItem"
       >
-        <template v-for="item in routerStore.asyncRouters[0]?.children || []">
+        <template v-for="item in menus">
           <aside-component
             v-if="!item.hidden"
             :key="item.name"
@@ -39,7 +39,8 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
+  import type { LocationQueryRaw, RouteParamsRaw } from 'vue-router'
   import AsideComponent from '@/view/layout/aside/asideComponent/index.vue'
   import { ref, provide, watchEffect, computed } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
@@ -56,6 +57,12 @@
   const router = useRouter()
   const routerStore = useRouterStore()
   const isCollapse = ref(false)
+  type NavigationMenu = (typeof routerStore.routeMap)[string] & {
+    parameters?: Array<{ type: string; key: string; value: string }>
+  }
+  const menus = computed(() =>
+    (routerStore.asyncRouters[0]?.children || []) as unknown as NavigationMenu[]
+  )
   const active = ref('')
   const layoutSideWidth = computed(() => {
     if (!isCollapse.value) {
@@ -66,10 +73,10 @@
   })
   watchEffect(() => {
     if (route.name === 'gvaLayoutIframe') {
-      active.value = decodeURIComponent(route.query.url)
+      active.value = decodeURIComponent(String(route.query.url))
       return
     }
-    active.value = route.meta.activeName || route.name
+    active.value = route.meta.activeName || String(route.name ?? '')
   })
 
   watchEffect(() => {
@@ -82,11 +89,11 @@
 
   provide('isCollapse', isCollapse)
 
-  const selectMenuItem = (index) => {
-    const query = {}
-    const params = {}
-    routerStore.routeMap[index]?.parameters &&
-      routerStore.routeMap[index]?.parameters.forEach((item) => {
+  const selectMenuItem = (index: string) => {
+    const query: LocationQueryRaw = {}
+    const params: RouteParamsRaw = {}
+    const menu = routerStore.routeMap[index] as NavigationMenu | undefined
+    menu?.parameters?.forEach((item) => {
         if (item.type === 'query') {
           query[item.key] = item.value
         } else {

@@ -10,7 +10,6 @@ import (
 func bizModel() error {
 	db := global.GVA_DB
 	err := db.AutoMigrate(
-		blog.Article{}, blog.CaseStudy{}, blog.SiteProfile{}, blog.SlugReservation{},
 		example.ExaFile{},
 
 		example.ExaFileChunk{},
@@ -21,6 +20,10 @@ func bizModel() error {
 		integration.KingdeeLingxingCursor{},
 		integration.KingdeeLingxingRecord{},
 		integration.KingdeeLingxingRunLog{},
+		blog.Article{},
+		blog.CaseStudy{},
+		blog.SiteProfile{},
+		blog.SlugReservation{},
 	)
 	if err != nil {
 		return err

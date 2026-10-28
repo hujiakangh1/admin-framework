@@ -1,7 +1,8 @@
-<script setup>
+<script setup lang="ts">
 import { ref, watchEffect } from 'vue';
-import { useAppStore } from '@/pinia/modules/app.js';
+import { useAppStore } from '@/pinia/modules/app';
 import { storeToRefs } from 'pinia';
+import { config } from '@/core/config';
 
 const props = defineProps({
   // logo 尺寸，单位为:rem
@@ -21,8 +22,8 @@ const logoSrc = ref('');
 const showTextPlaceholder = ref(false);
 
 // 检查图片是否存在
-function checkImageExists(url) {
-  return new Promise((resolve) => {
+function checkImageExists(url: string): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
     const tryToLoad = new Image();
     tryToLoad.onload = () => resolve(true);
     tryToLoad.onerror = () => resolve(false);
@@ -65,7 +66,7 @@ function getSize() {
 </script>
 
 <template>
-  <img v-if="!showTextPlaceholder && logoSrc" :src="logoSrc" :alt="$GIN_VUE_ADMIN.appName" class="object-contain"
+  <img v-if="!showTextPlaceholder && logoSrc" :src="logoSrc" :alt="config.appName" class="object-contain"
     :style="{
       ...getSize()
     }" :class="{
@@ -73,7 +74,8 @@ function getSize() {
         isDark && logoSrc === '/logo.png',
     }" />
   <div v-else-if="showTextPlaceholder"
-    class="rounded-full bg-gray-300 dark:bg-gray-600 flex items-center justify-center text-gray-700 dark:text-gray-200 font-bold text-xs"
+    class="rounded-full bg-gray-300 dark:bg-gray-600 flex items-center justify-center
+      text-gray-700 dark:text-gray-200 font-bold text-xs"
     :style="{
       ...getSize()
     }">

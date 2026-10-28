@@ -4,9 +4,10 @@
   >
 </template>
 
-<script setup>
+<script setup lang="ts">
   import { ElMessage } from 'element-plus'
   import {exportTemplate} from "@/api/exportTemplate";
+  import type { ApiResponse } from '@/types/api'
 
   const props = defineProps({
     templateId: {
@@ -28,7 +29,7 @@
 
     const res = await exportTemplate({
       templateID: props.templateId
-    })
+    }) as unknown as ApiResponse<string>
 
     if(res.code === 0){
       ElMessage.success('创建导出任务成功，开始下载')

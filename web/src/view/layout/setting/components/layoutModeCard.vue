@@ -10,7 +10,7 @@
       :style="modelValue === layout.value ? {
         borderColor: primaryColor,
         ringColor: primaryColor + '40'
-      } : {}"
+      } as CSSProperties : {}"
       @click="handleLayoutChange(layout.value)"
     >
       <div class="flex justify-center mb-5">
@@ -50,8 +50,8 @@
   </div>
 </template>
 
-<script setup>
-import { computed } from 'vue'
+<script setup lang="ts">
+import { computed, type CSSProperties } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useAppStore } from '@/pinia'
 
@@ -59,14 +59,9 @@ defineOptions({
   name: 'LayoutModeCard'
 })
 
-const props = defineProps({
-  modelValue: {
-    type: String,
-    default: 'normal'
-  }
-})
+withDefaults(defineProps<{ modelValue?: string }>(), { modelValue: 'normal' })
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits<{ 'update:modelValue': [layout: string] }>()
 
 const appStore = useAppStore()
 const { config } = storeToRefs(appStore)
@@ -143,7 +138,9 @@ const layoutModes = [
   }
 ]
 
-const getSidebarStyle = (layout) => {
+type LayoutMode = (typeof layoutModes)[number]
+
+const getSidebarStyle = (layout: LayoutMode) => {
   if (layout.primaryElement === 'sidebar') {
     return { backgroundColor: primaryColor.value, opacity: '0.95' }
   } else if (layout.secondaryElement === 'sidebar') {
@@ -153,7 +150,7 @@ const getSidebarStyle = (layout) => {
   }
 }
 
-const getHeaderStyle = (layout) => {
+const getHeaderStyle = (layout: LayoutMode) => {
   if (layout.primaryElement === 'header') {
     return { backgroundColor: primaryColor.value, opacity: '0.95' }
   } else if (layout.secondaryElement === 'header') {
@@ -163,11 +160,11 @@ const getHeaderStyle = (layout) => {
   }
 }
 
-const getContentStyle = () => {
+const getContentStyle = (_layout: LayoutMode) => {
   return { backgroundColor: lightestPrimaryColor.value, opacity: '0.5' }
 }
 
-const handleLayoutChange = (layout) => {
+const handleLayoutChange = (layout: string) => {
   emit('update:modelValue', layout)
 }
 </script>

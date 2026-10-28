@@ -11,10 +11,10 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import useResponsive from '@/hooks/responsive'
-  import { emitter } from '@/utils/bus.js'
-  import { ref, onMounted, nextTick, reactive, watchEffect } from 'vue'
+  import { emitter } from '@/utils/bus'
+  import { ref, onMounted, onUnmounted, nextTick, reactive, watchEffect } from 'vue'
   import { useRouter, useRoute } from 'vue-router'
   import { useUserStore } from '@/pinia/modules/user'
   import { useAppStore } from '@/pinia'
@@ -39,7 +39,7 @@
   const router = useRouter()
   const route = useRoute()
 
-  const url = route.query.url || '/swagger/index.html'
+  const url = route.query.url ? String(route.query.url) : '/swagger/index.html'
 
   onMounted(() => {
     // 挂载一些通用的事件
@@ -52,7 +52,7 @@
   const userStore = useUserStore()
 
   const reloadFlag = ref(true)
-  let reloadTimer = null
+  let reloadTimer: number | null = null
   const reload = async () => {
     if (reloadTimer) {
       window.clearTimeout(reloadTimer)
@@ -68,6 +68,10 @@
       }
     }, 400)
   }
+  onUnmounted(() => {
+    emitter.off('reload', reload)
+    if (reloadTimer !== null) window.clearTimeout(reloadTimer)
+  })
 </script>
 
 <style lang="scss"></style>

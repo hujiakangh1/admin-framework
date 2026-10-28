@@ -18,9 +18,14 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import { ref } from 'vue'
   import { ElMessage } from 'element-plus'
+  import type { UploadUserFile, UploadFile, UploadProps } from 'element-plus'
+
+  type UploadAjaxError = Parameters<NonNullable<UploadProps['onError']>>[0]
+  import type { ApiResponse } from '@/types/api'
+  import type { UploadFileResult } from '@/types/file'
   import { getBaseUrl } from '@/utils/format'
   import { useUserStore } from "@/pinia";
 
@@ -45,13 +50,16 @@
 
   const fullscreenLoading = ref(false)
 
-  const model = defineModel({ type: Array })
+  const model = defineModel<UploadUserFile[]>({ required: true })
 
-  const fileList = ref(model.value || [])
+  const fileList = ref<UploadUserFile[]>(model.value || [])
 
-  const emits = defineEmits(['on-success', 'on-error'])
+  const emits = defineEmits<{
+    'on-success': [response: ApiResponse<UploadFileResult>]
+    'on-error': [error: UploadAjaxError]
+  }>()
 
-  const uploadSuccess = (res) => {
+  const uploadSuccess = (res: ApiResponse<UploadFileResult>) => {
     const { data, code } = res
     if (code !== 0) {
       ElMessage({
@@ -68,7 +76,7 @@
     emits('on-success', res)
   }
 
-  const uploadRemove = (file) => {
+  const uploadRemove = (file: UploadFile) => {
     const index = model.value.indexOf(file)
     if (index > -1) {
       model.value.splice(index, 1)
@@ -76,7 +84,7 @@
     }
   }
 
-  const uploadError = (err) => {
+  const uploadError = (err: UploadAjaxError) => {
     ElMessage({
       type: 'error',
       message: '上传失败'

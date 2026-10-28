@@ -166,7 +166,7 @@
           v-if="config.system['use-redis']"
         >
           <el-form-item label="库">
-            <el-input-number v-model="config.redis.db" min="0" max="16" />
+            <el-input-number v-model="config.redis.db" :min="0" :max="16" />
           </el-form-item>
           <el-form-item label="地址">
             <el-input
@@ -256,24 +256,24 @@
             />
           </el-form-item>
           <el-form-item label="最小连接池">
-            <el-input-number v-model="config.mongo['min-pool-size']" min="0" />
+            <el-input-number v-model="config.mongo['min-pool-size']" :min="0" />
           </el-form-item>
           <el-form-item label="最大连接池">
             <el-input-number
               v-model="config.mongo['max-pool-size']"
-              min="100"
+              :min="100"
             />
           </el-form-item>
           <el-form-item label="socket超时时间">
             <el-input-number
               v-model="config.mongo['socket-timeout-ms']"
-              min="0"
+              :min="0"
             />
           </el-form-item>
           <el-form-item label="连接超时时间">
             <el-input-number
               v-model="config.mongo['socket-timeout-ms']"
-              min="0"
+              :min="0"
             />
           </el-form-item>
           <el-form-item label="是否开启zap日志">
@@ -992,7 +992,7 @@
   </div>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import { getSystemConfig, reloadSystem, setSystemConfig } from '@/api/system'
   import { ref } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
@@ -1004,8 +1004,140 @@
     name: 'Config'
   })
 
+  interface DatabaseConfig {
+    username?: string
+    password?: string
+    path?: string
+    port?: string
+    'db-name'?: string
+    prefix?: string
+    singular?: boolean
+    engine?: string
+    'max-idle-conns'?: number
+    'max-open-conns'?: number
+    'log-zap'?: boolean
+    'log-mode'?: string
+  }
+
+  interface SystemConfig {
+    system: {
+      addr?: number
+      'db-type'?: string
+      'oss-type'?: string
+      'use-multipoint'?: boolean
+      'use-redis'?: boolean
+      'use-mongo'?: boolean
+      'use-strict-auth'?: boolean
+      'iplimit-count': number
+      'iplimit-time': number
+      'disable-auto-migrate'?: boolean
+      'router-prefix'?: string
+    }
+    jwt: { 'signing-key'?: string; 'expires-time'?: string; 'buffer-time'?: string; issuer?: string }
+    mysql: DatabaseConfig
+    mssql: DatabaseConfig
+    sqlite: DatabaseConfig
+    pgsql: DatabaseConfig
+    oracle: DatabaseConfig
+    excel: { dir?: string }
+    autocode: {
+      'transfer-restart'?: boolean
+      root?: string
+      server?: string
+      'server-api'?: string
+      'server-initialize'?: string
+      'server-model'?: string
+      'server-request'?: string
+      'server-router'?: string
+      'server-service'?: string
+      web?: string
+      'web-api'?: string
+      'web-form'?: string
+      'web-table'?: string
+    }
+    redis: { db?: number; addr?: string; password?: string }
+    mongo: {
+      coll: string
+      options: string
+      database: string
+      username: string
+      password: string
+      'min-pool-size'?: number
+      'max-pool-size'?: number
+      'socket-timeout-ms'?: number
+      'connect-timeout-ms'?: number
+      'is-zap': boolean
+      hosts: Array<{ host: string; port: string }>
+    }
+    qiniu: {
+      zone?: string
+      bucket?: string
+      'img-path'?: string
+      'use-https'?: boolean
+      'access-key'?: string
+      'secret-key'?: string
+      'use-cdn-domains'?: boolean
+    }
+    'tencent-cos': {
+      bucket?: string
+      region?: string
+      'secret-id'?: string
+      'secret-key'?: string
+      'path-prefix'?: string
+      'base-url'?: string
+    }
+    'aliyun-oss': {
+      endpoint?: string
+      'access-key-id'?: string
+      'access-key-secret'?: string
+      'bucket-name'?: string
+      'bucket-url'?: string
+    }
+    'hua-wei-obs': { path?: string; bucket?: string; endpoint?: string; 'access-key'?: string; 'secret-key'?: string }
+    'cloudflare-r2': {
+      path?: string
+      bucket?: string
+      'base-url'?: string
+      'account-id'?: string
+      'access-key-id'?: string
+      'secret-access-key'?: string
+    }
+    minio: {
+      endpoint?: string
+      'access-key-id'?: string
+      'access-key-secret'?: string
+      'bucket-name'?: string
+      'bucket-url'?: string
+      'base-path'?: string
+      'use-ssl'?: boolean
+    }
+    captcha: { 'key-long'?: number; 'img-width'?: number; 'img-height'?: number }
+    zap: {
+      level?: string
+      format?: string
+      prefix?: string
+      director?: string
+      'encode-level'?: string
+      'stacktrace-key'?: string
+      'retention-day'?: number
+      'show-line'?: boolean
+      'log-in-console'?: boolean
+    }
+    local: { path?: string; 'store-path'?: string }
+    email: {
+      to?: string
+      port?: number
+      from?: string
+      host?: string
+      'is-ssl'?: boolean
+      'is-loginauth'?: boolean
+      secret?: string
+    }
+    timer: { detail: Record<string, unknown> }
+  }
+
   const activeNames = ref('1')
-  const config = ref({
+  const config = ref<SystemConfig>({
     system: {
       'iplimit-count': 0,
       'iplimit-time': 0
@@ -1025,10 +1157,10 @@
       database: '',
       username: '',
       password: '',
-      'min-pool-size': '',
-      'max-pool-size': '',
-      'socket-timeout-ms': '',
-      'connect-timeout-ms': '',
+      'min-pool-size': undefined,
+      'max-pool-size': undefined,
+      'socket-timeout-ms': undefined,
+      'connect-timeout-ms': undefined,
       'is-zap': false,
       hosts: [
         {
@@ -1055,7 +1187,7 @@
   const initForm = async () => {
     const res = await getSystemConfig()
     if (res.code === 0) {
-      config.value = res.data.config
+      config.value = res.data.config as SystemConfig
     }
   }
   initForm()
@@ -1066,7 +1198,7 @@
       type: 'warning'
     })
       .then(async () => {
-        const res = await reloadSystem()
+        const res = await reloadSystem({})
         if (res.code === 0) {
           ElMessage({
             type: 'success',
@@ -1094,7 +1226,7 @@
   }
 
   const email = async () => {
-    const res = await emailTest()
+    const res = await emailTest({})
     if (res.code === 0) {
       ElMessage({
         type: 'success',
@@ -1120,7 +1252,7 @@
     })
   }
 
-  const removeNode = (index) => {
+  const removeNode = (index: number) => {
     config.value.mongo.hosts.splice(index, 1)
   }
 </script>

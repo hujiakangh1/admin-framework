@@ -35,9 +35,9 @@
   </el-dialog>
 </template>
 
-<script setup>
+<script setup lang="ts">
   import { reactive, ref, watch } from 'vue'
-  import { useRouter } from 'vue-router'
+  import { useRouter, type RouteRecordRaw } from 'vue-router'
   import { useRouterStore } from '@/pinia/modules/router'
   import { useAppStore, useUserStore } from '@/pinia'
   defineOptions({
@@ -47,19 +47,32 @@
   const userStore = useUserStore()
 
   const router = useRouter()
-  const route = useRouter()
   const routerStore = useRouterStore()
   const dialogVisible = ref(false)
   const searchInput = ref('')
-  const options = reactive([])
-  const deepMenus = (menus) => {
-    const arr = []
+  interface QuickAction {
+    label: string
+    func: () => void
+  }
+  interface QuickGroup {
+    label: string
+    children: QuickAction[]
+  }
+  interface MenuParameter {
+    type: string
+    key: string
+    value: string
+  }
+  const options = reactive<QuickGroup[]>([])
+  const deepMenus = (menus: RouteRecordRaw[]): QuickAction[] => {
+    const arr: QuickAction[] = []
     menus?.forEach((menu) => {
       if (menu.children && menu.children.length > 0) {
         arr.push(...deepMenus(menu.children))
       } else {
         if (
-          menu.meta.title &&
+          typeof menu.name === 'string' &&
+          typeof menu.meta?.title === 'string' &&
           menu.meta.title.indexOf(searchInput.value) > -1
         ) {
           arr.push({
@@ -73,7 +86,7 @@
   }
 
   const addQuickMenu = () => {
-    const option = {
+    const option: QuickGroup = {
       label: '跳转',
       children: []
     }
@@ -83,7 +96,7 @@
   }
 
   const addQuickOption = () => {
-    const option = {
+    const option: QuickGroup = {
       label: '操作',
       children: []
     }
@@ -114,19 +127,19 @@
     dialogVisible.value = true
   }
 
-  const changeRouter = (e) => {
+  const changeRouter = (e: RouteRecordRaw) => {
+    if (typeof e.name !== 'string') return
     const index = e.name
-    const query = {}
-    const params = {}
-    routerStore.routeMap[index]?.parameters &&
-      routerStore.routeMap[index]?.parameters.forEach((item) => {
+    const query: Record<string, string> = {}
+    const params: Record<string, string> = {}
+    const menu = routerStore.routeMap[index] as { parameters?: MenuParameter[] } | undefined
+    menu?.parameters?.forEach((item) => {
         if (item.type === 'query') {
           query[item.key] = item.value
         } else {
           params[item.key] = item.value
         }
       })
-    if (index === route.name) return
     if (e.name.indexOf('http://') > -1 || e.name.indexOf('https://') > -1) {
       window.open(e.name)
     } else {
@@ -135,7 +148,7 @@
     dialogVisible.value = false
   }
 
-  const changeMode = (darkMode) => {
+  const changeMode = (darkMode: boolean) => {
     appStore.toggleTheme(darkMode)
   }
 

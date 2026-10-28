@@ -181,7 +181,7 @@
   import type { FormInstance, FormRules } from 'element-plus'
   import { useRouter } from 'vue-router'
   import { useUserStore } from '@/pinia/modules/user'
-  import { isDev } from '@/utils/env.js'
+  import { isDev } from '@/utils/env'
   import { useI18n } from 'vue-i18n'
   import LangSwitcher from '@/components/LangSwitcher.vue'
   import Particles from '@/components/Particles.vue'

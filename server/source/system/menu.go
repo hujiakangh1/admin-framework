@@ -2,9 +2,9 @@ package system
 
 import (
 	"context"
-	blogService "github.com/flipped-aurora/gin-vue-admin/server/service/blog"
 
 	. "github.com/flipped-aurora/gin-vue-admin/server/model/system"
+	blogService "github.com/flipped-aurora/gin-vue-admin/server/service/blog"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/system"
 	"github.com/pkg/errors"
 	"gorm.io/gorm"
@@ -62,9 +62,9 @@ func (i *initMenu) InitializeData(ctx context.Context) (next context.Context, er
 		{MenuLevel: 0, Hidden: false, ParentId: 0, Path: "systemTools", Name: "systemTools", Component: "view/systemTools/index.vue", Sort: 5, Meta: Meta{Title: "编程辅助", Icon: "tools"}},
 		{MenuLevel: 0, Hidden: false, ParentId: 0, Path: "state", Name: "state", Component: "view/system/state.vue", Sort: 8, Meta: Meta{Title: "服务器状态", Icon: "cloudy"}},
 		{MenuLevel: 0, Hidden: false, ParentId: 0, Path: "plugin", Name: "plugin", Component: "view/routerHolder.vue", Sort: 6, Meta: Meta{Title: "插件系统", Icon: "cherry"}},
+		blogService.BlogMenus[0],
 	}
 
-	allMenus = append(allMenus, blogService.BlogMenus[0])
 	// 先创建父级菜单（ParentId = 0 的菜单）
 	if err = db.Create(&allMenus).Error; err != nil {
 		return ctx, errors.Wrap(err, SysBaseMenu{}.TableName()+"父级菜单初始化失败!")
@@ -115,11 +115,11 @@ func (i *initMenu) InitializeData(ctx context.Context) (next context.Context, er
 		{MenuLevel: 1, Hidden: false, ParentId: menuNameMap["plugin"], Path: "plugin-email", Name: "plugin-email", Component: "plugin/email/view/index.vue", Sort: 4, Meta: Meta{Title: "邮件插件", Icon: "message"}},
 		{MenuLevel: 1, Hidden: false, ParentId: menuNameMap["plugin"], Path: "anInfo", Name: "anInfo", Component: "plugin/announcement/view/info.vue", Sort: 5, Meta: Meta{Title: "公告管理[示例]", Icon: "scaleToOriginal"}},
 	}
-
-	for _, definition := range blogService.BlogMenus[1:] {
-		definition.ParentId = menuNameMap["brandSite"]
-		childMenus = append(childMenus, definition)
+	for _, menu := range blogService.BlogMenus[1:] {
+		menu.ParentId = menuNameMap["brandSite"]
+		childMenus = append(childMenus, menu)
 	}
+
 	// 创建子菜单
 	if err = db.Create(&childMenus).Error; err != nil {
 		return ctx, errors.Wrap(err, SysBaseMenu{}.TableName()+"子菜单初始化失败!")
