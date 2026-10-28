@@ -1,18 +1,18 @@
-# Blog 初始内容发布前检查清单
+# 博客首批内容发布检查
 
-适用于首批 3–5 个案例和首批文章。每批内容在发布前均应由审核人逐项确认；不得将客户型生产内容、电子邮箱、二维码图片、截图或凭据作为源码或测试夹具提交。
+先准备 3–5 个真实且经过脱敏的案例，以及首批技术文章。代码不预填个人经历、客户成果、联系方式或虚构指标。
 
-- [ ] No customer/company name, contract number, account, tenant ID, API key, token, password, private URL, IP, internal hostname, production data export, or sensitive screenshot.
-- [ ] Industry/scenario is generalized (for example “跨境电商” rather than a customer identity).
-- [ ] Metrics are aggregated, rounded, or otherwise authorized for publication.
-- [ ] Contact channel is explicitly authorized and has `isPublic=true` only when it may be disclosed.
-- [ ] Cover/QR image is a controlled upload and contains no customer/private information.
-- [ ] Article Markdown renders safely: headings, table, code block, safe link, malformed HTML; prohibited vectors remain absent.
-- [ ] A reviewer has manually checked mobile and desktop rendering.
+每篇文章和案例发布前逐项确认：
 
-## 审核记录
+- [ ] 没有客户/公司名称、合同编号、账户、租户 ID、API Key、令牌、密码、私有地址、IP、内部主机名、生产数据导出或敏感截图。
+- [ ] 行业和场景使用概括描述，不可反推出客户身份。
+- [ ] 成果指标经过授权、聚合或取整；没有事实依据时不填写虚构提升比例。
+- [ ] 图片来自受保护的媒体上传功能，且不包含客户、账户或内部信息。
+- [ ] 文章标题、Slug、摘要、正文完整；Slug 稳定且适合长期链接。
+- [ ] 案例标题、场景、背景与痛点、方案和成果完整；技术实现能支撑所描述的成果。
+- [ ] Markdown 标题、目录、表格、代码块和外链正常；脚本、危险协议、内联事件、SVG、样式和 Markdown 图片不会出现。
+- [ ] 联系渠道已经明确授权；只有允许公开的条目勾选 `isPublic`，二维码有文字说明及其他联系渠道可用时的替代入口。
+- [ ] 已检查桌面端和移动端排版、封面缺失状态、长代码横向滚动及联系入口。
+- [ ] 用匿名窗口验证：发布前不可访问，发布后可阅读，下线后恢复统一不存在页面。
 
-- 批次标识：
-- 审核人：
-- 审核日期：
-- 备注或例外批准：
+建议案例草稿结构：背景与痛点 → 解决方案 → 技术实现 → 成果。避免将尚未验证的方案描述为已经交付的项目。

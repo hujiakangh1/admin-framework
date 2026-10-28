@@ -1,106 +1,57 @@
-# Blog Public and Admin API Contract
+# 博客公开与管理接口契约
 
-## Transport envelope
+所有路径均相对既有 API 前缀。响应为 `{ code, data, msg }`；成功 `code=0`，业务失败 `code=7`。分页为 `{ list, total, page, pageSize }`，客户端按 `list ?? []` 读取。列表支持 `page`、`pageSize`；页码至少 1，每页 1–100（缺省 10）；公开列表可传 `featured=true`。
 
-Every Blog endpoint returns the common envelope:
+## 匿名接口
 
-```json
-{
-  "code": 0,
-  "data": {},
-  "msg": "获取成功"
-}
-```
+| 方法及路径 | data 字段 |
+| --- | --- |
+| `GET /public/articles` | 分页；条目只包含 `title, slug, summary, coverImageUrl, publishedAt, featured` |
+| `GET /public/articles/:slug` | 文章列表条目加 `contentMarkdown, seoDescription` |
+| `GET /public/cases` | 分页；条目只包含 `title, slug, scenario, resultSummary, coverImageUrl, featured` |
+| `GET /public/cases/:slug` | 案例条目加 `painPoints, solution, technicalImplementation, resultMetrics, technologyStack, publishedAt` |
+| `GET /public/site-profile` | `brandName, roleDescription, heroTitle, heroSummary, avatarUrl, brandLogoUrl, capabilities, biography, professionalFocus, collaborationApproach, contactChannels` |
 
-All paginated responses have `data.list`, `data.total`, `data.page`, and
-`data.pageSize`. Public article lists are ordered by newest `publishedAt`; case
-lists are ordered by their configured `sortOrder`, then published content
-ordering. Only published and non-deleted records are visible to anonymous
-callers.
+公开 DTO 不包含数据库 ID、发布状态、创建/更新时间。联系渠道 `{ kind, label, value, isPublic }` 仅返回明确 `isPublic=true` 的条目；前端再次过滤。资料未初始化时使用统一不存在响应，不由匿名 GET 创建记录；初始化命令或后台资料读取负责建立单例。
 
-## Anonymous public API
+文章与案例查询在 SQL 中限制 `status=published`，自动排除软删除。不存在、草稿、下线、删除详情均返回 HTTP 200 和 `{ code: 7, data: {}, msg: '内容不存在' }`；前端在原链接中呈现统一公开 404。其他公开错误不返回数据库信息。
 
-These are the complete anonymous endpoints. They require no token and have no
-write, upload, preview, or admin equivalents under `/public`.
+文章排序：`published_at DESC, id DESC`。案例排序：`sort_order ASC, published_at DESC, id DESC`。首页最多展示三个精选案例、六篇最新文章。公开接口发送 `Cache-Control: no-store`，避免下线后客户端继续复用接口缓存。
 
-| Method | Path | Response data allowlist |
-| --- | --- | --- |
-| `GET` | `/public/site-profile` | `brandName`, `roleDescription`, `heroTitle`, `heroSummary`, `avatarUrl`, `brandLogoUrl`, `capabilities`, `biography`, `professionalFocus`, `collaborationApproach`, `contactChannels` |
-| `GET` | `/public/articles` | paginated article summaries: `title`, `slug`, `summary`, `coverImageUrl`, `publishedAt`, `featured` |
-| `GET` | `/public/articles/:slug` | article summary fields plus `contentMarkdown`, `seoDescription` |
-| `GET` | `/public/cases` | paginated case summaries: `title`, `slug`, `scenario`, `resultSummary`, `coverImageUrl`, `featured` |
-| `GET` | `/public/cases/:slug` | case summary fields plus `painPoints`, `solution`, `technicalImplementation`, `resultMetrics`, `technologyStack`, `publishedAt` |
+## 管理接口
 
-Public list parameters are `page`, `pageSize`, and optional `featured`. Public
-responses never expose database IDs, draft/offline status, creation time, or
-update time. Missing, unpublished, offline, soft-deleted, and otherwise
-unavailable public detail resources all return exactly:
+管理读取和写入均在现有 JWT + Casbin private group 内；博客审计隐藏请求和响应正文。
 
-```json
-{"code":7,"data":{},"msg":"内容不存在"}
-```
+| 方法及路径 | 说明 / 请求 |
+| --- | --- |
+| `GET /blog/articles` | 文章管理分页，可按 `status=draft/published` 筛选 |
+| `POST /blog/articles` | 保存新草稿：`title, slug, summary, contentMarkdown, coverImageUrl, seoDescription, featured` |
+| `GET /blog/articles/:id` | 管理详情 |
+| `PUT /blog/articles/:id` | 同创建字段，更新正文与精选 |
+| `DELETE /blog/articles/:id` | 软删除，保留 Slug 占用 |
+| `POST /blog/articles/:id/publish` | `{ publishedAt?: RFC3339 }`，默认当前 UTC 时间 |
+| `POST /blog/articles/:id/offline` | 无请求正文，恢复草稿 |
+| `GET /blog/cases` | 案例管理分页，可按状态筛选 |
+| `POST /blog/cases` | 保存新草稿：`title, slug, scenario, resultSummary, painPoints, solution, technicalImplementation, resultMetrics, technologyStack, coverImageUrl, sortOrder, featured` |
+| `GET /blog/cases/:id` | 管理详情 |
+| `PUT /blog/cases/:id` | 同创建字段，更新案例、排序和精选 |
+| `DELETE /blog/cases/:id` | 软删除，保留 Slug 占用 |
+| `POST /blog/cases/:id/publish` | `{ publishedAt?: RFC3339 }` |
+| `POST /blog/cases/:id/offline` | 无请求正文，恢复草稿 |
+| `GET /blog/site-profile` | ID=1 单例管理详情，包含私人渠道 |
+| `PUT /blog/site-profile` | 上方公开资料字段集合，允许传入未公开渠道 |
 
-The frontend treats `code === 7 && msg === '内容不存在'` as a public 404 state;
-it must not infer or display a draft distinction.
+管理内容 DTO 在公开详情字段基础上增加 `id, status, createdAt, updatedAt`，案例另含 `sortOrder`；单例另含 `id=1, createdAt, updatedAt`。未发布内容的 `publishedAt=null`，前端类型如实保留空值。请求正文不能指定 ID 或发布状态，ID 只取正整数路径参数。
 
-Only channels whose persisted `isPublic` value is true appear in public site
-profile data. The public UI consumes only server-controlled persisted media
-URLs. Image selection and upload are authenticated-admin operations; anonymous
-users cannot upload arbitrary media or use Markdown image syntax.
+新建和普通保存不改变发布状态。已发布内容保存时会校验完整性并立即更新公开版本；如需私下编辑，先下线。发布时间不是预约任务，发布立即生效。Slug 在文章与案例之间全局唯一，首次发布后不可修改。
 
-## Authenticated private API
+## 前端与媒体
 
-All endpoints below are inside the existing JWT and Casbin private group.
-Content writes use body-free audit middleware, so Markdown, case details, and
-contact values are not recorded in audit request or response bodies.
+- 类型：`web/src/types/blog.ts`；公开、管理 API 分别位于 `web/src/api/blog/`。
+- 公开路由使用 `meta.public` 并优先通过守卫，不复用 `meta.client`。`/admin` 为受保护入口，动态菜单仍挂在 `/layout`。
+- 初始化动态菜单后按路径重新解析深层链接，避免旧的 fallback 名称导致刷新卡住。未知后台路径进入受保护 `/layout/404`。
+- 公开 API 使用请求工具的 `publicRequest` 模式：不附加管理令牌，不触发后台加载遮罩或后台错误弹窗。
+- 图片只能由管理员通过已有受保护媒体库上传/选择；保存时核验媒体库记录和图片扩展名。公开页仅消费持久化受控 URL，无上传入口。
+- Markdown 唯一 HTML 输出组件为 `MarkdownArticle.vue`，由 `web/src/utils/blogMarkdown.ts` 统一使用 DOMPurify 白名单清理。仅保留高亮需要的安全 span/class，不允许图片、SVG、内联事件、样式或危险协议。标题目录由清理后的纯文本生成。
 
-| Method | Path | Data or payload |
-| --- | --- | --- |
-| `GET` | `/blog/articles` | paginated `AdminArticle`; query `page`, `pageSize`, optional `status` |
-| `POST` | `/blog/articles` | `SaveArticlePayload` → `AdminArticle` |
-| `GET` | `/blog/articles/:id` | `AdminArticle` |
-| `PUT` | `/blog/articles/:id` | `SaveArticlePayload` → `AdminArticle` |
-| `DELETE` | `/blog/articles/:id` | message envelope |
-| `POST` | `/blog/articles/:id/publish` | optional `PublishPayload` → message envelope |
-| `POST` | `/blog/articles/:id/offline` | message envelope |
-| `GET` | `/blog/cases` | paginated `AdminCaseStudy`; query `page`, `pageSize`, optional `status` |
-| `POST` | `/blog/cases` | `SaveCaseStudyPayload` → `AdminCaseStudy` |
-| `GET` | `/blog/cases/:id` | `AdminCaseStudy` |
-| `PUT` | `/blog/cases/:id` | `SaveCaseStudyPayload` → `AdminCaseStudy` |
-| `DELETE` | `/blog/cases/:id` | message envelope |
-| `POST` | `/blog/cases/:id/publish` | optional `PublishPayload` → message envelope |
-| `POST` | `/blog/cases/:id/offline` | message envelope |
-| `GET` | `/blog/site-profile` | `AdminSiteProfile` |
-| `PUT` | `/blog/site-profile` | `SaveSiteProfilePayload` → `AdminSiteProfile` |
-
-`SaveArticlePayload` contains `title`, `slug`, `summary`, `contentMarkdown`,
-`coverImageUrl`, `seoDescription`, and `featured`. `SaveCaseStudyPayload`
-contains `title`, `slug`, `scenario`, `resultSummary`, `painPoints`, `solution`,
-`technicalImplementation`, `resultMetrics`, `technologyStack`, `coverImageUrl`,
-`sortOrder`, and `featured`. `SaveSiteProfilePayload` contains every public
-profile field plus channel `isPublic` flags. `PublishPayload` optionally carries
-`publishedAt` as an ISO-8601 timestamp.
-
-Admin resources additionally expose `id`, timestamps, statuses, and case
-`sortOrder`. IDs are path-controlled for updates; creation requests must not
-send one.
-
-## Markdown rendering boundary
-
-`web/src/utils/blogMarkdown.ts` owns the sole trusted Markdown rendering path.
-It parses content with Marked and highlight.js, generates all heading IDs,
-collects only H2/H3 table-of-contents entries, then sanitizes output through a
-strict DOMPurify allowlist. It excludes images, SVG, forms, embeds, event
-handlers, styles, and unsafe URI schemes. Only `https:` anchors receive
-`target="_blank" rel="noopener noreferrer"`; mail, same-origin, and fragment
-links stay in the current tab.
-
-Future `v-html` usage is limited to `MarkdownArticle.vue` rendering the helper
-output. Admin previews must use the same renderer and never insert raw Markdown
-HTML.
-
-## Release order
-
-Release in this sequence: backend migration and scoped provisioning, API
-verification, then frontend rollout. Deploying frontend routes or admin
-metadata before Blog tables and private policies exist is unsupported.
+发布顺序：后端 → 博客迁移与初始化 → 重启服务加载策略 → API 验证 → 前端。见 `docs/operations/blog-provision.md`。

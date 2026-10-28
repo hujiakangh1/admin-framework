@@ -1,32 +1,43 @@
-<template>
-  <div class="public-page public-about">
-    <ContentState
-      v-if="loading || error"
-      :state="loading ? 'loading' : 'error'"
-      :title="loading ? '正在加载公开资料' : '公开资料暂时不可用'"
-      :description="loading ? '正在获取页面所需资料。' : '请稍后再次尝试加载。'"
-      @retry="load(true)"
-    />
-    <template v-else-if="profile">
-      <p class="public-section-label">关于</p>
-      <h1>{{ profile.brandName }}</h1>
-      <p class="public-about__lead">{{ profile.roleDescription }}</p>
-      <div class="public-about__sections">
-        <section><h2>专业简介</h2><p>{{ profile.biography }}</p></section>
-        <section><h2>专业关注</h2><p>{{ profile.professionalFocus }}</p></section>
-        <section><h2>协作方式</h2><p>{{ profile.collaborationApproach }}</p></section>
-      </div>
-      <ContactPanel :channels="profile.contactChannels" />
-    </template>
-  </div>
-</template>
-
 <script setup lang="ts">
   import { onMounted } from 'vue'
+  import { usePublicProfile } from '@/composables/usePublicProfile'
   import ContactPanel from '@/components/public/ContactPanel.vue'
   import ContentState from '@/components/public/ContentState.vue'
-  import { usePublicProfile } from '@/composables/usePublicProfile'
-
   const { profile, loading, error, load } = usePublicProfile()
-  onMounted(() => { void load() })
+  onMounted(() => load())
 </script>
+<template>
+  <section class="public-page">
+    <div class="page-heading">
+      <p class="eyebrow">ABOUT / COLLABORATION</p>
+      <h1>关于我</h1>
+      <p>在业务与技术之间，寻找可落地的解法。</p>
+    </div>
+    <ContentState
+      v-if="loading"
+      state="loading"
+      title="正在加载个人资料"
+      description="请稍候。"
+    /><ContentState
+      v-else-if="error"
+      state="error"
+      title="个人资料暂时无法加载"
+      description="请稍后重试。"
+      @retry="load(true)"
+    /><template v-else-if="profile"
+      ><section
+        v-for="section in [
+          { title: '个人经历', text: profile.biography },
+          { title: '专业方向', text: profile.professionalFocus },
+          { title: '协作方式', text: profile.collaborationApproach }
+        ]"
+        :key="section.title"
+        class="about-section"
+      >
+        <h2>{{ section.title }}</h2>
+        <p class="preserve-lines">{{ section.text || '资料正在整理中。' }}</p>
+      </section>
+      <ContactPanel :channels="profile.contactChannels"
+    /></template>
+  </section>
+</template>

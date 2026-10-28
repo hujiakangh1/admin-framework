@@ -1,68 +1,58 @@
-<template>
-  <div class="public-page public-detail public-case-detail">
-    <ContentState
-      v-if="loading || error"
-      :state="loading ? 'loading' : 'error'"
-      :title="loading ? '正在加载项目案例' : '项目案例暂时不可用'"
-      :description="loading ? '正在获取案例内容。' : '请稍后再次尝试加载。'"
-      @retry="loadCase"
-    />
-    <article v-else-if="caseStudy">
-      <header class="public-detail__intro">
-        <p class="public-section-label">{{ caseStudy.scenario }}</p>
-        <h1>{{ caseStudy.title }}</h1>
-        <p>{{ caseStudy.resultSummary }}</p>
-      </header>
-      <div class="public-case-detail__body">
-        <section><h2>业务痛点</h2><p>{{ caseStudy.painPoints }}</p></section>
-        <section><h2>解决方案</h2><p>{{ caseStudy.solution }}</p></section>
-        <section>
-          <h2>技术实现</h2>
-          <p>{{ caseStudy.technicalImplementation }}</p>
-          <ul v-if="caseStudy.technologyStack?.length" class="public-tags" aria-label="技术栈"><li v-for="technology in caseStudy.technologyStack" :key="technology">{{ technology }}</li></ul>
-        </section>
-        <section><h2>成果</h2><p>{{ caseStudy.resultMetrics }}</p></section>
-      </div>
-      <nav class="public-detail__links" aria-label="继续浏览">
-        <RouterLink class="public-text-link" to="/articles">阅读技术文章</RouterLink>
-        <RouterLink class="public-text-link" to="/about">了解协作方式与联系渠道</RouterLink>
-      </nav>
-    </article>
-  </div>
-</template>
-
 <script setup lang="ts">
-  import { computed, ref, watch } from 'vue'
-  import { useRoute, useRouter } from 'vue-router'
+  import { watch } from 'vue'
   import { getPublicCase } from '@/api/blog/public'
-  import type { PublicCaseDetail } from '@/types/blog'
+  import { usePublicDetail } from '@/composables/usePublicContent'
   import ContentState from '@/components/public/ContentState.vue'
-
-  const route = useRoute()
-  const router = useRouter()
-  const caseStudy = ref<PublicCaseDetail | null>(null)
-  const loading = ref(false)
-  const error = ref(false)
-  const slug = computed(() => String(route.params.slug ?? ''))
-
-  const loadCase = async () => {
-    loading.value = true
-    error.value = false
-    caseStudy.value = null
-    try {
-      const response = await getPublicCase(slug.value)
-      if (response.code === 7 && response.msg === '内容不存在') {
-        await router.replace({ name: 'PublicNotFound' })
-        return
-      }
-      if (response.code !== 0) throw new Error('Public case request failed')
-      caseStudy.value = response.data
-    } catch {
-      error.value = true
-    } finally {
-      loading.value = false
-    }
-  }
-
-  watch(slug, () => { void loadCase() }, { immediate: true })
+  import PublicNotFound from '@/view/public/not-found.vue'
+  const { item, loading, error, missing, load } = usePublicDetail(getPublicCase)
+  watch(item, (value) => {
+    if (value) document.title = `${value.title} · 项目案例`
+  })
 </script>
+<template>
+  <ContentState
+    v-if="loading"
+    state="loading"
+    title="正在加载案例"
+    description="请稍候。"
+  /><ContentState
+    v-else-if="error"
+    state="error"
+    title="案例暂时无法加载"
+    description="请检查网络后重试。"
+    @retry="load"
+  /><PublicNotFound v-else-if="missing" embedded />
+  <article v-else-if="item" class="public-detail case-detail">
+    <RouterLink to="/cases" class="text-link">← 返回项目案例</RouterLink>
+    <header class="detail-heading">
+      <p class="eyebrow">CASE STUDY / {{ item.scenario }}</p>
+      <h1>{{ item.title }}</h1>
+      <p>{{ item.resultSummary }}</p>
+      <div class="technology-stack">
+        <span v-for="technology in item.technologyStack" :key="technology">{{
+          technology
+        }}</span>
+      </div>
+    </header>
+    <section
+      v-for="(section, index) in [
+        { title: '背景与痛点', text: item.painPoints },
+        { title: '解决方案', text: item.solution },
+        { title: '技术实现', text: item.technicalImplementation },
+        { title: '成果', text: item.resultMetrics }
+      ]"
+      :key="section.title"
+      class="case-section"
+    >
+      <p class="eyebrow">0{{ index + 1 }}</p>
+      <div>
+        <h2>{{ section.title }}</h2>
+        <p class="preserve-lines">{{ section.text || '暂无补充说明。' }}</p>
+      </div>
+    </section>
+    <div class="detail-links">
+      <RouterLink to="/articles">阅读相关工程笔记 ↗</RouterLink
+      ><RouterLink to="/about">讨论项目合作 ↗</RouterLink>
+    </div>
+  </article>
+</template>

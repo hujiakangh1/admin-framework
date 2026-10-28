@@ -1,36 +1,57 @@
+<script setup lang="ts">
+  import { onMounted, ref, watch } from 'vue'
+  import { useRoute } from 'vue-router'
+  import { usePublicProfile } from '@/composables/usePublicProfile'
+  import '@/style/public.scss'
+  const { profile, load } = usePublicProfile()
+  const route = useRoute()
+  const open = ref(false)
+  const portal = ref<HTMLElement | null>(null)
+  watch(
+    () => route.path,
+    () => {
+      open.value = false
+      portal.value?.scrollTo({ top: 0 })
+    }
+  )
+  onMounted(() => load())
+</script>
 <template>
-  <div class="public-portal">
+  <div ref="portal" class="public-portal">
+    <a class="skip-link" href="#public-content">跳至正文</a>
     <header class="public-header">
-      <div class="public-shell public-header__inner">
-        <RouterLink class="public-brand" to="/">ERP 专业咨询</RouterLink>
-        <button
-          class="public-menu-button"
-          type="button"
-          :aria-expanded="menuOpen"
-          aria-controls="public-navigation"
-          @click="menuOpen = !menuOpen"
-        >导航</button>
-        <nav id="public-navigation" class="public-nav" :class="{ 'is-open': menuOpen }" aria-label="主导航">
-          <RouterLink to="/" @click="menuOpen = false">首页</RouterLink>
-          <RouterLink to="/cases" @click="menuOpen = false">项目案例</RouterLink>
-          <RouterLink to="/articles" @click="menuOpen = false">技术文章</RouterLink>
-          <RouterLink to="/about" @click="menuOpen = false">关于</RouterLink>
-        </nav>
-      </div>
+      <RouterLink to="/" class="public-brand"
+        ><span class="brand-symbol" aria-hidden="true">E<span>↗</span></span
+        ><span
+          >{{ profile?.brandName || '工程手记'
+          }}<small>ERP / ENGINEERING</small></span
+        ></RouterLink
+      ><button
+        class="mobile-toggle"
+        :aria-expanded="open"
+        aria-controls="public-nav"
+        @click="open = !open"
+      >
+        {{ open ? '关闭菜单' : '导航菜单' }}
+      </button>
+      <nav id="public-nav" :class="{ open }" aria-label="主导航">
+        <RouterLink to="/" exact-active-class="current">首页</RouterLink
+        ><RouterLink to="/cases" active-class="current">项目案例</RouterLink
+        ><RouterLink to="/articles" active-class="current">技术文章</RouterLink
+        ><RouterLink to="/about" active-class="current"
+          >关于我 <span aria-hidden="true">↗</span></RouterLink
+        >
+      </nav>
     </header>
-    <main class="public-main"><router-view /></main>
+    <main id="public-content" class="public-main"><RouterView /></main>
     <footer class="public-footer">
-      <div class="public-shell public-footer__inner">
-        <p>面向金蝶云星空的工程实践与专业咨询。</p>
-        <p>以公开资料为准。</p>
-      </div>
+      <span
+        >{{ profile?.brandName || '工程手记' }} ·
+        将业务问题，写成工程答案。</span
+      ><span
+        >© {{ new Date().getFullYear() }}
+        <RouterLink to="/admin">内容管理 ↗</RouterLink></span
+      >
     </footer>
   </div>
 </template>
-
-<script setup lang="ts">
-  import { ref } from 'vue'
-  import '@/style/public.scss'
-
-  const menuOpen = ref(false)
-</script>

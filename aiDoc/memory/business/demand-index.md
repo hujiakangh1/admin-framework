@@ -7,4 +7,6 @@
 | 2026-08-19 | Synchronize sales orders and warehouses between Kingdee Cloud Starry Sky and Lingxing ERP | `2026-08-19-kingdee-lingxing-sync.md` |
 | 2026-08-23 | Install backend SDK dependencies for DingTalk and WeCom while keeping existing Feishu SDK | `2026-08-23-platform-sdk-dependencies.md` |
 | 2026-10-18 | 按模块继续前端源码与 Vue 脚本 TypeScript 迁移，修复类型和引用并区分模板、第三方及产物 | `2026-10-18-frontend-typescript-migration.md` |
+| 2026-10-20 | 完成金蝶与领星真实连接认证和安全配置 | `2026-10-20-real-integration-connections.md` |
+| 2026-10-21 | 建设金蝶云星空 ERP 工程师个人品牌博客，展示项目成果与技术经验 | `2026-10-21-kingdee-erp-engineer-blog.md` |
 

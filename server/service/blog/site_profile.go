@@ -47,6 +47,11 @@ func (s *SiteProfileService) GetAdmin() (blogRes.AdminSiteProfile, error) {
 }
 
 func (s *SiteProfileService) Save(req blogReq.SaveSiteProfileReq) (blogRes.AdminSiteProfile, error) {
+	for _, image := range []string{req.AvatarURL, req.BrandLogoURL} {
+		if err := validateMedia(s.db, strings.TrimSpace(image)); err != nil {
+			return blogRes.AdminSiteProfile{}, err
+		}
+	}
 	capabilitiesJSON, err := json.Marshal(req.Capabilities)
 	if err != nil {
 		return blogRes.AdminSiteProfile{}, err
@@ -70,14 +75,14 @@ func (s *SiteProfileService) Save(req blogReq.SaveSiteProfileReq) (blogRes.Admin
 		entity.BrandName = req.BrandName
 		entity.RoleDescription = req.RoleDescription
 		entity.HeroTitle = req.HeroTitle
-		entity.HeroSummary = req.HeroSummary
+		entity.HeroSummary = blog.LongText(req.HeroSummary)
 		entity.AvatarURL = req.AvatarURL
 		entity.BrandLogoURL = req.BrandLogoURL
-		entity.CapabilitiesJSON = string(capabilitiesJSON)
-		entity.Biography = req.Biography
-		entity.ProfessionalFocus = req.ProfessionalFocus
-		entity.CollaborationApproach = req.CollaborationApproach
-		entity.ContactChannelsJSON = string(contactChannelsJSON)
+		entity.CapabilitiesJSON = blog.LongText(capabilitiesJSON)
+		entity.Biography = blog.LongText(req.Biography)
+		entity.ProfessionalFocus = blog.LongText(req.ProfessionalFocus)
+		entity.CollaborationApproach = blog.LongText(req.CollaborationApproach)
+		entity.ContactChannelsJSON = blog.LongText(contactChannelsJSON)
 		if err := tx.Save(entity).Error; err != nil {
 			return err
 		}
@@ -126,13 +131,13 @@ func toPublicSiteProfile(profile blog.SiteProfile) (blogRes.PublicSiteProfile, e
 		BrandName:             profile.BrandName,
 		RoleDescription:       profile.RoleDescription,
 		HeroTitle:             profile.HeroTitle,
-		HeroSummary:           profile.HeroSummary,
+		HeroSummary:           string(profile.HeroSummary),
 		AvatarURL:             profile.AvatarURL,
 		BrandLogoURL:          profile.BrandLogoURL,
 		Capabilities:          capabilities,
-		Biography:             profile.Biography,
-		ProfessionalFocus:     profile.ProfessionalFocus,
-		CollaborationApproach: profile.CollaborationApproach,
+		Biography:             string(profile.Biography),
+		ProfessionalFocus:     string(profile.ProfessionalFocus),
+		CollaborationApproach: string(profile.CollaborationApproach),
 		ContactChannels:       publicChannels,
 	}, nil
 }
@@ -184,13 +189,13 @@ func toAdminSiteProfile(profile blog.SiteProfile) (blogRes.AdminSiteProfile, err
 			BrandName:             profile.BrandName,
 			RoleDescription:       profile.RoleDescription,
 			HeroTitle:             profile.HeroTitle,
-			HeroSummary:           profile.HeroSummary,
+			HeroSummary:           string(profile.HeroSummary),
 			AvatarURL:             profile.AvatarURL,
 			BrandLogoURL:          profile.BrandLogoURL,
 			Capabilities:          capabilities,
-			Biography:             profile.Biography,
-			ProfessionalFocus:     profile.ProfessionalFocus,
-			CollaborationApproach: profile.CollaborationApproach,
+			Biography:             string(profile.Biography),
+			ProfessionalFocus:     string(profile.ProfessionalFocus),
+			CollaborationApproach: string(profile.CollaborationApproach),
 			ContactChannels:       channels,
 		},
 		ID:        profile.ID,
@@ -240,6 +245,12 @@ func validateContactChannels(db *gorm.DB, channels []blog.ContactChannel) error 
 }
 
 func validatePickerManagedQRCode(db *gorm.DB, value string) error {
+	if err := validateMedia(db, value); err != nil {
+		if IsValidationError(err) {
+			return errInvalidContactChannel
+		}
+		return err
+	}
 	if strings.HasPrefix(strings.ToLower(value), "data:") {
 		return errInvalidContactChannel
 	}

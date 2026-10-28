@@ -1,82 +1,102 @@
-<template>
-  <el-dialog
-    v-model="visible"
-    :title="`发布${resourceLabel}`"
-    width="460px"
-    @closed="reset"
-  >
-    <p>确认发布{{ resourceLabel }}《{{ resourceTitle }}》吗？</p>
-    <el-form label-width="100px">
-      <el-form-item label="发布时间">
-        <el-date-picker
-          v-model="publishedAt"
-          clearable
-          placeholder="留空则立即发布"
-          type="datetime"
-          value-format="YYYY-MM-DDTHH:mm:ssZ"
-        />
-      </el-form-item>
-    </el-form>
-    <template #footer>
-      <el-button @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="submitting" @click="submit">
-        确认发布
-      </el-button>
-    </template>
-  </el-dialog>
-</template>
-
 <script setup lang="ts">
-  import { computed, ref } from 'vue'
+  import { computed, ref, watch } from 'vue'
   import { ElMessage } from 'element-plus'
-  import type { PublishPayload } from '@/types/blog'
-
-  type ResourceType = 'article' | 'case'
-  type PublishResource = (_data?: PublishPayload) => Promise<boolean>
-
+  import { publishArticle, publishCase } from '@/api/blog/admin'
+  import type { AdminArticle, AdminCaseStudy } from '@/types/blog'
+  import {
+    articlePayload,
+    casePayload,
+    missingArticleFields,
+    missingCaseFields
+  } from './editor'
+  const open = defineModel<boolean>({ default: false })
   const props = defineProps<{
-    modelValue: boolean
-    resourceType: ResourceType
-    resourceTitle: string
-    validateBeforePublish?: () => boolean | Promise<boolean>
-    publish: PublishResource
+    kind: 'article' | 'case'
+    item?: AdminArticle | AdminCaseStudy
   }>()
-
-  const emit = defineEmits<{
-    'update:modelValue': [value: boolean]
-    published: []
-  }>()
-
-  const publishedAt = ref<string>()
-  const submitting = ref(false)
-  const visible = computed({
-    get: () => props.modelValue,
-    set: (value: boolean) => emit('update:modelValue', value)
-  })
-  const resourceLabel = computed(() =>
-    props.resourceType === 'article' ? '文章' : '案例'
+  const emit = defineEmits<{ published: [] }>()
+  const saving = ref(false)
+  const date = ref<Date | null>(null)
+  const error = ref('')
+  const missing = computed(() =>
+    !props.item
+      ? ['内容']
+      : props.kind === 'article'
+        ? missingArticleFields(articlePayload(props.item as AdminArticle))
+        : missingCaseFields(casePayload(props.item as AdminCaseStudy))
   )
-
-  const reset = () => {
-    publishedAt.value = undefined
-  }
-
-  const submit = async () => {
-    if (props.validateBeforePublish && !(await props.validateBeforePublish())) {
-      ElMessage.error('请先完善必填内容后再发布')
-      return
+  watch(open, (value) => {
+    if (value) {
+      date.value = null
+      error.value = ''
     }
-
-    submitting.value = true
+  })
+  async function publish() {
+    if (saving.value || !props.item || missing.value.length) return
+    saving.value = true
     try {
-      const published = await props.publish({ publishedAt: publishedAt.value })
-      if (published) {
-        ElMessage.success(`${resourceLabel.value}已发布`)
+      const payload = date.value
+        ? { publishedAt: date.value.toISOString() }
+        : {}
+      const response =
+        props.kind === 'article'
+          ? await publishArticle(props.item.id, payload)
+          : await publishCase(props.item.id, payload)
+      if (response.code === 0) {
+        ElMessage.success('已发布')
+        open.value = false
         emit('published')
-        visible.value = false
-      }
+      } else error.value = response.msg || '发布失败'
+    } catch {
+      error.value = '发布失败，请检查网络后重试'
     } finally {
-      submitting.value = false
+      saving.value = false
     }
   }
 </script>
+<template>
+  <el-dialog
+    v-model="open"
+    title="确认发布"
+    width="min(500px, 95vw)"
+    :close-on-click-modal="false"
+    :show-close="!saving"
+    :close-on-press-escape="!saving"
+    ><p>
+      发布{{ kind === 'article' ? '文章' : '案例' }}「{{
+        item?.title || '未命名内容'
+      }}」后，所有访客都可以阅读。
+    </p>
+    <el-alert
+      v-if="missing.length"
+      :title="`请先编辑并补全：${missing.join('、')}`"
+      type="warning"
+      :closable="false"
+    /><el-alert
+      v-if="error"
+      :title="error"
+      type="error"
+      :closable="false"
+    /><el-form label-position="top"
+      ><el-form-item label="发布时间（可选，默认使用当前时间）"
+        ><el-date-picker
+          v-model="date"
+          type="datetime"
+          placeholder="默认当前时间"
+          :disabled="saving" /></el-form-item
+    ></el-form>
+    <p class="blog-editor-note">
+      时间用于显示和排序，确认后立即公开。发布后 Slug 将锁定。
+    </p>
+    <template #footer
+      ><el-button :disabled="saving" @click="open = false">取消</el-button
+      ><el-button
+        type="primary"
+        :disabled="missing.length > 0"
+        :loading="saving"
+        @click="publish"
+        >确认发布</el-button
+      ></template
+    ></el-dialog
+  >
+</template>

@@ -1,0 +1,109 @@
+# 金蝶、领星真实连接配置
+
+本阶段提供后端配置与认证检查。认证成功表示所配置凭据被外部系统接受，不表示订单、仓库或物料接口权限已经验证。业务同步接口、调度和重试派发仍属于后续阶段。
+
+## 部署密钥
+
+在运行后端的进程环境中设置 `INTEGRATION_SECRET_KEY`，长度为 16、24 或 32 字节，建议使用随机生成的 32 个 ASCII 字符。密钥只从环境读取，不进入系统设置 API。Windows 服务应在服务自身的环境中配置并重启；只在交互终端设置不会自动传给已经运行的服务。Docker 使用部署环境或未纳入版本控制的 env 文件注入。
+
+PowerShell 开发环境可在同一终端生成并启动（不输出密钥）：
+
+```powershell
+$integrationKeyBytes = New-Object byte[] 24
+$integrationRandom = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$integrationRandom.GetBytes($integrationKeyBytes)
+$integrationRandom.Dispose()
+$env:INTEGRATION_SECRET_KEY = [Convert]::ToBase64String($integrationKeyBytes)
+go run main.go
+```
+
+在 `server/` 执行。这是临时开发用法；需要重启后继续使用保存的凭据时，应把同一密钥保存到部署的受保护秘密存储，不能每次启动重新生成。缺失或长度错误时，保存配置和测试连接会明确失败；列表仍可查看脱敏配置。
+
+### 已有配置升级
+
+旧版本配置 API 使用固定开发密钥。本版本没有旧密钥回退，也不会自动改写数据库。
+
+1. 备份配置数据库；保存部署环境的密钥。
+2. 配置新的随机部署密钥。
+3. 编辑旧记录时重新填写所有原来已保存的 `appSecret`、`username`、`password` 字段；空字符串和响应中的掩码都不会保留凭据。仅在当前部署密钥仍能解密旧记录且不变更地址时，才可使用 `preserveSecrets: true` 保留旧密文；密钥迁移不能使用此选项。
+4. 若无法重新填写全部字段，创建一条新的连接配置并将其设为默认，旧记录不再作为默认连接使用。旧记录继续保留；停用或编辑它仍需恢复匹配密钥或重新填写原来已保存的凭据。
+5. 逐个测试连接。回滚必须配套恢复应用、数据库与对应密钥。
+
+历史操作日志可能包含旧版本保存过的明文凭据。本次只防止新增泄露，不自动清除历史审计记录；部署前应按实际使用情况处理历史记录并轮换相关凭据。
+
+## 管理接口
+
+沿用 JWT/Casbin 管理权限及前缀 `/integration/kingdeeLingxing`，如服务配置了总 API 前缀，需要一并加上。
+
+| 操作 | 方法与路径 |
+| --- | --- |
+| 新建配置 | `POST /config` |
+| 编辑配置 | `PUT /config`，带 `id` |
+| 查询列表 | `GET /configList?page=1&pageSize=10&systemType=kingdee` |
+| 设置默认 | `POST /config/setDefault`，`{"id":1,"systemType":"kingdee"}` |
+| 测试认证 | `POST /config/testConnection`，`{"id":1,"systemType":"kingdee"}` |
+
+保存可接受尚未填写全部凭据的草稿；实际测试前必须补齐当前认证方式所需的字段。`isActive` 与 `isDefault` 不影响手动认证检查。测试只使用指定 ID 对应的已保存配置，`systemType` 可省略，提供时必须匹配记录。
+
+编辑接口是完整配置提交：保留名称、地址、账套、选项等普通字段。保存过凭据的记录如需保留现有 `appSecret`、`username`、`password`，须在请求中提交 `preserveSecrets: true`，且不能同时提交任一凭据字段；默认更新必须重新填写所有已保存的私密凭据。变更 `baseUrl` 时始终必须重新填写这些凭据，不能使用 `preserveSecrets`。响应中的 `****` 是只读掩码；如需修改凭据，直接提交新值（即使该值包含星号）而不是 `preserveSecrets`。不能通过编辑修改 `systemType`，应创建新连接。
+
+列表中的凭据仅显示掩码。旧数据中不合法的地址和不支持的扩展 JSON 不回显，需重新填写。配置保存审计保留操作者、路径、状态、耗时，省略请求正文、响应正文和私有错误内容。
+
+## 金蝶 K3Cloud
+
+`baseUrl` 必须包含实际部署的站点路径，例如 `https://erp.example.com/K3Cloud`；程序不会猜测或自动补站点路径。支持 HTTP 私有部署，优先使用 HTTPS；保留证书校验，不跟随认证重定向。
+
+应用认证配置示例（全部为占位值）：
+
+```json
+{
+  "name": "金蝶测试账套",
+  "systemType": "kingdee",
+  "baseUrl": "https://erp.example.com/K3Cloud",
+  "accountId": "<数据中心ID>",
+  "appKey": "<第三方应用ID>",
+  "appSecret": "<第三方应用密钥>",
+  "username": "<授权集成用户>",
+  "extraConfigJson": "{\"authMode\":\"app\",\"lcid\":2052}",
+  "isActive": true,
+  "isDefault": false
+}
+```
+
+应用模式调用 `AuthService.LoginByAppSecret.common.kdsvc`。若使用账号密码模式，将 `authMode` 设为 `password`，提供 `accountId`、`username`、`password`，调用 `AuthService.ValidateUser.common.kdsvc`。省略模式时，有 AppKey 则选应用模式，否则选密码模式；推荐显式设置，避免旧配置残留 AppKey 影响选择。
+
+`lcid` 默认 2052，可按账套语言设置。只接受 `LoginResultType=1`；例如 `-5` 表示仍需处理，不能仅据此宣布认证成功。此阶段不保留登录会话供业务同步使用。
+
+参考：[金蝶登录接口说明](https://vip.kingdee.com/article/490771221039228672?productLineId=1)、[官方应用授权配置说明](https://open.kingdee.com/K3Cloud/Open/ApiCenterReportDetail.aspx)。
+
+## 领星 ERP
+
+```json
+{
+  "name": "领星测试连接",
+  "systemType": "lingxing",
+  "baseUrl": "https://openapi.lingxing.com",
+  "appKey": "<AppID>",
+  "appSecret": "<AppSecret>",
+  "extraConfigJson": "{}",
+  "isActive": true,
+  "isDefault": false
+}
+```
+
+通过 `multipart/form-data` 请求 `POST /api/auth-server/oauth/access-token`。要求响应 `code` 为数字或字符串形式的 200 且 `data.access_token` 非空；此接口与业务接口成功码不同。令牌只用于本次认证判断，不返回到前端、审计或数据库。
+
+需在领星开放平台设置后端服务器出口 IP 白名单。参考：[获取令牌协议](https://apidoc.lingxing.com/new/api-docs/Authorization/GetToken/)、[AppID 与白名单配置](https://apidoc.lingxing.com/new/guides/app-id/)。
+
+## 错误与验收
+
+配置接口保留 `{code,data,msg}`；测试结果检查 `data.ok`，不能只看 HTTP 200 或外层 `code=0`。
+
+- `configuration_error` 或字段校验错误：补齐账套、应用、用户等必要字段，检查地址及 `extraConfigJson`。
+- `credential decryption failed`：检查部署密钥或重新填写已保存凭据。
+- `auth_failed`：保留外部数字结果码并给出检查方向，不回显远端原始错误消息。
+- `network_error` / `network_timeout`：检查服务地址、网络、证书及出口白名单。
+- `remote_error`：检查 HTTP 状态、站点路径、网关配置；重定向不会自动跟随。
+- `invalid_response`：响应不是预期 JSON、缺少成功标志或令牌，或响应超过 1 MiB。
+
+认证请求最长 30 秒，并响应客户端取消。自动测试使用本机 HTTP 测试服务器验证协议、数据库与 API 链路，不会连接客户系统。上线验收应在客户环境保存配置、分别测试两个系统、故意使用无效凭据确认失败反馈，再恢复正确配置；不要把真实凭据粘贴到源码、文档或聊天中。

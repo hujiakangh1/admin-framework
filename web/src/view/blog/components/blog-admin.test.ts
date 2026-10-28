@@ -100,6 +100,20 @@ describe('Blog admin form behavior', () => {
       'utf8'
     )
 
-    expect(source).toContain("@/components/selectImage/selectImage.vue")
+    const picker = await readFile(
+      path.resolve(process.cwd(), 'src/view/blog/components/BlogImagePicker.vue'),
+      'utf8'
+    )
+    expect(source).toContain('./BlogImagePicker.vue')
+    expect(picker).toContain('@/components/selectImage/selectImage.vue')
+    for (const file of [
+      'src/components/public/ContentCover.vue',
+      'src/components/public/ContactPanel.vue',
+      'src/view/public/layout/index.vue'
+    ]) {
+      const publicSource = await readFile(path.resolve(process.cwd(), file), 'utf8')
+      expect(publicSource).not.toContain('@/components/selectImage/')
+      expect(publicSource).not.toContain('BlogImagePicker')
+    }
   })
 })

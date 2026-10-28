@@ -2,91 +2,86 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
-	"io"
-	"os"
-
 	"github.com/flipped-aurora/gin-vue-admin/server/core"
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	"github.com/flipped-aurora/gin-vue-admin/server/initialize"
-	blogService "github.com/flipped-aurora/gin-vue-admin/server/service/blog"
-	_ "go.uber.org/automaxprocs"
+	blog "github.com/flipped-aurora/gin-vue-admin/server/service/blog"
 	"go.uber.org/zap"
+	"gorm.io/gorm/logger"
+	"io"
+	"os"
 )
 
-func main() {
-	os.Exit(run(os.Args[1:], os.Stdout))
+type options struct {
+	migrate, provision, apply bool
+	authority                 uint
+	config                    string
 }
 
-func run(args []string, output io.Writer) int {
+func run(args []string, output io.Writer, execute func(options) error) int {
+	var o options
 	flags := flag.NewFlagSet("blog-provision", flag.ContinueOnError)
 	flags.SetOutput(output)
-	migrate := flags.Bool("migrate", false, "migrate Blog tables")
-	provision := flags.Bool("provision", false, "provision Blog metadata")
-	authority := flags.Uint("authority", 888, "Blog authority ID")
-	apply := flags.Bool("apply", false, "apply requested mutations")
-	configPath := flags.String("c", "", "choose config file")
+	flags.BoolVar(&o.migrate, "migrate", false, "create/update only Blog tables")
+	flags.BoolVar(&o.provision, "provision", false, "append Blog APIs, menus and role policies")
+	flags.BoolVar(&o.apply, "apply", false, "explicitly allow database changes")
+	flags.UintVar(&o.authority, "authority", 888, "target authority ID")
+	flags.StringVar(&o.config, "c", "", "configuration file (otherwise use existing bootstrap defaults)")
 	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return 0
+		}
 		return 2
 	}
-	if !*migrate && !*provision {
-		fmt.Fprintln(output, "choose --migrate and/or --provision")
+	if flags.NArg() != 0 || (!o.migrate && !o.provision) || o.authority == 0 {
+		fmt.Fprintln(output, "Specify --migrate and/or --provision with a nonzero --authority.")
 		return 2
 	}
-
-	fmt.Fprintln(output, "intended actions:")
-	if *migrate {
-		fmt.Fprintln(output, "- migrate Blog tables")
-	}
-	if *provision {
-		fmt.Fprintf(output, "- provision Blog metadata for authority %d\n", *authority)
-	}
-	if *authority != 888 {
-		fmt.Fprintf(output, "- explicit non-default authority: %d\n", *authority)
-	}
-	if !*apply {
-		fmt.Fprintln(output, "--apply is required; no changes were made")
+	fmt.Fprintf(output, "Blog changes: migrate=%t provision=%t authority=%d\n", o.migrate, o.provision, o.authority)
+	if !o.apply {
+		fmt.Fprintln(output, "No database accessed. Add --apply to execute these changes.")
 		return 2
 	}
-
-	originalArgs := os.Args
-	os.Args = []string{originalArgs[0]}
-	if *configPath != "" {
-		os.Args = append(os.Args, "-c", *configPath)
-	}
-	defer func() { os.Args = originalArgs }()
-	// core.Viper owns the application-wide configuration bootstrap and parses -c.
-	global.GVA_VP = core.Viper()
-	initialize.OtherInit()
-	global.GVA_LOG = core.Zap()
-	zap.ReplaceGlobals(global.GVA_LOG)
-	global.GVA_DB = initialize.Gorm()
-	if global.GVA_DB == nil {
-		fmt.Fprintln(output, "database initialization failed")
+	if err := execute(o); err != nil {
+		fmt.Fprintln(output, "Blog provisioning failed. Check configuration and database readiness; no connection details are printed.")
 		return 1
 	}
-	sqlDB, err := global.GVA_DB.DB()
-	if err != nil {
-		fmt.Fprintf(output, "get SQL DB: %v\n", err)
-		return 1
-	}
-	defer sqlDB.Close()
-
-	provisioner := blogService.NewProvisioner(global.GVA_DB, *authority)
-	ctx := context.Background()
-	if *migrate {
-		if err := provisioner.Migrate(ctx); err != nil {
-			fmt.Fprintf(output, "migrate Blog tables: %v\n", err)
-			return 1
-		}
-	}
-	if *provision {
-		if err := provisioner.Apply(ctx); err != nil {
-			fmt.Fprintf(output, "provision Blog metadata: %v\n", err)
-			return 1
-		}
-	}
-	fmt.Fprintln(output, "Blog provisioning completed")
+	fmt.Fprintln(output, "Blog provisioning complete.")
 	return 0
 }
+func execute(o options) (err error) {
+	defer func() {
+		if recover() != nil {
+			err = errors.New("bootstrap failed")
+		}
+	}()
+	global.GVA_LOG = zap.NewNop()
+	global.GVA_VP = core.ViperWithConfig(o.config)
+	global.GVA_DB = initialize.Gorm()
+	if global.GVA_DB == nil {
+		return errors.New("database unavailable")
+	}
+	global.GVA_DB.Logger = logger.Default.LogMode(logger.Silent)
+	sqlDB, err := global.GVA_DB.DB()
+	if err != nil {
+		return err
+	}
+	defer sqlDB.Close()
+	p := blog.NewProvisioner(global.GVA_DB, o.authority)
+	// This one-shot process has no serving enforcer; the API process must restart
+	// after provisioning to load its persisted policies.
+	p.SetPolicyReloader(func() error { return nil })
+	if o.migrate {
+		if err = p.Migrate(context.Background()); err != nil {
+			return err
+		}
+	}
+	if o.provision {
+		return p.Apply(context.Background())
+	}
+	return nil
+}
+func main() { os.Exit(run(os.Args[1:], os.Stdout, execute)) }

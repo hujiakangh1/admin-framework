@@ -13,6 +13,7 @@ func (r *CaseStudyRouter) InitCaseStudyRouter(privateGroup, publicGroup *gin.Rou
 	private := privateGroup.Group("blog/cases")
 	writes := private.Group("").Use(middleware.OperationRecordWithoutBody())
 	public := publicGroup.Group("public/cases")
+	public.Use(noStore)
 	private.GET("", api.ListAdmin)
 	writes.POST("", api.Create)
 	private.GET("/:id", api.FindAdmin)

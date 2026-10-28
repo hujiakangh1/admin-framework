@@ -24,7 +24,7 @@ Paginated endpoints return `data` using the existing GVA pagination shape:
 - `PUT /config`: update connection configuration.
 - `GET /configList`: paginated configuration list with masked sensitive fields.
 - `POST /config/setDefault`: set one active default configuration for one system type.
-- `POST /config/testConnection`: test Kingdee or Lingxing connectivity.
+- `POST /config/testConnection`: authenticate the saved Kingdee or Lingxing configuration against its real endpoint. Check `data.ok`, not only the envelope code. A successful check does not assert business API permissions.
 - `POST /mapping`: create or update master-data mapping.
 - `GET /mappingList`: paginated mapping list.
 - `POST /sync/salesOrder/run`: manually trigger sales-order sync. First milestone returns a placeholder run response until runtime clients are wired from saved default configurations.
@@ -38,6 +38,10 @@ Paginated endpoints return `data` using the existing GVA pagination shape:
 ## Sensitive fields
 
 The backend never returns raw `appSecret`, `username`, or `password`. Configuration responses contain masked display values only. Sensitive values are encrypted before persistence by the configuration service.
+
+Runtime save/test operations require `INTEGRATION_SECRET_KEY` (16/24/32 bytes). There is no built-in key fallback. Listing uses `****` for populated encrypted credentials without decrypting them. AppKey remains masked. Empty fields or returned masks preserve existing credentials during edits; changing `systemType` requires a new record. Configuration save audit records omit request/response bodies.
+
+Connection URLs must be absolute HTTP(S) URLs without userinfo, query or fragment. `extraConfigJson` accepts only Kingdee `authMode` (`app`/`password`) and `lcid` options; Lingxing uses an empty object. Old unsafe URLs or unsupported options are not echoed by listing. Authentication requests time out after at most 30 seconds, honor cancellation and do not follow redirects. Detailed setup and old-ciphertext migration: `docs/integration-connections.md`.
 
 ## Configuration rules
 

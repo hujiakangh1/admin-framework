@@ -13,6 +13,7 @@ func (r *SiteProfileRouter) InitSiteProfileRouter(privateGroup, publicGroup *gin
 	private := privateGroup.Group("blog/site-profile")
 	writes := private.Group("").Use(middleware.OperationRecordWithoutBody())
 	public := publicGroup.Group("public/site-profile")
+	public.Use(noStore)
 	private.GET("", api.GetAdmin)
 	writes.PUT("", api.Save)
 	public.GET("", api.GetPublic)

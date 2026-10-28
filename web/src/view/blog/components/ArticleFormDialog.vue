@@ -1,139 +1,141 @@
-<template>
-  <el-dialog
-    v-model="visible"
-    :title="article ? '编辑文章' : '新建文章'"
-    width="900px"
-    destroy-on-close
-    @closed="reset"
-  >
-    <el-form ref="formRef" :model="form" :rules="rules" label-width="100px">
-      <el-form-item label="标题" prop="title">
-        <el-input v-model="form.title" />
-      </el-form-item>
-      <el-form-item label="Slug" prop="slug">
-        <el-input v-model="form.slug" />
-      </el-form-item>
-      <el-form-item label="摘要" prop="summary">
-        <el-input v-model="form.summary" :rows="3" type="textarea" />
-      </el-form-item>
-      <el-form-item label="封面图" prop="coverImageUrl">
-        <SelectImage v-model="form.coverImageUrl" file-type="image" />
-      </el-form-item>
-      <el-form-item label="精选">
-        <el-switch v-model="form.featured" />
-      </el-form-item>
-      <el-form-item label="SEO 描述">
-        <el-input v-model="form.seoDescription" :rows="2" type="textarea" />
-      </el-form-item>
-      <el-form-item label="Markdown" prop="contentMarkdown">
-        <el-input
-          v-model="form.contentMarkdown"
-          :rows="12"
-          type="textarea"
-        />
-      </el-form-item>
-      <el-form-item label="安全预览">
-        <MarkdownArticle :markdown="form.contentMarkdown" />
-      </el-form-item>
-    </el-form>
-    <template #footer>
-      <el-button @click="visible = false">取消</el-button>
-      <el-button type="primary" :loading="submitting" @click="save">
-        保存草稿
-      </el-button>
-    </template>
-  </el-dialog>
-</template>
-
 <script setup lang="ts">
-  import { computed, reactive, ref, watch } from 'vue'
-  import type { FormInstance, FormRules } from 'element-plus'
-  import { ElMessage } from 'element-plus'
-  import SelectImage from '@/components/selectImage/selectImage.vue'
+  import { reactive, ref, watch } from 'vue'
+  import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+  import { createArticle, updateArticle } from '@/api/blog/admin'
+  import type { AdminArticle } from '@/types/blog'
+  import { articlePayload } from './editor'
+  import BlogImagePicker from './BlogImagePicker.vue'
   import MarkdownArticle from '@/components/public/MarkdownArticle.vue'
-  import {
-    createAdminArticle,
-    updateAdminArticle
-  } from '@/api/blog/admin'
-  import type { AdminArticle, SaveArticlePayload } from '@/types/blog'
-
-  const isSafeMediaUrl = (url: string): boolean => !url.trim().startsWith('data:')
-
-  const props = defineProps<{
-    modelValue: boolean
-    article?: AdminArticle
-  }>()
-
-  const emit = defineEmits<{
-    'update:modelValue': [value: boolean]
-    saved: []
-  }>()
-
-  const emptyForm = (): SaveArticlePayload => ({
-    title: '',
-    slug: '',
-    summary: '',
-    contentMarkdown: '',
-    coverImageUrl: '',
-    seoDescription: '',
-    featured: false
-  })
-
+  const open = defineModel<boolean>({ default: false })
+  const props = defineProps<{ article?: AdminArticle }>()
+  const emit = defineEmits<{ saved: [] }>()
+  const form = reactive(articlePayload())
   const formRef = ref<FormInstance>()
-  const submitting = ref(false)
-  const form = reactive<SaveArticlePayload>(emptyForm())
-  const visible = computed({
-    get: () => props.modelValue,
-    set: (value: boolean) => emit('update:modelValue', value)
-  })
-  const rules: FormRules<SaveArticlePayload> = {
-    title: [{ required: true, message: '请输入标题', trigger: 'blur' }],
-    slug: [{ required: true, message: '请输入 Slug', trigger: 'blur' }],
-    summary: [{ required: true, message: '请输入摘要', trigger: 'blur' }],
-    contentMarkdown: [
-      { required: true, message: '请输入 Markdown 内容', trigger: 'blur' }
+  const saving = ref(false)
+  const error = ref('')
+  const tab = ref('edit')
+  const rules: FormRules = {
+    slug: [
+      { required: true, message: '请输入 Slug', trigger: 'blur' },
+      {
+        pattern: /^[a-z0-9]+(?:-[a-z0-9]+)*$/,
+        min: 2,
+        max: 120,
+        message: '使用 2–120 位小写字母、数字及中划线',
+        trigger: 'blur'
+      }
     ]
   }
-
-  const reset = () => {
-    Object.assign(form, emptyForm())
-    formRef.value?.clearValidate()
-  }
-
-  const assignArticle = (article?: AdminArticle) => {
-    Object.assign(form, emptyForm(), article)
-  }
-
-  watch(
-    () => [props.modelValue, props.article] as const,
-    ([isVisible, article]) => {
-      if (isVisible) {
-        assignArticle(article)
-      }
-    },
-    { immediate: true }
-  )
-
-  const save = async () => {
-    const valid = await formRef.value?.validate().catch(() => false)
-    if (!valid) return
-    if (!isSafeMediaUrl(form.coverImageUrl)) {
-      ElMessage.error('封面图不能使用 data: URL')
-      return
+  watch(open, (value) => {
+    if (value) {
+      Object.assign(form, articlePayload(props.article))
+      error.value = ''
+      tab.value = 'edit'
+      formRef.value?.clearValidate()
     }
-
-    submitting.value = true
+  })
+  async function save() {
+    if (saving.value || !(await formRef.value?.validate().catch(() => false)))
+      return
+    saving.value = true
+    error.value = ''
     try {
+      const payload = articlePayload(form)
       const response = props.article
-        ? await updateAdminArticle(props.article.id, { ...form })
-        : await createAdminArticle({ ...form })
+        ? await updateArticle(props.article.id, payload)
+        : await createArticle(payload)
       if (response.code === 0) {
-        ElMessage.success('草稿已保存')
+        ElMessage.success('文章已保存')
+        open.value = false
         emit('saved')
-        visible.value = false
-      }
+      } else error.value = response.msg || '保存失败，请重试'
+    } catch {
+      error.value = '保存失败，请检查网络后重试'
     } finally {
-      submitting.value = false
+      saving.value = false
     }
   }
 </script>
+<template>
+  <el-dialog
+    v-model="open"
+    :title="article ? '编辑文章' : '新建文章草稿'"
+    width="min(1000px, 95vw)"
+    :close-on-click-modal="false"
+    :close-on-press-escape="!saving"
+    :show-close="!saving"
+    class="blog-editor"
+    ><el-alert
+      v-if="article?.status === 'published'"
+      title="这篇文章已发布，保存会更新公开内容。如需私下编辑，请先下线。"
+      type="warning"
+      :closable="false"
+    /><el-alert
+      v-if="error"
+      :title="error"
+      type="error"
+      :closable="false"
+    /><el-form
+      ref="formRef"
+      :model="form"
+      :rules="rules"
+      label-position="top"
+      :disabled="saving"
+      ><div class="blog-form-grid">
+        <el-form-item label="文章标题"
+          ><el-input
+            v-model="form.title"
+            maxlength="200"
+            show-word-limit /></el-form-item
+        ><el-form-item label="Slug（公开链接标识）" prop="slug"
+          ><el-input
+            v-model="form.slug"
+            :disabled="Boolean(article?.publishedAt)"
+            placeholder="例如 bos-plugin-guide"
+        /></el-form-item>
+      </div>
+      <el-form-item label="摘要"
+        ><el-input
+          v-model="form.summary"
+          type="textarea"
+          :rows="3"
+          maxlength="1000"
+          show-word-limit /></el-form-item
+      ><el-tabs v-model="tab"
+        ><el-tab-pane label="Markdown 正文" name="edit"
+          ><el-input
+            v-model="form.contentMarkdown"
+            type="textarea"
+            :rows="16"
+            maxlength="500000"
+            placeholder="使用 Markdown 编写正文。标题、摘要和正文在发布前必填。" /></el-tab-pane
+        ><el-tab-pane label="安全预览" name="preview"
+          ><MarkdownArticle :markdown="form.contentMarkdown" /></el-tab-pane
+      ></el-tabs>
+      <div class="blog-form-grid">
+        <el-form-item label="封面图"
+          ><BlogImagePicker v-model="form.coverImageUrl"
+        /></el-form-item>
+        <div>
+          <el-form-item label="SEO 描述（可选，默认使用摘要）"
+            ><el-input
+              v-model="form.seoDescription"
+              type="textarea"
+              :rows="3"
+              maxlength="300" /></el-form-item
+          ><el-form-item
+            ><el-checkbox v-model="form.featured"
+              >精选文章</el-checkbox
+            ></el-form-item
+          >
+        </div>
+      </div></el-form
+    ><template #footer
+      ><span class="blog-editor-note">保存后可从列表单独发布。</span
+      ><el-button :disabled="saving" @click="open = false">取消</el-button
+      ><el-button type="primary" :loading="saving" @click="save">{{
+        article?.status === 'published' ? '保存公开内容' : '保存草稿'
+      }}</el-button></template
+    ></el-dialog
+  >
+</template>

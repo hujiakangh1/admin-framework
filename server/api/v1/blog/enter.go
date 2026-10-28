@@ -40,6 +40,10 @@ func failPrivateError(err error, c *gin.Context) {
 		return
 	}
 	message := err.Error()
+	if blogService.IsValidationError(err) {
+		commonRes.FailWithMessage(message, c)
+		return
+	}
 	for _, trusted := range []string{
 		"slug 必须为 2-120 位小写 kebab-case",
 		"slug 已被文章或案例使用",

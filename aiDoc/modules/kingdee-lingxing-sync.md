@@ -22,6 +22,10 @@ The module follows `Router -> API -> Service -> Model`.
 
 ## First milestone behavior
 
+Connection configuration is now wired to real authentication: Kingdee application/password login and Lingxing token acquisition. The deployment supplies `INTEGRATION_SECRET_KEY`; stored secrets are decrypted only for authentication and never included in authentication errors or configuration operation-record bodies. See `docs/integration-connections.md` for configuration and migration.
+
+The synchronization descriptions below describe service-level behavior tested with fake clients. Business connector methods, manual sync handlers, result query handlers and scheduled/retry dispatch remain incomplete; authentication support alone does not make synchronization operational.
+
 - Sales orders are pulled from Lingxing by updated-time cursor and filtered to shipped/completed orders by the Lingxing connector boundary.
 - Lingxing sales orders create or backfill Kingdee sales orders by external order number.
 - Warehouses are pulled from Kingdee by updated-time cursor and filtered to enabled ordinary warehouses by the Kingdee connector boundary.
@@ -40,4 +44,5 @@ The module follows `Router -> API -> Service -> Model`.
 - Full field-mapping designer.
 - Multiple active synchronization profiles running in parallel.
 - GVA plugin packaging.
-- Real external connector request signing and payload details beyond first-milestone client shells.
+- External business connector request signing and document payloads, session/token reuse for business calls.
+- Wiring manual sync, run/record queries, scheduled execution and retry dispatch to the existing service implementations.

@@ -23,9 +23,8 @@ func (a *KingdeeLingxingApi) registerRoutes(group *gin.RouterGroup) {
 	r.GET("configList", a.GetConfigList)
 }
 
-func (a *KingdeeLingxingApi) configService() *integrationService.KingdeeLingxingConfigService {
-	codec, _ := integrationService.NewSecretCodec("12345678901234567890123456789012")
-	return integrationService.NewKingdeeLingxingConfigService(global.GVA_DB, codec, nil, nil)
+func (a *KingdeeLingxingApi) configService() (*integrationService.KingdeeLingxingConfigService, error) {
+	return integrationService.NewRuntimeConfigService(global.GVA_DB)
 }
 
 func (a *KingdeeLingxingApi) mappingService() *integrationService.KingdeeLingxingMappingService {
@@ -56,7 +55,7 @@ func defaultPageResult(list interface{}, total int64, page, pageSize int) common
 // @Router    /integration/kingdeeLingxing/configList [get]
 func (a *KingdeeLingxingApi) GetConfigList(c *gin.Context) {
 	if global.GVA_DB == nil {
-		commonRes.OkWithDetailed(defaultPageResult([]integrationRes.ConfigResponse{}, 0, 1, 10), "获取成功", c)
+		commonRes.FailWithMessage("数据库未初始化", c)
 		return
 	}
 	var req integrationReq.ConfigListReq
@@ -64,7 +63,9 @@ func (a *KingdeeLingxingApi) GetConfigList(c *gin.Context) {
 		commonRes.FailWithMessage(err.Error(), c)
 		return
 	}
-	list, total, err := a.configService().GetConfigList(req)
+	// Listing configured fields does not require decrypting credentials.
+	service := integrationService.NewKingdeeLingxingConfigService(global.GVA_DB, nil, nil, nil)
+	list, total, err := service.GetConfigList(req)
 	if err != nil {
 		global.GVA_LOG.Error("获取连接配置失败", zap.Error(err))
 		commonRes.FailWithMessage("获取失败", c)
@@ -84,13 +85,19 @@ func (a *KingdeeLingxingApi) GetConfigList(c *gin.Context) {
 // @Param     data  body      integrationReq.SaveConfigReq true "连接配置"
 // @Success   200   {object}  commonRes.Response{data=integrationRes.ConfigResponse,msg=string} "保存连接配置"
 // @Router    /integration/kingdeeLingxing/config [post]
+// @Router    /integration/kingdeeLingxing/config [put]
 func (a *KingdeeLingxingApi) SaveConfig(c *gin.Context) {
 	var req integrationReq.SaveConfigReq
 	if err := c.ShouldBindJSON(&req); err != nil {
+		commonRes.FailWithMessage("连接配置请求格式错误", c)
+		return
+	}
+	service, err := a.configService()
+	if err != nil {
 		commonRes.FailWithMessage(err.Error(), c)
 		return
 	}
-	resp, err := a.configService().SaveConfig(req)
+	resp, err := service.SaveConfig(req)
 	if err != nil {
 		commonRes.FailWithMessage(err.Error(), c)
 		return
@@ -113,7 +120,8 @@ func (a *KingdeeLingxingApi) SetDefaultConfig(c *gin.Context) {
 		commonRes.FailWithMessage(err.Error(), c)
 		return
 	}
-	if err := a.configService().SetDefaultConfig(req); err != nil {
+	service := integrationService.NewKingdeeLingxingConfigService(global.GVA_DB, nil, nil, nil)
+	if err := service.SetDefaultConfig(req); err != nil {
 		commonRes.FailWithMessage(err.Error(), c)
 		return
 	}
@@ -136,14 +144,19 @@ func (a *KingdeeLingxingApi) TestConnection(c *gin.Context) {
 		return
 	}
 	if global.GVA_DB == nil {
-		commonRes.OkWithDetailed(integrationRes.ConnectionTestResponse{OK: false, Message: "真实连接器待配置后启用"}, "测试完成", c)
+		commonRes.OkWithDetailed(integrationRes.ConnectionTestResponse{OK: false, Message: "数据库未初始化"}, "测试完成", c)
 		return
 	}
-	if err := a.configService().TestConnection(req); err != nil {
+	service, err := a.configService()
+	if err != nil {
 		commonRes.OkWithDetailed(integrationRes.ConnectionTestResponse{OK: false, Message: err.Error()}, "测试完成", c)
 		return
 	}
-	commonRes.OkWithDetailed(integrationRes.ConnectionTestResponse{OK: true, Message: "连接成功"}, "测试完成", c)
+	if err := service.TestConnectionContext(c.Request.Context(), req); err != nil {
+		commonRes.OkWithDetailed(integrationRes.ConnectionTestResponse{OK: false, Message: err.Error()}, "测试完成", c)
+		return
+	}
+	commonRes.OkWithDetailed(integrationRes.ConnectionTestResponse{OK: true, Message: "认证成功；业务接口权限需在同步联调时验证"}, "测试完成", c)
 }
 
 // SaveMapping

@@ -1,37 +1,45 @@
 import { request } from '@/utils/request'
 import type { ApiResponse } from '@/types/api'
 import type {
-  ArticlePageResult,
-  CasePageResult,
+  PageResult,
+  PublicArticleSummary,
   PublicArticleDetail,
+  PublicCaseSummary,
   PublicCaseDetail,
-  PublicListParams,
-  PublicSiteProfile
+  PublicSiteProfile,
+  PublicListParams
 } from '@/types/blog'
 
-export const getPublicSiteProfile = (): Promise<ApiResponse<PublicSiteProfile>> =>
-  request({ url: '/public/site-profile', method: 'get' })
-
-export const getPublicArticles = (
-  params: PublicListParams
-): Promise<ApiResponse<ArticlePageResult>> =>
-  request({ url: '/public/articles', method: 'get', params })
-
-export const getPublicArticle = (
-  slug: string
-): Promise<ApiResponse<PublicArticleDetail>> =>
-  request({
-    url: `/public/articles/${encodeURIComponent(slug)}`,
-    method: 'get'
+const config = {
+  method: 'get',
+  publicRequest: true,
+  donNotShowLoading: true,
+  timeout: 15000
+} as const
+export const getPublicSiteProfile = () =>
+  request<ApiResponse<PublicSiteProfile>>({
+    ...config,
+    url: '/public/site-profile'
   })
-
-export const getPublicCases = (
-  params: PublicListParams
-): Promise<ApiResponse<CasePageResult>> =>
-  request({ url: '/public/cases', method: 'get', params })
-
-export const getPublicCase = (slug: string): Promise<ApiResponse<PublicCaseDetail>> =>
-  request({
-    url: `/public/cases/${encodeURIComponent(slug)}`,
-    method: 'get'
+export const getPublicArticles = (params: PublicListParams = {}) =>
+  request<ApiResponse<PageResult<PublicArticleSummary>>>({
+    ...config,
+    url: '/public/articles',
+    params
+  })
+export const getPublicArticle = (slug: string) =>
+  request<ApiResponse<PublicArticleDetail>>({
+    ...config,
+    url: `/public/articles/${encodeURIComponent(slug)}`
+  })
+export const getPublicCases = (params: PublicListParams = {}) =>
+  request<ApiResponse<PageResult<PublicCaseSummary>>>({
+    ...config,
+    url: '/public/cases',
+    params
+  })
+export const getPublicCase = (slug: string) =>
+  request<ApiResponse<PublicCaseDetail>>({
+    ...config,
+    url: `/public/cases/${encodeURIComponent(slug)}`
   })

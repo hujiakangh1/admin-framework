@@ -17,6 +17,29 @@ import (
 // Viper 配置
 func Viper() *viper.Viper {
 	config := getConfigPath()
+	return ViperWithConfig(config)
+}
+
+// ViperWithConfig reuses bootstrap/environment overrides without parsing flags.
+// Maintenance commands own their flag set and may initialize configuration only
+// after their explicit mutation guard has passed.
+func ViperWithConfig(config string) *viper.Viper {
+	if config == "" {
+		config = os.Getenv(internal.ConfigEnv)
+	}
+	if config == "" {
+		switch gin.Mode() {
+		case gin.ReleaseMode:
+			config = internal.ConfigReleaseFile
+		case gin.TestMode:
+			config = internal.ConfigTestFile
+		default:
+			config = internal.ConfigDebugFile
+		}
+		if _, err := os.Stat(config); err != nil {
+			config = internal.ConfigDefaultFile
+		}
+	}
 
 	v := viper.New()
 	v.SetConfigFile(config)

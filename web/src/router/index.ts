@@ -74,6 +74,12 @@ export const staticRoutes: RouteRecordRaw[] = [
     component: () => import('@/view/admin-entry.vue')
   },
   {
+    path: '/layout/404',
+    name: 'AdminNotFound',
+    meta: { title: '后台页面不存在' },
+    component: () => import('@/view/error/index.vue')
+  },
+  {
     path: '/layout/:pathMatch(.*)*',
     name: 'AdminLayoutFallback',
     meta: { title: '后台管理' },

@@ -26,6 +26,9 @@ func (s *ArticleService) Save(req blogReq.SaveArticleReq) (blogRes.AdminArticle,
 	if err != nil {
 		return blogRes.AdminArticle{}, err
 	}
+	if err := validateMedia(s.db, strings.TrimSpace(req.CoverImageURL)); err != nil {
+		return blogRes.AdminArticle{}, err
+	}
 
 	var article blog.Article
 	err = s.db.Transaction(func(tx *gorm.DB) error {
@@ -52,10 +55,15 @@ func (s *ArticleService) Save(req blogReq.SaveArticleReq) (blogRes.AdminArticle,
 		article.Title = strings.TrimSpace(req.Title)
 		article.Slug = slug
 		article.Summary = strings.TrimSpace(req.Summary)
-		article.ContentMarkdown = req.ContentMarkdown
+		article.ContentMarkdown = blog.LongText(req.ContentMarkdown)
 		article.CoverImageURL = strings.TrimSpace(req.CoverImageURL)
 		article.SEODescription = strings.TrimSpace(req.SEODescription)
 		article.Featured = req.Featured
+		if article.Status == blog.PublicationStatusPublished {
+			if err := required("发布文章缺少：", "标题", article.Title, "Slug", article.Slug, "摘要", article.Summary, "正文", string(article.ContentMarkdown)); err != nil {
+				return err
+			}
+		}
 		return tx.Save(&article).Error
 	})
 	if err != nil {
@@ -147,7 +155,7 @@ func (s *ArticleService) Publish(id uint, publishedAt *time.Time) error {
 			{article.Title, "标题"},
 			{article.Slug, "链接标识"},
 			{article.Summary, "摘要"},
-			{article.ContentMarkdown, "正文"},
+			{string(article.ContentMarkdown), "正文"},
 		} {
 			if strings.TrimSpace(field.value) == "" {
 				return errors.New("发布文章缺少：" + field.label)
@@ -180,10 +188,14 @@ func toPublicArticleSummary(article blog.Article) blogRes.PublicArticleSummary {
 }
 
 func toPublicArticleDetail(article blog.Article) blogRes.PublicArticleDetail {
+	seoDescription := article.SEODescription
+	if seoDescription == "" {
+		seoDescription = article.Summary
+	}
 	return blogRes.PublicArticleDetail{
 		PublicArticleSummary: toPublicArticleSummary(article),
-		ContentMarkdown:      article.ContentMarkdown,
-		SEODescription:       article.SEODescription,
+		ContentMarkdown:      string(article.ContentMarkdown),
+		SEODescription:       seoDescription,
 	}
 }
 

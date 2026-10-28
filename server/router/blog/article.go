@@ -13,6 +13,7 @@ func (r *ArticleRouter) InitArticleRouter(privateGroup, publicGroup *gin.RouterG
 	private := privateGroup.Group("blog/articles")
 	writes := private.Group("").Use(middleware.OperationRecordWithoutBody())
 	public := publicGroup.Group("public/articles")
+	public.Use(noStore)
 	private.GET("", api.ListAdmin)
 	writes.POST("", api.Create)
 	private.GET("/:id", api.FindAdmin)

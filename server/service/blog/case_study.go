@@ -31,6 +31,9 @@ func (s *CaseStudyService) Save(req blogReq.SaveCaseStudyReq) (blogRes.AdminCase
 	if err != nil {
 		return blogRes.AdminCaseStudy{}, err
 	}
+	if err := validateMedia(s.db, strings.TrimSpace(req.CoverImageURL)); err != nil {
+		return blogRes.AdminCaseStudy{}, err
+	}
 
 	var caseStudy blog.CaseStudy
 	err = s.db.Transaction(func(tx *gorm.DB) error {
@@ -58,14 +61,19 @@ func (s *CaseStudyService) Save(req blogReq.SaveCaseStudyReq) (blogRes.AdminCase
 		caseStudy.Slug = slug
 		caseStudy.Scenario = strings.TrimSpace(req.Scenario)
 		caseStudy.ResultSummary = strings.TrimSpace(req.ResultSummary)
-		caseStudy.PainPoints = req.PainPoints
-		caseStudy.Solution = req.Solution
-		caseStudy.TechnicalImplementation = req.TechnicalImplementation
-		caseStudy.ResultMetrics = req.ResultMetrics
-		caseStudy.TechnologyStackJSON = technologyStackJSON
+		caseStudy.PainPoints = blog.LongText(req.PainPoints)
+		caseStudy.Solution = blog.LongText(req.Solution)
+		caseStudy.TechnicalImplementation = blog.LongText(req.TechnicalImplementation)
+		caseStudy.ResultMetrics = blog.LongText(req.ResultMetrics)
+		caseStudy.TechnologyStackJSON = blog.LongText(technologyStackJSON)
 		caseStudy.CoverImageURL = strings.TrimSpace(req.CoverImageURL)
 		caseStudy.SortOrder = req.SortOrder
 		caseStudy.Featured = req.Featured
+		if caseStudy.Status == blog.PublicationStatusPublished {
+			if err := required("发布案例缺少：", "标题", caseStudy.Title, "Slug", caseStudy.Slug, "行业/场景", caseStudy.Scenario, "背景与痛点", string(caseStudy.PainPoints), "解决方案", string(caseStudy.Solution), "成果指标", string(caseStudy.ResultMetrics)); err != nil {
+				return err
+			}
+		}
 		return tx.Save(&caseStudy).Error
 	})
 	if err != nil {
@@ -166,9 +174,9 @@ func (s *CaseStudyService) Publish(id uint, publishedAt *time.Time) error {
 			{caseStudy.Title, "标题"},
 			{caseStudy.Slug, "链接标识"},
 			{caseStudy.Scenario, "场景"},
-			{caseStudy.PainPoints, "痛点"},
-			{caseStudy.Solution, "解决方案"},
-			{caseStudy.ResultMetrics, "成果指标"},
+			{string(caseStudy.PainPoints), "痛点"},
+			{string(caseStudy.Solution), "解决方案"},
+			{string(caseStudy.ResultMetrics), "成果指标"},
 		} {
 			if strings.TrimSpace(field.value) == "" {
 				return errors.New("发布案例缺少：" + field.label)
@@ -258,16 +266,16 @@ func toPublicCaseSummary(caseStudy blog.CaseStudy) blogRes.PublicCaseSummary {
 }
 
 func toPublicCaseDetail(caseStudy blog.CaseStudy) (blogRes.PublicCaseDetail, error) {
-	technologyStack, err := decodeTechnologyStack(caseStudy.TechnologyStackJSON)
+	technologyStack, err := decodeTechnologyStack(string(caseStudy.TechnologyStackJSON))
 	if err != nil {
 		return blogRes.PublicCaseDetail{}, err
 	}
 	return blogRes.PublicCaseDetail{
 		PublicCaseSummary:       toPublicCaseSummary(caseStudy),
-		PainPoints:              caseStudy.PainPoints,
-		Solution:                caseStudy.Solution,
-		TechnicalImplementation: caseStudy.TechnicalImplementation,
-		ResultMetrics:           caseStudy.ResultMetrics,
+		PainPoints:              string(caseStudy.PainPoints),
+		Solution:                string(caseStudy.Solution),
+		TechnicalImplementation: string(caseStudy.TechnicalImplementation),
+		ResultMetrics:           string(caseStudy.ResultMetrics),
 		TechnologyStack:         technologyStack,
 		PublishedAt:             caseStudy.PublishedAt,
 	}, nil

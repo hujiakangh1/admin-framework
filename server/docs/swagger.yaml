@@ -1,4 +1,15 @@
 definitions:
+  blog.ContactChannel:
+    properties:
+      isPublic:
+        type: boolean
+      kind:
+        type: string
+      label:
+        type: string
+      value:
+        type: string
+    type: object
   common.JSONMap:
     additionalProperties: true
     type: object
@@ -644,6 +655,15 @@ definitions:
       disable-auto-migrate:
         description: 自动迁移数据库表结构，生产环境建议设为false，手动迁移
         type: boolean
+      enable-cors:
+        description: 是否开启跨域
+        type: boolean
+      enable-initdb:
+        description: 是否开启初始化数据库路由
+        type: boolean
+      enable-swagger:
+        description: 是否开启Swagger
+        type: boolean
       iplimit-count:
         type: integer
       iplimit-time:
@@ -1267,6 +1287,15 @@ definitions:
         description: 用户名
         type: string
     type: object
+  request.ManualSyncReq:
+    properties:
+      endTime:
+        type: string
+      fullSync:
+        type: boolean
+      startTime:
+        type: string
+    type: object
   request.PageInfo:
     properties:
       keyword:
@@ -1278,6 +1307,11 @@ definitions:
       pageSize:
         description: 每页大小
         type: integer
+    type: object
+  request.PublishReq:
+    properties:
+      publishedAt:
+        type: string
     type: object
   request.Register:
     properties:
@@ -1307,6 +1341,146 @@ definitions:
         type: string
       userName:
         example: 用户名
+        type: string
+    type: object
+  request.RetrySyncReq:
+    properties:
+      recordId:
+        type: integer
+      runId:
+        type: string
+    type: object
+  request.SaveArticleReq:
+    properties:
+      contentMarkdown:
+        type: string
+      coverImageUrl:
+        type: string
+      featured:
+        type: boolean
+      seoDescription:
+        type: string
+      slug:
+        type: string
+      summary:
+        type: string
+      title:
+        type: string
+    type: object
+  request.SaveCaseStudyReq:
+    properties:
+      coverImageUrl:
+        type: string
+      featured:
+        type: boolean
+      painPoints:
+        type: string
+      resultMetrics:
+        type: string
+      resultSummary:
+        type: string
+      scenario:
+        type: string
+      slug:
+        type: string
+      solution:
+        type: string
+      sortOrder:
+        type: integer
+      technicalImplementation:
+        type: string
+      technologyStack:
+        items:
+          type: string
+        type: array
+      title:
+        type: string
+    type: object
+  request.SaveConfigReq:
+    properties:
+      accountId:
+        type: string
+      appKey:
+        type: string
+      appSecret:
+        type: string
+      baseUrl:
+        type: string
+      extraConfigJson:
+        type: string
+      id:
+        type: integer
+      isActive:
+        type: boolean
+      isDefault:
+        type: boolean
+      name:
+        type: string
+      password:
+        type: string
+      preserveSecrets:
+        type: boolean
+      remark:
+        type: string
+      systemType:
+        type: string
+      tenantId:
+        type: string
+      username:
+        type: string
+    type: object
+  request.SaveMappingReq:
+    properties:
+      id:
+        type: integer
+      isActive:
+        type: boolean
+      mappingType:
+        type: string
+      profileId:
+        type: string
+      remark:
+        type: string
+      sourceCode:
+        type: string
+      sourceName:
+        type: string
+      sourceSystem:
+        type: string
+      targetCode:
+        type: string
+      targetName:
+        type: string
+      targetSystem:
+        type: string
+    type: object
+  request.SaveSiteProfileReq:
+    properties:
+      avatarUrl:
+        type: string
+      biography:
+        type: string
+      brandLogoUrl:
+        type: string
+      brandName:
+        type: string
+      capabilities:
+        items:
+          type: string
+        type: array
+      collaborationApproach:
+        type: string
+      contactChannels:
+        items:
+          $ref: '#/definitions/blog.ContactChannel'
+        type: array
+      heroSummary:
+        type: string
+      heroTitle:
+        type: string
+      professionalFocus:
+        type: string
+      roleDescription:
         type: string
     type: object
   request.SearchApiParams:
@@ -1360,6 +1534,13 @@ definitions:
         type: string
       path:
         description: API路径
+        type: string
+    type: object
+  request.SetDefaultConfigReq:
+    properties:
+      id:
+        type: integer
+      systemType:
         type: string
     type: object
   request.SetMenuAuthorities:
@@ -1441,6 +1622,13 @@ definitions:
         description: 主键ID
         type: integer
     type: object
+  request.TestConnectionReq:
+    properties:
+      id:
+        type: integer
+      systemType:
+        type: string
+    type: object
   request.VersionInfo:
     properties:
       code:
@@ -1458,6 +1646,48 @@ definitions:
     required:
     - code
     - name
+    type: object
+  response.ConfigResponse:
+    properties:
+      accountId:
+        type: string
+      appKey:
+        type: string
+      appSecret:
+        type: string
+      baseUrl:
+        type: string
+      createdAt:
+        type: string
+      extraConfigJson:
+        type: string
+      id:
+        type: integer
+      isActive:
+        type: boolean
+      isDefault:
+        type: boolean
+      name:
+        type: string
+      password:
+        type: string
+      remark:
+        type: string
+      systemType:
+        type: string
+      tenantId:
+        type: string
+      updatedAt:
+        type: string
+      username:
+        type: string
+    type: object
+  response.ConnectionTestResponse:
+    properties:
+      message:
+        type: string
+      ok:
+        type: boolean
     type: object
   response.Email:
     properties:
@@ -1543,6 +1773,11 @@ definitions:
         type: integer
       data: {}
       msg:
+        type: string
+    type: object
+  response.SyncRunResponse:
+    properties:
+      runId:
         type: string
     type: object
   response.SysAPIListResponse:
@@ -3478,6 +3713,366 @@ paths:
       summary: 用户登录
       tags:
       - Base
+  /blog/articles:
+    get:
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: pageSize
+        type: integer
+      - description: 发布状态
+        in: query
+        name: status
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 分页查询文章
+      tags:
+      - Blog
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 文章
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.SaveArticleReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 创建文章
+      tags:
+      - Blog
+  /blog/articles/{id}:
+    delete:
+      parameters:
+      - description: 文章ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 删除文章
+      tags:
+      - Blog
+    get:
+      parameters:
+      - description: 文章ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 查询文章详情
+      tags:
+      - Blog
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 文章ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 文章
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.SaveArticleReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 更新文章
+      tags:
+      - Blog
+  /blog/articles/{id}/offline:
+    post:
+      parameters:
+      - description: 文章ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 下线文章
+      tags:
+      - Blog
+  /blog/articles/{id}/publish:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 文章ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 发布时间
+        in: body
+        name: data
+        schema:
+          $ref: '#/definitions/request.PublishReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 发布文章
+      tags:
+      - Blog
+  /blog/cases:
+    get:
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: pageSize
+        type: integer
+      - description: 发布状态
+        in: query
+        name: status
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 分页查询案例
+      tags:
+      - Blog
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 案例
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.SaveCaseStudyReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 创建案例
+      tags:
+      - Blog
+  /blog/cases/{id}:
+    delete:
+      parameters:
+      - description: 案例ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 删除案例
+      tags:
+      - Blog
+    get:
+      parameters:
+      - description: 案例ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 查询案例详情
+      tags:
+      - Blog
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 案例ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 案例
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.SaveCaseStudyReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 更新案例
+      tags:
+      - Blog
+  /blog/cases/{id}/offline:
+    post:
+      parameters:
+      - description: 案例ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 下线案例
+      tags:
+      - Blog
+  /blog/cases/{id}/publish:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 案例ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 发布时间
+        in: body
+        name: data
+        schema:
+          $ref: '#/definitions/request.PublishReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 发布案例
+      tags:
+      - Blog
+  /blog/site-profile:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 获取站点资料
+      tags:
+      - Blog
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 站点资料
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.SaveSiteProfileReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 保存站点资料
+      tags:
+      - Blog
   /casbin/UpdateCasbin:
     post:
       consumes:
@@ -4262,6 +4857,481 @@ paths:
       summary: 初始化用户数据库
       tags:
       - InitDB
+  /integration/kingdeeLingxing/config:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 连接配置
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.SaveConfigReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 保存连接配置
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.ConfigResponse'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 保存金蝶领星连接配置
+      tags:
+      - KingdeeLingxing
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 连接配置
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.SaveConfigReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 保存连接配置
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.ConfigResponse'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 保存金蝶领星连接配置
+      tags:
+      - KingdeeLingxing
+  /integration/kingdeeLingxing/config/setDefault:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 默认连接配置
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.SetDefaultConfigReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 设置默认连接配置
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 设置默认金蝶领星连接配置
+      tags:
+      - KingdeeLingxing
+  /integration/kingdeeLingxing/config/testConnection:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 连接测试参数
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.TestConnectionReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 测试连接配置
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.ConnectionTestResponse'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 测试金蝶领星连接配置
+      tags:
+      - KingdeeLingxing
+  /integration/kingdeeLingxing/configList:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 关键字
+        in: query
+        name: keyword
+        type: string
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页大小
+        in: query
+        name: pageSize
+        type: integer
+      - in: query
+        name: systemType
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 分页查询连接配置
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.PageResult'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 分页查询金蝶领星连接配置
+      tags:
+      - KingdeeLingxing
+  /integration/kingdeeLingxing/mapping:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 基础资料映射
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.SaveMappingReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 保存基础资料映射
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 保存金蝶领星基础资料映射
+      tags:
+      - KingdeeLingxing
+  /integration/kingdeeLingxing/mappingList:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 关键字
+        in: query
+        name: keyword
+        type: string
+      - in: query
+        name: mappingType
+        type: string
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页大小
+        in: query
+        name: pageSize
+        type: integer
+      - in: query
+        name: profileId
+        type: string
+      - in: query
+        name: sourceSystem
+        type: string
+      - in: query
+        name: targetSystem
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 分页查询基础资料映射
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.PageResult'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 分页查询金蝶领星基础资料映射
+      tags:
+      - KingdeeLingxing
+  /integration/kingdeeLingxing/sync/logList:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 关键字
+        in: query
+        name: keyword
+        type: string
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页大小
+        in: query
+        name: pageSize
+        type: integer
+      - in: query
+        name: status
+        type: string
+      - in: query
+        name: syncType
+        type: string
+      - in: query
+        name: triggerType
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 分页查询同步运行日志
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.PageResult'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 分页查询同步运行日志
+      tags:
+      - KingdeeLingxing
+  /integration/kingdeeLingxing/sync/material/run:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 手动同步参数
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.ManualSyncReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 手动触发物料同步
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.SyncRunResponse'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 手动触发物料同步
+      tags:
+      - KingdeeLingxing
+  /integration/kingdeeLingxing/sync/record:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 同步记录ID
+        in: query
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 查询同步记录详情
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  type: object
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 查询同步记录详情
+      tags:
+      - KingdeeLingxing
+  /integration/kingdeeLingxing/sync/recordList:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 关键字
+        in: query
+        name: keyword
+        type: string
+      - in: query
+        name: lastErrorCode
+        type: string
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页大小
+        in: query
+        name: pageSize
+        type: integer
+      - in: query
+        name: sourceBizNo
+        type: string
+      - in: query
+        name: status
+        type: string
+      - in: query
+        name: syncType
+        type: string
+      - in: query
+        name: targetBizNo
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 分页查询同步记录
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.PageResult'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 分页查询同步记录
+      tags:
+      - KingdeeLingxing
+  /integration/kingdeeLingxing/sync/retry:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 重试参数
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.RetrySyncReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 手动触发失败记录重试
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 手动触发失败记录重试
+      tags:
+      - KingdeeLingxing
+  /integration/kingdeeLingxing/sync/salesOrder/run:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 手动同步参数
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.ManualSyncReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 手动触发销售订单同步
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.SyncRunResponse'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 手动触发销售订单同步
+      tags:
+      - KingdeeLingxing
+  /integration/kingdeeLingxing/sync/warehouse/run:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 手动同步参数
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.ManualSyncReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 手动触发仓库同步
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.SyncRunResponse'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 手动触发仓库同步
+      tags:
+      - KingdeeLingxing
   /jwt/jsonInBlacklist:
     post:
       consumes:
@@ -4600,6 +5670,114 @@ paths:
       summary: 更新菜单
       tags:
       - Menu
+  /public/articles:
+    get:
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: pageSize
+        type: integer
+      - description: 仅精选
+        in: query
+        name: featured
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.PageResult'
+              type: object
+      summary: 获取已发布文章列表
+      tags:
+      - PublicBlog
+  /public/articles/{slug}:
+    get:
+      parameters:
+      - description: 文章标识
+        in: path
+        name: slug
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: 获取已发布文章详情
+      tags:
+      - PublicBlog
+  /public/cases:
+    get:
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: pageSize
+        type: integer
+      - description: 仅精选
+        in: query
+        name: featured
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.PageResult'
+              type: object
+      summary: 获取已发布案例列表
+      tags:
+      - PublicBlog
+  /public/cases/{slug}:
+    get:
+      parameters:
+      - description: 案例标识
+        in: path
+        name: slug
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: 获取已发布案例详情
+      tags:
+      - PublicBlog
+  /public/site-profile:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: 获取公开站点资料
+      tags:
+      - PublicBlog
   /sysDictionary/createSysDictionary:
     post:
       consumes:

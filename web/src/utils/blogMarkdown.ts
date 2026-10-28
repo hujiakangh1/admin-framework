@@ -1,145 +1,159 @@
 import DOMPurify from 'dompurify'
-import hljs from 'highlight.js'
-import { Marked, Renderer } from 'marked'
+import { Marked } from 'marked'
 import { markedHighlight } from 'marked-highlight'
+import hljs from 'highlight.js'
 
 export interface TableOfContentsItem {
   depth: number
   id: string
   text: string
 }
-
 export interface RenderedMarkdown {
   html: string
   toc: TableOfContentsItem[]
 }
 
-const sanitizeConfig = {
-  ALLOWED_TAGS: [
-    'a',
-    'abbr',
-    'b',
-    'blockquote',
-    'br',
-    'code',
-    'del',
-    'em',
-    'h1',
-    'h2',
-    'h3',
-    'h4',
-    'h5',
-    'h6',
-    'hr',
-    'li',
-    'ol',
-    'p',
-    'pre',
-    's',
-    'strong',
-    'table',
-    'tbody',
-    'td',
-    'th',
-    'thead',
-    'tr',
-    'ul'
-  ],
-  ALLOWED_ATTR: ['class', 'href', 'id', 'rel', 'target', 'title'],
-  FORBID_TAGS: [
-    'button',
-    'embed',
-    'form',
-    'iframe',
-    'img',
-    'input',
-    'math',
-    'object',
-    'script',
-    'style',
-    'svg'
-  ],
-  FORBID_ATTR: ['style'],
-  ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto):|\/(?!\/)|#)/i
+const hasControls = (value: string) =>
+  [...value].some(
+    (char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127
+  )
+export function sanitizeBlogHref(value: string): string {
+  if (
+    !value ||
+    value !== value.trim() ||
+    hasControls(value) ||
+    value.includes('\\') ||
+    value.startsWith('//')
+  )
+    return ''
+  if (value.startsWith('#') || value.startsWith('/')) return value
+  try {
+    const url = new URL(value)
+    if (
+      ['https:', 'http:', 'mailto:'].includes(url.protocol) &&
+      !url.username &&
+      !url.password
+    )
+      return value
+  } catch {
+    /* Invalid destinations have no href. */
+  }
+  return ''
+}
+export function safeBlogImage(value: string): string {
+  if (
+    /^[a-zA-Z0-9_-]+\//.test(value) &&
+    !value.split('/').some((part) => part === '..' || part === '.')
+  )
+    value = `/${value}`
+  const safe = sanitizeBlogHref(value)
+  if (!safe || safe.startsWith('#') || safe.startsWith('mailto:')) return ''
+  try {
+    const parsed = new URL(safe, window.location.origin)
+    return /\.(png|jpe?g|gif|webp|avif)$/i.test(parsed.pathname) ? safe : ''
+  } catch {
+    return ''
+  }
 }
 
-function headingText(raw: string): string {
-  const element = document.createElement('div')
-  element.innerHTML = raw
-  return element.textContent ?? ''
-}
-
-function createHeadingID(text: string, headingIDs: Map<string, number>): string {
-  const withoutControlCharacters = Array.from(text)
-    .filter((character) => {
-      const codePoint = character.charCodeAt(0)
-      return codePoint >= 32 && codePoint !== 127
-    })
-    .join('')
-  const base = withoutControlCharacters
-    .trim()
-    .replace(/\[/g, '')
-    .replace(/\]/g, '')
-    .replace(/["'{}<>`]/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/-+/g, '-')
-    .replace(/^-|-$/g, '')
-    .toLowerCase()
-  const normalized = base || 'section'
-  const count = (headingIDs.get(normalized) ?? 0) + 1
-  headingIDs.set(normalized, count)
-  return count === 1 ? normalized : `${normalized}-${count}`
-}
-
-export function sanitizeBlogHref(href: string): string | null {
-  return /^(?:(?:https?|mailto):|\/(?!\/)|#)/i.test(href) ? href : null
-}
+const parser = new Marked(
+  markedHighlight({
+    langPrefix: 'hljs language-',
+    highlight(code, language) {
+      return language && hljs.getLanguage(language)
+        ? hljs.highlight(code, { language }).value
+        : hljs.highlightAuto(code).value
+    }
+  })
+)
 
 export function renderBlogMarkdown(markdown: string): RenderedMarkdown {
-  const toc: TableOfContentsItem[] = []
-  const headingIDs = new Map<string, number>()
-  const renderer = new Renderer()
-
-  renderer.heading = ({ text, depth }) => {
-    const plainText = headingText(text)
-    const id = createHeadingID(plainText, headingIDs)
-    if (depth === 2 || depth === 3) {
-      toc.push({ depth, id, text: plainText })
+  const html = DOMPurify.sanitize(
+    parser.parse(markdown || '', { async: false }) as string,
+    {
+      ALLOWED_TAGS: [
+        'a',
+        'abbr',
+        'b',
+        'blockquote',
+        'br',
+        'code',
+        'del',
+        'em',
+        'h1',
+        'h2',
+        'h3',
+        'h4',
+        'h5',
+        'h6',
+        'hr',
+        'li',
+        'ol',
+        'p',
+        'pre',
+        's',
+        'span',
+        'strong',
+        'table',
+        'tbody',
+        'td',
+        'th',
+        'thead',
+        'tr',
+        'ul'
+      ],
+      ALLOWED_ATTR: ['class', 'href', 'id', 'rel', 'target', 'title'],
+      FORBID_TAGS: [
+        'button',
+        'embed',
+        'form',
+        'iframe',
+        'img',
+        'input',
+        'math',
+        'object',
+        'script',
+        'style',
+        'svg'
+      ],
+      FORBID_ATTR: ['style'],
+      ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto):|\/(?!\/)|#)/i
     }
-    return `<h${depth} id="${id}">${text}</h${depth}>\n`
-  }
-
-  const marked = new Marked(
-    markedHighlight({
-      langPrefix: 'language-',
-      highlight(code, language) {
-        return hljs.getLanguage(language)
-          ? hljs.highlight(code, { language }).value
-          : hljs.highlightAuto(code).value
-      }
-    }),
-    { renderer }
   )
-  const sanitized = DOMPurify.sanitize(marked.parse(markdown) as string, sanitizeConfig)
   const container = document.createElement('div')
-  container.innerHTML = sanitized
-
-  for (const anchor of container.querySelectorAll<HTMLAnchorElement>('a[href]')) {
-    const href = anchor.getAttribute('href') ?? ''
-    if (!sanitizeBlogHref(href)) {
-      anchor.removeAttribute('href')
-      anchor.removeAttribute('target')
-      anchor.removeAttribute('rel')
-      continue
+  container.innerHTML = html
+  const ids = new Set<string>()
+  const toc: TableOfContentsItem[] = []
+  // Generate IDs only from sanitized text, so HTML cannot contaminate attributes.
+  container.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach((heading) => {
+    const text = heading.textContent?.trim() || ''
+    const base =
+      [...text]
+        .filter((char) => char.charCodeAt(0) >= 32)
+        .join('')
+        .replace(/["'<>[\]]/g, '')
+        .replace(/\s+/g, '-')
+        .toLowerCase() || 'section'
+    let id = base
+    let suffix = 2
+    while (ids.has(id)) id = `${base}-${suffix++}`
+    ids.add(id)
+    heading.id = id
+    const depth = Number(heading.tagName.slice(1))
+    if (depth === 2 || depth === 3) toc.push({ depth, id, text })
+  })
+  container.querySelectorAll('a').forEach((anchor) => {
+    const href = sanitizeBlogHref(anchor.getAttribute('href') || '')
+    anchor.removeAttribute('target')
+    anchor.removeAttribute('rel')
+    if (!href) anchor.removeAttribute('href')
+    else {
+      anchor.setAttribute('href', href)
+      if (/^https?:/i.test(href)) {
+        anchor.target = '_blank'
+        anchor.rel = 'noopener noreferrer'
+      }
     }
-    if (href.toLowerCase().startsWith('https:')) {
-      anchor.target = '_blank'
-      anchor.rel = 'noopener noreferrer'
-    } else {
-      anchor.removeAttribute('target')
-      anchor.removeAttribute('rel')
-    }
-  }
-
+  })
   return { html: container.innerHTML, toc }
 }

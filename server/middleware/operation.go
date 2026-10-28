@@ -112,7 +112,13 @@ func OperationRecord() gin.HandlerFunc {
 				record.Body = "超出记录长度"
 			}
 		}
-		if err := global.GVA_DB.Create(&record).Error; err != nil {
+		if global.GVA_DB == nil {
+			if global.GVA_LOG != nil {
+				global.GVA_LOG.Error("operation audit unavailable: database is not initialized")
+			}
+			return
+		}
+		if err := global.GVA_DB.Create(&record).Error; err != nil && global.GVA_LOG != nil {
 			global.GVA_LOG.Error("create operation record error:", zap.Error(err))
 		}
 	}
@@ -150,7 +156,13 @@ func OperationRecordWithoutBody() gin.HandlerFunc {
 		}
 		record.Status = c.Writer.Status()
 		record.Latency = time.Since(now)
-		if err := global.GVA_DB.Create(&record).Error; err != nil {
+		if global.GVA_DB == nil {
+			if global.GVA_LOG != nil {
+				global.GVA_LOG.Error("operation audit unavailable: database is not initialized")
+			}
+			return
+		}
+		if err := global.GVA_DB.Create(&record).Error; err != nil && global.GVA_LOG != nil {
 			global.GVA_LOG.Error("create operation record error:", zap.Error(err))
 		}
 	}

@@ -124,11 +124,16 @@ service.interceptors.request.use(
       config.timeout = DEFAULT_REQUEST_TIMEOUT
     }
 
-    if (!config.donNotShowLoading) {
+    if (!config.donNotShowLoading && !config.publicRequest) {
       showLoading(config.loadingOption)
     }
 
     config.baseURL = config.baseURL || import.meta.env.VITE_BASE_API
+
+    if (config.publicRequest) {
+      config.withCredentials = false
+      return config
+    }
 
     const userStore = useUserStore()
     const userInfo = userStore.userInfo as { ID?: string | number }
@@ -157,6 +162,9 @@ const getErrorMessage = (error: AxiosError<ApiResponse<unknown>>) =>
 
 service.interceptors.response.use(
   (response) => {
+    if (response.config.publicRequest) {
+      return response.data
+    }
     const userStore = useUserStore()
 
     if (!response.config.donNotShowLoading) {
@@ -187,6 +195,9 @@ service.interceptors.response.use(
     return response.data.msg ? response.data : response
   },
   (error: AxiosError<ApiResponse<unknown>>) => {
+    if (error.config?.publicRequest) {
+      return Promise.reject(error)
+    }
     if (!error.config?.donNotShowLoading) {
       closeLoading(error.config?.loadingOption)
     }

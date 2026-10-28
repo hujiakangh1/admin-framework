@@ -8,7 +8,7 @@ import (
 )
 
 type SaveArticleReq struct {
-	ID              uint   `json:"id" form:"id"`
+	ID              uint   `json:"id" form:"id" swaggerignore:"true"`
 	Title           string `json:"title" form:"title"`
 	Slug            string `json:"slug" form:"slug"`
 	Summary         string `json:"summary" form:"summary"`
@@ -19,7 +19,7 @@ type SaveArticleReq struct {
 }
 
 type SaveCaseStudyReq struct {
-	ID                      uint     `json:"id" form:"id"`
+	ID                      uint     `json:"id" form:"id" swaggerignore:"true"`
 	Title                   string   `json:"title" form:"title"`
 	Slug                    string   `json:"slug" form:"slug"`
 	Scenario                string   `json:"scenario" form:"scenario"`

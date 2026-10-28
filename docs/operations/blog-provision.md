@@ -1,115 +1,108 @@
-# Blog 部署初始化
+# 博客内容管理部署与使用
 
-## 适用范围
+博客与现有管理后台共享一个 Vue 应用和 Go API。公开入口为 `/`，后台入口为 `/admin`。后台的「个人品牌站」包含文章管理、案例管理、站点资料。
 
-本流程为已部署环境安全创建 Blog 表、管理端 API 元数据、菜单、权限策略和站点资料单例。命令不接受数据库凭据；只使用部署环境已批准的配置与环境变量。
+## 已有数据库的升级
 
-## 发布步骤
+1. 按现有运维流程备份数据库；备份不放入 Git。
+2. 部署兼容的后端代码。使用部署环境已有的配置及环境变量，不把凭据写在命令中。
+3. 在 `server/` 运行以下命令，创建博客表，并为已有角色 888 补齐博客菜单及权限：
 
-1. 使用组织现有运维流程备份当前数据库。不要将备份文件放入 Git。
-2. 先部署兼容的后端代码；在路由和 API 冒烟测试通过前，不要发布前端。
-3. 当 `DisableAutoMigrate=true` 时，在 `server/` 目录并使用已批准的部署配置环境执行：
-
-   ```bash
+   ```sh
    go run ./cmd/blog-provision --migrate --provision --authority=888 --apply
    ```
 
-4. 当干净安装启用自动迁移时，普通启动会创建 Blog 表；执行以下命令只补充元数据、菜单和策略：
+   已启用自动迁移、表结构已存在时可仅运行：
 
-   ```bash
+   ```sh
    go run ./cmd/blog-provision --provision --authority=888 --apply
    ```
 
-5. 以权限组 `888` 登录，确认三个 Blog 子菜单、一个 Blog 私有 `GET` 接口可用，且预先存在的非 Blog 菜单和策略未丢失。
-6. 匿名验证 `GET /public/site-profile` 和一个已发布详情；再确认草稿详情返回统一的公开未找到响应。
+   可用 `-c <配置文件>` 选择已有部署配置。不传 `--apply` 时只显示准备执行的动作，不连接数据库。`--help` 也不访问数据库。角色必须已存在；非 888 角色需显式指定 `--authority`。
+4. 重启 API 服务，加载持久化后的 Casbin 策略。维护命令是独立进程，不修改正在运行的服务内存。
+5. 使用目标角色登录，检查三个博客菜单、已有的非博客菜单，以及一个私有博客 GET 接口。初始化可重复执行，仅补充博客相关 API、菜单、目标角色关联和精确策略，不替换角色原有权限。
+6. 检查匿名 `GET /public/site-profile`，以及一篇已发布文章的详情。草稿详情必须返回 `{ "code": 7, "data": {}, "msg": "内容不存在" }`。
+7. 发布前端产物。Nginx 的 SPA 回退需保留 `try_files $uri $uri/ /index.html;`，确保公开详情和后台深层链接可直接访问、刷新。
 
-## 命令保护
+全新安装会通过既有初始化器加入博客菜单、API 和角色 888 策略；自动迁移会创建四张博客表。仍可重复运行维护命令检查并补齐相关数据。
 
-命令必须带 `--apply` 才会改变数据库。省略该参数时，命令只输出计划动作并以非零状态退出。`--migrate` 与 `--provision` 可单独或组合使用；默认权限组是 `888`，其他权限组会在输出中明确标识。
+回滚应用时按既有发布流程回退代码，不自动删除博客表、内容或整组权限。任何清理必须另行核对精确记录。
 
-## Public UI acceptance
+本次开发未连接现有业务数据库、运行在线初始化或发布任何内容。
 
-Vue Test Utils is not available in the existing frontend dependencies, so public
-portal verification is performed with the browser acceptance scenarios below
-alongside the existing unit, typecheck, lint, and production-build commands.
+## 编辑与发布
 
-1. Open `/` at desktop width and confirm the public header, solution-system
-   hero, capability section (when configured), selected public cases, latest
-   public articles, and public-only contact channels render without admin
-   navigation or private content.
-2. Open `/articles` and `/cases`; confirm empty, network-error retry, and
-   paginated loading states are professional and do not expose raw errors.
-3. Open published article and case slugs. Confirm article Markdown renders,
-   the generated table of contents links to headings, case headings are
-   `业务痛点`, `解决方案`, `技术实现`, and `成果`, and technology tags are text.
-4. Request missing or unpublished public detail slugs. Confirm the uniform
-   public response redirects to the public 404 and that its home, article, and
-   case links work.
-5. At 375px, confirm the menu button changes `aria-expanded`, navigation can
-   be opened and closed, cards stack into one column, and each public contact
-   option remains visible. Enable reduced motion to confirm no essential
-   interaction depends on animation.
+- 文章：新建草稿，填写标题、Slug、摘要和 Markdown 正文；通过「安全预览」检查渲染，保存后从列表单独发布。支持封面、精选、SEO 描述、下线和删除。
+- 案例：填写标题、Slug、行业/场景、背景与痛点、解决方案和成果指标；技术实现、技术栈、封面、排序、精选均可维护。「结构化预览」检查展示顺序。
+- 保存新内容不会自动发布。已发布内容的保存会立即更新公开内容；需要私下编辑时先下线。
+- 发布时间用于显示和排序，确认发布后立即公开，并非预约发布。下线保留历史发布时间，重新发布可指定新时间。
+- Slug 为 2–120 位小写字母、数字及中划线，文章与案例全局唯一。首次发布后锁定，软删除后仍保留链接占用，防止旧链接指向另一份内容。
+- 站点资料保存后立即更新。联系渠道默认不公开，只有勾选「允许在公开网站展示」的渠道才返回给访客。
+- 图片使用已登录媒体库选择或上传。只接受现有媒体库中的常见栅格图片；兼容本地相对路径和已有对象存储 URL。不开放访客上传，也不允许 Markdown 内嵌图片、SVG、脚本或危险链接。
+- 首发文章、个人介绍及 3–5 个案例需要管理员提供真实且经脱敏的内容；代码不自动填入客户资料或虚构成果。
 
-## Task 10 release-validation record
+## 验证命令
 
-**Recorded:** 2026-10-25 (local development worktree; no deployment or
-production data used)
+后端：
 
-### Tool versions
+```sh
+cd server
+go test ./service/blog ./router/blog ./cmd/blog-provision -count=1
+go test ./...
+go run ./cmd/blog-provision --help
+```
 
-- Go: `go1.26.5 windows/amd64`
-- Node.js: `v26.4.0`
-- npm: `11.17.0`
-- Vite reported by the production build: `v6.4.2`
-- `swag`: unavailable (`swag: command not found`)
+前端：
 
-### Automated validation
+```sh
+cd web
+pnpm install --frozen-lockfile
+npm run test:unit
+npm run typecheck
+npm run lint
+npm run build
+```
 
-| Command | Result | Notes |
-| --- | --- | --- |
-| `server/: swag init` | Not run successfully | The `swag` executable was not installed or on `PATH`; no Swagger files were manufactured or staged. |
-| `server/: go fmt ./...` | Exit 0 | Required formatter command was executed. Any broad formatter-only output is excluded from this release-documentation change. |
-| `server/: go test ./...` | Exit 1 | Blog API, router, service, model, initialize, and provisioner packages passed. Pre-existing `server/utils/ast` fixture failure: `server/plugin/gva/gen/main.go` is missing, then `TestPluginGenModel_Injection` dereferences a nil AST. |
-| `server/: go test ./api/v1/blog ./router/blog ./service/blog ./model/blog ./initialize ./cmd/blog-provision` | Pass | Focused Blog backend validation passed. |
-| `web/: npm run test:unit` | Pass | 4 files and 21 tests passed. |
-| `web/: npm run typecheck` | Pass | `vue-tsc --noEmit` completed successfully. |
-| `web/: npm run lint` | Pass with warnings | Exit 0; 20 existing warnings and no errors, all outside Blog paths. |
-| `web/: npm run build` | Pass with warnings | Production build completed. Existing chunk-size warnings remain for bundles above 500 kB; `web/dist/` is ignored and was not staged. |
+使用现有 `pnpm-lock.yaml`，本次只增加 DOMPurify、Vitest、jsdom 及其依赖；不引入第二种锁文件。
 
-### Swagger review result
+Swagger：本机未安装独立 `swag` 可执行文件，已用同版本工具验证生成：
 
-Swagger regeneration could not be performed because `swag` was unavailable.
-Consequently, no generated Swagger output was reviewed, modified, or staged.
-A future environment with the approved `swag` tool must regenerate from
-`server/` and review that public Blog endpoints are GET-only, private Blog
-writes are not documented as public, response descriptions match routes, and
-no configuration values occur in generated documentation.
+```sh
+cd server
+go run github.com/swaggo/swag/cmd/swag@v1.16.4 init
+```
 
-### Manual release acceptance status
+## 浏览器验收
 
-Not executed. This worktree has no running deployed application, clean browser
-session, authenticated authority-888 account, known published/draft/offline/
-deleted slugs, safely provisioned non-production database, or approval to seed
-such content. The following required manual checks remain pending and must be
-performed only in an approved non-production environment:
+`web/tests/blog-browser.cjs` 在本机临时端口提供已构建的静态产物，使用合成数据拦截 API，不连接业务数据库。需环境中已有 Playwright 和 Chromium；可通过 `BLOG_PLAYWRIGHT` 指向已有模块、`BLOG_BROWSER_EXECUTABLE` 选择已有 Chromium 浏览器，然后运行 `node web/tests/blog-browser.cjs`。可选 `BLOG_SCREENSHOT_DIR` 保存验收截图。
 
-1. Anonymous direct-load/refresh of `/`, `/articles`, known published article
-   and case slugs, `/cases`, and `/about`, including no login redirect or
-   dynamic menu bootstrap.
-2. Uniform public 404/API envelope verification for draft, offline, deleted,
-   and missing detail slugs.
-3. Browser inspection of hostile Markdown vectors and valid Markdown rendering.
-4. Authority-888 draft/edit/profile-preview/publish/offline lifecycle and
-   immediate public visibility changes.
-5. Operation-record redaction, Blog-policy-denied user behavior, and
-   preservation of unrelated role menus.
-6. Responsive public UI inspection at 375px and desktop widths, including
-   navigation, CTA, cards, TOC, code scrolling, contact panel, and
-   empty/error/404 states.
-7. A second idempotent provisioner run against an approved non-production
-   database, confirming one Blog policy per route and one menu association per
-   Blog menu while retaining unrelated metadata.
+脚本覆盖：
 
-## 回滚
+- 桌面首页和 375px 移动导航、无封面占位、无横向溢出。
+- 匿名公开浏览不触发用户信息或动态菜单请求，公开请求不携带管理令牌。
+- 安全 Markdown、表格、高亮、目录、统一不存在页面，以及网络失败后重试。
+- 匿名 `/admin` 跳转登录；已登录 `/admin` 进入授权首页；直接刷新后台案例和资料链接。
+- 文章草稿、安全预览、显式发布、下线；案例草稿保存；联系渠道预览过滤。
 
-如需回滚，按既有发布流程常规回滚应用代码。不要自动删除 Blog 表，也不要广泛删除策略；仅可通过独立、审批通过且明确核验 Blog 记录的迁移移除数据。
+发布前还需在部署环境确认真实登录、Casbin 授权、媒体上传和以下流程：
+
+1. 新建文章及案例草稿，匿名窗口查不到它们。
+2. 发布后公开可见，下线和删除后与缺失内容使用相同的公开不存在响应。
+3. 检查审计记录的请求和响应正文均为 `[敏感内容不记录]`。
+4. 使用未分配博客权限的角色，确认菜单与 API 均受权限控制，原有非博客权限仍保留。
+5. 重复运行初始化后没有重复菜单、关联或策略。
+6. 在桌面和移动设备检查真实内容、图片、二维码、导航、代码横向滚动和外链。
+
+## 本次验证记录
+
+PR !11 冲突解决保留 master 的 TypeScript 路由、严格 ID/发布参数处理、并发 Slug/单例保护、可信上传来源、审计脱敏和原有回归测试；接入本分支的门户/管理界面、匿名请求隔离及跨数据库大文本类型。发布后的内容保存继续校验必填字段，未授权上传记录不能用作封面、头像、品牌标志或二维码。
+
+2026-10-28 合并结果验证：前端 37 项单测、类型检查、lint（0 错误，20 条已有警告）、生产构建及桌面/375px 浏览器验收通过。博客、集成接口、审计、媒体和初始化回归通过；修复了合并中发现的无数据库审计空指针。全量 Go 测试仍保留下面列明的已有 AST 测试文件缺失失败。
+
+2026-10-26 已验证：博客 API、发布服务、Slug、联系方式隐私、初始化幂等、命令保护、接口错误脱敏及 Swagger 三种格式一致性测试通过；前端 8 项单测、类型检查、生产构建和浏览器验收通过。lint 保留仓库已有警告。
+
+独立代码审查发现的跨数据库长文本类型问题已修复。博客大文本和 JSON 字符串按数据库方言生成 MySQL `longtext`、PostgreSQL/SQLite `text`、SQL Server `nvarchar(max)`、Oracle `clob`；离线使用真实 GORM 方言迁移器核对生成类型，SQLite 服务测试验证实际存取。此检查不代表已连接各真实数据库执行部署迁移。
+
+完整后端测试已有基线故障：`utils/ast/TestPluginGenModel_Injection` 依赖不存在的 `server/plugin/gva/gen/main.go`，随后发生空指针异常。其他包通过。该生成器测试不属于博客改动。
+
+冲突解决后，Swagger 按当前博客与金蝶/领星接口注解重新生成；测试核对 JSON、YAML、运行时文档一致，并检查实际注册路由及鉴权声明。生成文档单独提交，避免与手工冲突解决混在一起。

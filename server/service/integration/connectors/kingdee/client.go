@@ -1,29 +1,80 @@
 package kingdee
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
 )
 
 type HTTPClient struct {
-	config     integrationModel.KingdeeLingxingConfig
-	httpClient *http.Client
+	config      integrationModel.KingdeeLingxingConfig
+	httpClient  *http.Client
+	credentials transport.Credentials
 }
 
-func NewHTTPClient(config integrationModel.KingdeeLingxingConfig, httpClient *http.Client) *HTTPClient {
+func NewHTTPClient(config integrationModel.KingdeeLingxingConfig, httpClient *http.Client, credentials ...transport.Credentials) *HTTPClient {
 	if httpClient == nil {
 		httpClient = &http.Client{Timeout: 30 * time.Second}
 	}
-	return &HTTPClient{config: config, httpClient: httpClient}
+	client := &HTTPClient{config: config, httpClient: httpClient}
+	if len(credentials) > 0 {
+		client.credentials = credentials[0]
+	}
+	return client
 }
 
 func (c *HTTPClient) TestConnection(ctx context.Context) error {
-	if c.config.BaseURL == "" {
-		return errors.New("kingdee base url is required")
+	options, err := transport.ParseOptions("kingdee", c.config.ExtraConfigJSON)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(c.config.AccountID) == "" || strings.TrimSpace(c.credentials.Username) == "" {
+		return errors.New("configuration_error: kingdee accountId and username are required")
+	}
+	mode := options.AuthMode
+	if mode == "" {
+		mode = "password"
+		if c.config.AppKey != "" {
+			mode = "app"
+		}
+	}
+	payload := map[string]any{"acctID": c.config.AccountID, "username": c.credentials.Username, "lcid": options.LCID}
+	endpoint := "Kingdee.BOS.WebApi.ServicesStub.AuthService."
+	if mode == "app" {
+		if strings.TrimSpace(c.config.AppKey) == "" || c.credentials.AppSecret == "" {
+			return errors.New("configuration_error: kingdee appKey and appSecret are required for app authentication")
+		}
+		endpoint += "LoginByAppSecret.common.kdsvc"
+		payload["appid"], payload["appsecret"] = c.config.AppKey, c.credentials.AppSecret
+	} else {
+		if c.credentials.Password == "" {
+			return errors.New("configuration_error: kingdee password is required")
+		}
+		endpoint += "ValidateUser.common.kdsvc"
+		payload["password"] = c.credentials.Password
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return errors.New("configuration_error: could not encode kingdee credentials")
+	}
+	data, err := transport.Post(ctx, c.httpClient, c.config.BaseURL, endpoint, "application/json", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	var result struct{ LoginResultType *int }
+	if json.Unmarshal(data, &result) != nil || result.LoginResultType == nil {
+		return errors.New("invalid_response: kingdee did not return a login result")
+	}
+	if *result.LoginResultType != 1 {
+		return fmt.Errorf("auth_failed: kingdee login rejected (result %d); check account, credentials and third-party authorization", *result.LoginResultType)
 	}
 	return nil
 }

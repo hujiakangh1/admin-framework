@@ -85,6 +85,12 @@ func NewProvisioner(db *gorm.DB, authorityID uint) *Provisioner {
 	}
 }
 
+// SetPolicyReloader allows maintenance commands to avoid refreshing a serving
+// enforcer in their separate process. The API process reloads on restart.
+func (p *Provisioner) SetPolicyReloader(reload func() error) {
+	p.reloadCasbin = reload
+}
+
 // Migrate creates or updates only Blog-owned tables.
 func (p *Provisioner) Migrate(ctx context.Context) error {
 	if p.db == nil {

@@ -27,6 +27,7 @@ describe('public route boundary', () => {
   it('has a protected layout fallback before the public catch-all', () => {
     expect(routeByPath('/layout/private-page').name).toBe('AdminLayoutFallback')
     expect(routeByPath('/unknown-page').name).toBe('PublicNotFound')
+    expect(routeByPath('/layout/404').name).toBe('AdminNotFound')
   })
 
   it('allows anonymous public navigation without initializing private stores', async () => {
