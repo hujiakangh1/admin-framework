@@ -2286,27 +2286,38 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
+                "produces": [
+                    "application/json"
+                ],
                 "tags": [
                     "Blog"
                 ],
-                "summary": "获取文章管理列表",
+                "summary": "分页查询文章",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页数量",
+                        "name": "pageSize",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "发布状态",
+                        "name": "status",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/response.PageResult"
-                                        }
-                                    }
-                                }
-                            ]
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2320,13 +2331,16 @@ const docTemplate = `{
                 "consumes": [
                     "application/json"
                 ],
+                "produces": [
+                    "application/json"
+                ],
                 "tags": [
                     "Blog"
                 ],
-                "summary": "创建文章草稿",
+                "summary": "创建文章",
                 "parameters": [
                     {
-                        "description": "文章草稿",
+                        "description": "文章",
                         "name": "data",
                         "in": "body",
                         "required": true,
@@ -2339,19 +2353,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/response.AdminArticle"
-                                        }
-                                    }
-                                }
-                            ]
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2364,14 +2366,17 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
+                "produces": [
+                    "application/json"
+                ],
                 "tags": [
                     "Blog"
                 ],
-                "summary": "获取文章管理详情",
+                "summary": "查询文章详情",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "文章 ID",
+                        "description": "文章ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -2381,19 +2386,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/response.AdminArticle"
-                                        }
-                                    }
-                                }
-                            ]
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2407,20 +2400,23 @@ const docTemplate = `{
                 "consumes": [
                     "application/json"
                 ],
+                "produces": [
+                    "application/json"
+                ],
                 "tags": [
                     "Blog"
                 ],
-                "summary": "更新文章内容",
+                "summary": "更新文章",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "文章 ID",
+                        "description": "文章ID",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
-                        "description": "文章内容",
+                        "description": "文章",
                         "name": "data",
                         "in": "body",
                         "required": true,
@@ -2433,19 +2429,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/response.AdminArticle"
-                                        }
-                                    }
-                                }
-                            ]
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2456,6 +2440,9 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
+                "produces": [
+                    "application/json"
+                ],
                 "tags": [
                     "Blog"
                 ],
@@ -2463,7 +2450,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "文章 ID",
+                        "description": "文章ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -2486,6 +2473,9 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
+                "produces": [
+                    "application/json"
+                ],
                 "tags": [
                     "Blog"
                 ],
@@ -2493,7 +2483,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "文章 ID",
+                        "description": "文章ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -2519,6 +2509,9 @@ const docTemplate = `{
                 "consumes": [
                     "application/json"
                 ],
+                "produces": [
+                    "application/json"
+                ],
                 "tags": [
                     "Blog"
                 ],
@@ -2526,13 +2519,13 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "文章 ID",
+                        "description": "文章ID",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
-                        "description": "可选发布时间",
+                        "description": "发布时间",
                         "name": "data",
                         "in": "body",
                         "schema": {
@@ -2557,27 +2550,38 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
+                "produces": [
+                    "application/json"
+                ],
                 "tags": [
                     "Blog"
                 ],
-                "summary": "获取案例管理列表",
+                "summary": "分页查询案例",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页数量",
+                        "name": "pageSize",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "发布状态",
+                        "name": "status",
+                        "in": "query"
+                    }
+                ],
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/response.PageResult"
-                                        }
-                                    }
-                                }
-                            ]
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2591,13 +2595,16 @@ const docTemplate = `{
                 "consumes": [
                     "application/json"
                 ],
+                "produces": [
+                    "application/json"
+                ],
                 "tags": [
                     "Blog"
                 ],
-                "summary": "创建案例草稿",
+                "summary": "创建案例",
                 "parameters": [
                     {
-                        "description": "案例草稿",
+                        "description": "案例",
                         "name": "data",
                         "in": "body",
                         "required": true,
@@ -2610,19 +2617,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/response.AdminCaseStudy"
-                                        }
-                                    }
-                                }
-                            ]
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2635,14 +2630,17 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
+                "produces": [
+                    "application/json"
+                ],
                 "tags": [
                     "Blog"
                 ],
-                "summary": "获取案例管理详情",
+                "summary": "查询案例详情",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "案例 ID",
+                        "description": "案例ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -2652,19 +2650,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/response.AdminCaseStudy"
-                                        }
-                                    }
-                                }
-                            ]
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2678,20 +2664,23 @@ const docTemplate = `{
                 "consumes": [
                     "application/json"
                 ],
+                "produces": [
+                    "application/json"
+                ],
                 "tags": [
                     "Blog"
                 ],
-                "summary": "更新案例内容、精选及排序",
+                "summary": "更新案例",
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "案例 ID",
+                        "description": "案例ID",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
-                        "description": "案例内容",
+                        "description": "案例",
                         "name": "data",
                         "in": "body",
                         "required": true,
@@ -2704,19 +2693,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/response.AdminCaseStudy"
-                                        }
-                                    }
-                                }
-                            ]
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2727,6 +2704,9 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
+                "produces": [
+                    "application/json"
+                ],
                 "tags": [
                     "Blog"
                 ],
@@ -2734,7 +2714,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "案例 ID",
+                        "description": "案例ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -2757,6 +2737,9 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
+                "produces": [
+                    "application/json"
+                ],
                 "tags": [
                     "Blog"
                 ],
@@ -2764,7 +2747,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "案例 ID",
+                        "description": "案例ID",
                         "name": "id",
                         "in": "path",
                         "required": true
@@ -2790,6 +2773,9 @@ const docTemplate = `{
                 "consumes": [
                     "application/json"
                 ],
+                "produces": [
+                    "application/json"
+                ],
                 "tags": [
                     "Blog"
                 ],
@@ -2797,13 +2783,13 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "integer",
-                        "description": "案例 ID",
+                        "description": "案例ID",
                         "name": "id",
                         "in": "path",
                         "required": true
                     },
                     {
-                        "description": "可选发布时间",
+                        "description": "发布时间",
                         "name": "data",
                         "in": "body",
                         "schema": {
@@ -2828,27 +2814,18 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
+                "produces": [
+                    "application/json"
+                ],
                 "tags": [
                     "Blog"
                 ],
-                "summary": "获取站点管理资料",
+                "summary": "获取站点资料",
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/response.AdminSiteProfile"
-                                        }
-                                    }
-                                }
-                            ]
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -2862,10 +2839,13 @@ const docTemplate = `{
                 "consumes": [
                     "application/json"
                 ],
+                "produces": [
+                    "application/json"
+                ],
                 "tags": [
                     "Blog"
                 ],
-                "summary": "更新站点资料",
+                "summary": "保存站点资料",
                 "parameters": [
                     {
                         "description": "站点资料",
@@ -2881,19 +2861,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/response.AdminSiteProfile"
-                                        }
-                                    }
-                                }
-                            ]
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -4269,6 +4237,836 @@ const docTemplate = `{
                 }
             }
         },
+        "/integration/kingdeeLingxing/config": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "KingdeeLingxing"
+                ],
+                "summary": "保存金蝶领星连接配置",
+                "parameters": [
+                    {
+                        "description": "连接配置",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.SaveConfigReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "保存连接配置",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.ConfigResponse"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "KingdeeLingxing"
+                ],
+                "summary": "保存金蝶领星连接配置",
+                "parameters": [
+                    {
+                        "description": "连接配置",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.SaveConfigReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "保存连接配置",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.ConfigResponse"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/kingdeeLingxing/config/setDefault": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "KingdeeLingxing"
+                ],
+                "summary": "设置默认金蝶领星连接配置",
+                "parameters": [
+                    {
+                        "description": "默认连接配置",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.SetDefaultConfigReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "设置默认连接配置",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/kingdeeLingxing/config/testConnection": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "KingdeeLingxing"
+                ],
+                "summary": "测试金蝶领星连接配置",
+                "parameters": [
+                    {
+                        "description": "连接测试参数",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.TestConnectionReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "测试连接配置",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.ConnectionTestResponse"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/kingdeeLingxing/configList": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "KingdeeLingxing"
+                ],
+                "summary": "分页查询金蝶领星连接配置",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "关键字",
+                        "name": "keyword",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页大小",
+                        "name": "pageSize",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "name": "systemType",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "分页查询连接配置",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.PageResult"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/kingdeeLingxing/mapping": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "KingdeeLingxing"
+                ],
+                "summary": "保存金蝶领星基础资料映射",
+                "parameters": [
+                    {
+                        "description": "基础资料映射",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.SaveMappingReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "保存基础资料映射",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/kingdeeLingxing/mappingList": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "KingdeeLingxing"
+                ],
+                "summary": "分页查询金蝶领星基础资料映射",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "关键字",
+                        "name": "keyword",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "name": "mappingType",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页大小",
+                        "name": "pageSize",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "name": "profileId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "name": "sourceSystem",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "name": "targetSystem",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "分页查询基础资料映射",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.PageResult"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/kingdeeLingxing/sync/logList": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "KingdeeLingxing"
+                ],
+                "summary": "分页查询同步运行日志",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "关键字",
+                        "name": "keyword",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页大小",
+                        "name": "pageSize",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "name": "syncType",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "name": "triggerType",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "分页查询同步运行日志",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.PageResult"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/kingdeeLingxing/sync/material/run": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "KingdeeLingxing"
+                ],
+                "summary": "手动触发物料同步",
+                "parameters": [
+                    {
+                        "description": "手动同步参数",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.ManualSyncReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "手动触发物料同步",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.SyncRunResponse"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/kingdeeLingxing/sync/record": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "KingdeeLingxing"
+                ],
+                "summary": "查询同步记录详情",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "同步记录ID",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "查询同步记录详情",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/kingdeeLingxing/sync/recordList": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "KingdeeLingxing"
+                ],
+                "summary": "分页查询同步记录",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "关键字",
+                        "name": "keyword",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "name": "lastErrorCode",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页大小",
+                        "name": "pageSize",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "name": "sourceBizNo",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "name": "status",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "name": "syncType",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "name": "targetBizNo",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "分页查询同步记录",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.PageResult"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/kingdeeLingxing/sync/retry": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "KingdeeLingxing"
+                ],
+                "summary": "手动触发失败记录重试",
+                "parameters": [
+                    {
+                        "description": "重试参数",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.RetrySyncReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "手动触发失败记录重试",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/kingdeeLingxing/sync/salesOrder/run": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "KingdeeLingxing"
+                ],
+                "summary": "手动触发销售订单同步",
+                "parameters": [
+                    {
+                        "description": "手动同步参数",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.ManualSyncReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "手动触发销售订单同步",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.SyncRunResponse"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/kingdeeLingxing/sync/warehouse/run": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "KingdeeLingxing"
+                ],
+                "summary": "手动触发仓库同步",
+                "parameters": [
+                    {
+                        "description": "手动同步参数",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.ManualSyncReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "手动触发仓库同步",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.SyncRunResponse"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/jwt/jsonInBlacklist": {
             "post": {
                 "security": [
@@ -4933,7 +5731,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "文章 slug",
+                        "description": "文章标识",
                         "name": "slug",
                         "in": "path",
                         "required": true
@@ -4943,19 +5741,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/response.PublicArticleDetail"
-                                        }
-                                    }
-                                }
-                            ]
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5024,7 +5810,7 @@ const docTemplate = `{
                 "parameters": [
                     {
                         "type": "string",
-                        "description": "案例 slug",
+                        "description": "案例标识",
                         "name": "slug",
                         "in": "path",
                         "required": true
@@ -5034,19 +5820,7 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/response.PublicCaseDetail"
-                                        }
-                                    }
-                                }
-                            ]
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -5054,27 +5828,18 @@ const docTemplate = `{
         },
         "/public/site-profile": {
             "get": {
+                "produces": [
+                    "application/json"
+                ],
                 "tags": [
                     "PublicBlog"
                 ],
-                "summary": "获取公开站点资料（仅已授权联系方式）",
+                "summary": "获取公开站点资料",
                 "responses": {
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/response.PublicSiteProfile"
-                                        }
-                                    }
-                                }
-                            ]
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -9898,6 +10663,18 @@ const docTemplate = `{
                     "description": "自动迁移数据库表结构，生产环境建议设为false，手动迁移",
                     "type": "boolean"
                 },
+                "enable-cors": {
+                    "description": "是否开启跨域",
+                    "type": "boolean"
+                },
+                "enable-initdb": {
+                    "description": "是否开启初始化数据库路由",
+                    "type": "boolean"
+                },
+                "enable-swagger": {
+                    "description": "是否开启Swagger",
+                    "type": "boolean"
+                },
                 "iplimit-count": {
                     "type": "integer"
                 },
@@ -10775,6 +11552,20 @@ const docTemplate = `{
                 }
             }
         },
+        "request.ManualSyncReq": {
+            "type": "object",
+            "properties": {
+                "endTime": {
+                    "type": "string"
+                },
+                "fullSync": {
+                    "type": "boolean"
+                },
+                "startTime": {
+                    "type": "string"
+                }
+            }
+        },
         "request.PageInfo": {
             "type": "object",
             "properties": {
@@ -10838,6 +11629,17 @@ const docTemplate = `{
                 "userName": {
                     "type": "string",
                     "example": "用户名"
+                }
+            }
+        },
+        "request.RetrySyncReq": {
+            "type": "object",
+            "properties": {
+                "recordId": {
+                    "type": "integer"
+                },
+                "runId": {
+                    "type": "string"
                 }
             }
         },
@@ -10907,6 +11709,94 @@ const docTemplate = `{
                     }
                 },
                 "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "request.SaveConfigReq": {
+            "type": "object",
+            "properties": {
+                "accountId": {
+                    "type": "string"
+                },
+                "appKey": {
+                    "type": "string"
+                },
+                "appSecret": {
+                    "type": "string"
+                },
+                "baseUrl": {
+                    "type": "string"
+                },
+                "extraConfigJson": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "isActive": {
+                    "type": "boolean"
+                },
+                "isDefault": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "password": {
+                    "type": "string"
+                },
+                "preserveSecrets": {
+                    "type": "boolean"
+                },
+                "remark": {
+                    "type": "string"
+                },
+                "systemType": {
+                    "type": "string"
+                },
+                "tenantId": {
+                    "type": "string"
+                },
+                "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "request.SaveMappingReq": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "isActive": {
+                    "type": "boolean"
+                },
+                "mappingType": {
+                    "type": "string"
+                },
+                "profileId": {
+                    "type": "string"
+                },
+                "remark": {
+                    "type": "string"
+                },
+                "sourceCode": {
+                    "type": "string"
+                },
+                "sourceName": {
+                    "type": "string"
+                },
+                "sourceSystem": {
+                    "type": "string"
+                },
+                "targetCode": {
+                    "type": "string"
+                },
+                "targetName": {
+                    "type": "string"
+                },
+                "targetSystem": {
                     "type": "string"
                 }
             }
@@ -11028,6 +11918,17 @@ const docTemplate = `{
                 }
             }
         },
+        "request.SetDefaultConfigReq": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "systemType": {
+                    "type": "string"
+                }
+            }
+        },
         "request.SetMenuAuthorities": {
             "type": "object",
             "properties": {
@@ -11143,6 +12044,17 @@ const docTemplate = `{
                 }
             }
         },
+        "request.TestConnectionReq": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "systemType": {
+                    "type": "string"
+                }
+            }
+        },
         "request.VersionInfo": {
             "type": "object",
             "required": [
@@ -11168,156 +12080,67 @@ const docTemplate = `{
                 }
             }
         },
-        "response.AdminArticle": {
+        "response.ConfigResponse": {
             "type": "object",
             "properties": {
-                "contentMarkdown": {
+                "accountId": {
                     "type": "string"
                 },
-                "coverImageUrl": {
+                "appKey": {
+                    "type": "string"
+                },
+                "appSecret": {
+                    "type": "string"
+                },
+                "baseUrl": {
                     "type": "string"
                 },
                 "createdAt": {
                     "type": "string"
                 },
-                "featured": {
-                    "type": "boolean"
+                "extraConfigJson": {
+                    "type": "string"
                 },
                 "id": {
                     "type": "integer"
                 },
-                "publishedAt": {
+                "isActive": {
+                    "type": "boolean"
+                },
+                "isDefault": {
+                    "type": "boolean"
+                },
+                "name": {
                     "type": "string"
                 },
-                "seoDescription": {
+                "password": {
                     "type": "string"
                 },
-                "slug": {
+                "remark": {
                     "type": "string"
                 },
-                "status": {
+                "systemType": {
                     "type": "string"
                 },
-                "summary": {
-                    "type": "string"
-                },
-                "title": {
+                "tenantId": {
                     "type": "string"
                 },
                 "updatedAt": {
+                    "type": "string"
+                },
+                "username": {
                     "type": "string"
                 }
             }
         },
-        "response.AdminCaseStudy": {
+        "response.ConnectionTestResponse": {
             "type": "object",
             "properties": {
-                "coverImageUrl": {
+                "message": {
                     "type": "string"
                 },
-                "createdAt": {
-                    "type": "string"
-                },
-                "featured": {
+                "ok": {
                     "type": "boolean"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "painPoints": {
-                    "type": "string"
-                },
-                "publishedAt": {
-                    "type": "string"
-                },
-                "resultMetrics": {
-                    "type": "string"
-                },
-                "resultSummary": {
-                    "type": "string"
-                },
-                "scenario": {
-                    "type": "string"
-                },
-                "slug": {
-                    "type": "string"
-                },
-                "solution": {
-                    "type": "string"
-                },
-                "sortOrder": {
-                    "type": "integer"
-                },
-                "status": {
-                    "type": "string"
-                },
-                "technicalImplementation": {
-                    "type": "string"
-                },
-                "technologyStack": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "title": {
-                    "type": "string"
-                },
-                "updatedAt": {
-                    "type": "string"
-                }
-            }
-        },
-        "response.AdminSiteProfile": {
-            "type": "object",
-            "properties": {
-                "avatarUrl": {
-                    "type": "string"
-                },
-                "biography": {
-                    "type": "string"
-                },
-                "brandLogoUrl": {
-                    "type": "string"
-                },
-                "brandName": {
-                    "type": "string"
-                },
-                "capabilities": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "collaborationApproach": {
-                    "type": "string"
-                },
-                "contactChannels": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/blog.ContactChannel"
-                    }
-                },
-                "createdAt": {
-                    "type": "string"
-                },
-                "heroSummary": {
-                    "type": "string"
-                },
-                "heroTitle": {
-                    "type": "string"
-                },
-                "id": {
-                    "type": "integer"
-                },
-                "professionalFocus": {
-                    "type": "string"
-                },
-                "roleDescription": {
-                    "type": "string"
-                },
-                "updatedAt": {
-                    "type": "string"
                 }
             }
         },
@@ -11440,123 +12263,6 @@ const docTemplate = `{
                 }
             }
         },
-        "response.PublicArticleDetail": {
-            "type": "object",
-            "properties": {
-                "contentMarkdown": {
-                    "type": "string"
-                },
-                "coverImageUrl": {
-                    "type": "string"
-                },
-                "featured": {
-                    "type": "boolean"
-                },
-                "publishedAt": {
-                    "type": "string"
-                },
-                "seoDescription": {
-                    "type": "string"
-                },
-                "slug": {
-                    "type": "string"
-                },
-                "summary": {
-                    "type": "string"
-                },
-                "title": {
-                    "type": "string"
-                }
-            }
-        },
-        "response.PublicCaseDetail": {
-            "type": "object",
-            "properties": {
-                "coverImageUrl": {
-                    "type": "string"
-                },
-                "featured": {
-                    "type": "boolean"
-                },
-                "painPoints": {
-                    "type": "string"
-                },
-                "publishedAt": {
-                    "type": "string"
-                },
-                "resultMetrics": {
-                    "type": "string"
-                },
-                "resultSummary": {
-                    "type": "string"
-                },
-                "scenario": {
-                    "type": "string"
-                },
-                "slug": {
-                    "type": "string"
-                },
-                "solution": {
-                    "type": "string"
-                },
-                "technicalImplementation": {
-                    "type": "string"
-                },
-                "technologyStack": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "title": {
-                    "type": "string"
-                }
-            }
-        },
-        "response.PublicSiteProfile": {
-            "type": "object",
-            "properties": {
-                "avatarUrl": {
-                    "type": "string"
-                },
-                "biography": {
-                    "type": "string"
-                },
-                "brandLogoUrl": {
-                    "type": "string"
-                },
-                "brandName": {
-                    "type": "string"
-                },
-                "capabilities": {
-                    "type": "array",
-                    "items": {
-                        "type": "string"
-                    }
-                },
-                "collaborationApproach": {
-                    "type": "string"
-                },
-                "contactChannels": {
-                    "type": "array",
-                    "items": {
-                        "$ref": "#/definitions/blog.ContactChannel"
-                    }
-                },
-                "heroSummary": {
-                    "type": "string"
-                },
-                "heroTitle": {
-                    "type": "string"
-                },
-                "professionalFocus": {
-                    "type": "string"
-                },
-                "roleDescription": {
-                    "type": "string"
-                }
-            }
-        },
         "response.Response": {
             "type": "object",
             "properties": {
@@ -11565,6 +12271,14 @@ const docTemplate = `{
                 },
                 "data": {},
                 "msg": {
+                    "type": "string"
+                }
+            }
+        },
+        "response.SyncRunResponse": {
+            "type": "object",
+            "properties": {
+                "runId": {
                     "type": "string"
                 }
             }
