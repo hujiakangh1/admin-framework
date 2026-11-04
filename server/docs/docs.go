@@ -2825,7 +2825,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/response.Response"
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.AdminSiteProfile"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -2861,7 +2873,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/response.Response"
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.AdminSiteProfile"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -5839,7 +5863,19 @@ const docTemplate = `{
                     "200": {
                         "description": "OK",
                         "schema": {
-                            "$ref": "#/definitions/response.Response"
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.PublicSiteProfile"
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -9721,6 +9757,38 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "blog.Certification": {
+            "type": "object",
+            "properties": {
+                "expiresOn": {
+                    "type": "string"
+                },
+                "featured": {
+                    "type": "boolean"
+                },
+                "imageUrl": {
+                    "type": "string"
+                },
+                "isPublic": {
+                    "type": "boolean"
+                },
+                "issuedOn": {
+                    "type": "string"
+                },
+                "issuer": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "sortOrder": {
+                    "type": "integer"
+                },
+                "verificationUrl": {
+                    "type": "string"
+                }
+            }
+        },
         "blog.ContactChannel": {
             "type": "object",
             "properties": {
@@ -11822,6 +11890,13 @@ const docTemplate = `{
                         "type": "string"
                     }
                 },
+                "certifications": {
+                    "description": "Omitted or null retains existing certifications; [] explicitly clears them.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/blog.Certification"
+                    }
+                },
                 "collaborationApproach": {
                     "type": "string"
                 },
@@ -12080,6 +12155,65 @@ const docTemplate = `{
                 }
             }
         },
+        "response.AdminSiteProfile": {
+            "type": "object",
+            "properties": {
+                "avatarUrl": {
+                    "type": "string"
+                },
+                "biography": {
+                    "type": "string"
+                },
+                "brandLogoUrl": {
+                    "type": "string"
+                },
+                "brandName": {
+                    "type": "string"
+                },
+                "capabilities": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "certifications": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/blog.Certification"
+                    }
+                },
+                "collaborationApproach": {
+                    "type": "string"
+                },
+                "contactChannels": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/blog.ContactChannel"
+                    }
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "heroSummary": {
+                    "type": "string"
+                },
+                "heroTitle": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "professionalFocus": {
+                    "type": "string"
+                },
+                "roleDescription": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
         "response.ConfigResponse": {
             "type": "object",
             "properties": {
@@ -12260,6 +12394,85 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/request.CasbinInfo"
                     }
+                }
+            }
+        },
+        "response.PublicCertification": {
+            "type": "object",
+            "properties": {
+                "expiresOn": {
+                    "type": "string"
+                },
+                "featured": {
+                    "type": "boolean"
+                },
+                "imageUrl": {
+                    "type": "string"
+                },
+                "issuedOn": {
+                    "type": "string"
+                },
+                "issuer": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "sortOrder": {
+                    "type": "integer"
+                },
+                "verificationUrl": {
+                    "type": "string"
+                }
+            }
+        },
+        "response.PublicSiteProfile": {
+            "type": "object",
+            "properties": {
+                "avatarUrl": {
+                    "type": "string"
+                },
+                "biography": {
+                    "type": "string"
+                },
+                "brandLogoUrl": {
+                    "type": "string"
+                },
+                "brandName": {
+                    "type": "string"
+                },
+                "capabilities": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "certifications": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/response.PublicCertification"
+                    }
+                },
+                "collaborationApproach": {
+                    "type": "string"
+                },
+                "contactChannels": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/blog.ContactChannel"
+                    }
+                },
+                "heroSummary": {
+                    "type": "string"
+                },
+                "heroTitle": {
+                    "type": "string"
+                },
+                "professionalFocus": {
+                    "type": "string"
+                },
+                "roleDescription": {
+                    "type": "string"
                 }
             }
         },

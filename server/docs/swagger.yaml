@@ -1,4 +1,25 @@
 definitions:
+  blog.Certification:
+    properties:
+      expiresOn:
+        type: string
+      featured:
+        type: boolean
+      imageUrl:
+        type: string
+      isPublic:
+        type: boolean
+      issuedOn:
+        type: string
+      issuer:
+        type: string
+      name:
+        type: string
+      sortOrder:
+        type: integer
+      verificationUrl:
+        type: string
+    type: object
   blog.ContactChannel:
     properties:
       isPublic:
@@ -1468,6 +1489,12 @@ definitions:
         items:
           type: string
         type: array
+      certifications:
+        description: Omitted or null retains existing certifications; [] explicitly
+          clears them.
+        items:
+          $ref: '#/definitions/blog.Certification'
+        type: array
       collaborationApproach:
         type: string
       contactChannels:
@@ -1647,6 +1674,45 @@ definitions:
     - code
     - name
     type: object
+  response.AdminSiteProfile:
+    properties:
+      avatarUrl:
+        type: string
+      biography:
+        type: string
+      brandLogoUrl:
+        type: string
+      brandName:
+        type: string
+      capabilities:
+        items:
+          type: string
+        type: array
+      certifications:
+        items:
+          $ref: '#/definitions/blog.Certification'
+        type: array
+      collaborationApproach:
+        type: string
+      contactChannels:
+        items:
+          $ref: '#/definitions/blog.ContactChannel'
+        type: array
+      createdAt:
+        type: string
+      heroSummary:
+        type: string
+      heroTitle:
+        type: string
+      id:
+        type: integer
+      professionalFocus:
+        type: string
+      roleDescription:
+        type: string
+      updatedAt:
+        type: string
+    type: object
   response.ConfigResponse:
     properties:
       accountId:
@@ -1766,6 +1832,58 @@ definitions:
         items:
           $ref: '#/definitions/request.CasbinInfo'
         type: array
+    type: object
+  response.PublicCertification:
+    properties:
+      expiresOn:
+        type: string
+      featured:
+        type: boolean
+      imageUrl:
+        type: string
+      issuedOn:
+        type: string
+      issuer:
+        type: string
+      name:
+        type: string
+      sortOrder:
+        type: integer
+      verificationUrl:
+        type: string
+    type: object
+  response.PublicSiteProfile:
+    properties:
+      avatarUrl:
+        type: string
+      biography:
+        type: string
+      brandLogoUrl:
+        type: string
+      brandName:
+        type: string
+      capabilities:
+        items:
+          type: string
+        type: array
+      certifications:
+        items:
+          $ref: '#/definitions/response.PublicCertification'
+        type: array
+      collaborationApproach:
+        type: string
+      contactChannels:
+        items:
+          $ref: '#/definitions/blog.ContactChannel'
+        type: array
+      heroSummary:
+        type: string
+      heroTitle:
+        type: string
+      professionalFocus:
+        type: string
+      roleDescription:
+        type: string
     type: object
   response.Response:
     properties:
@@ -4045,7 +4163,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/response.Response'
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.AdminSiteProfile'
+              type: object
       security:
       - ApiKeyAuth: []
       summary: 获取站点资料
@@ -4067,7 +4190,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/response.Response'
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.AdminSiteProfile'
+              type: object
       security:
       - ApiKeyAuth: []
       summary: 保存站点资料
@@ -5774,7 +5902,12 @@ paths:
         "200":
           description: OK
           schema:
-            $ref: '#/definitions/response.Response'
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.PublicSiteProfile'
+              type: object
       summary: 获取公开站点资料
       tags:
       - PublicBlog
