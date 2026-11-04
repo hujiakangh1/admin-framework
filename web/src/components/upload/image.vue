@@ -4,6 +4,7 @@
       :action="`${getBaseUrl()}/fileUploadAndDownload/upload`"
       :show-file-list="false"
       :on-success="handleImageSuccess"
+      :on-error="handleImageError"
       :before-upload="beforeImageUpload"
       :multiple="false"
       :data="{'classId': props.classId}"
@@ -21,8 +22,7 @@
   import { getBaseUrl } from '@/utils/format'
   import { Upload } from '@element-plus/icons-vue'
   import { useUserStore } from '@/pinia'
-  import type { ApiResponse } from '@/types/api'
-  import type { UploadFileResult } from '@/types/file'
+  import { getUploadedFile } from '@/utils/uploadResponse'
 
   defineOptions({
     name: 'UploadImage'
@@ -63,11 +63,16 @@
   }
 
   const handleImageSuccess: UploadProps['onSuccess'] = (response) => {
-    const res = response as ApiResponse<UploadFileResult>
-    const { data } = res
-    if (data.file) {
-      emit('on-success', data.file.url)
+    const result = getUploadedFile(response)
+    if (!result.ok) {
+      ElMessage.error(`上传失败：${result.message}`)
+      return
     }
+    emit('on-success', result.file.url)
+  }
+
+  const handleImageError: UploadProps['onError'] = () => {
+    ElMessage.error('上传失败，请检查网络后重试')
   }
 </script>
 

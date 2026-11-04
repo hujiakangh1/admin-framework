@@ -24,8 +24,7 @@
   import { getBaseUrl } from '@/utils/format'
   import { Upload } from '@element-plus/icons-vue'
   import { useUserStore } from '@/pinia'
-  import type { ApiResponse } from '@/types/api'
-  import type { UploadFileResult } from '@/types/file'
+  import { getUploadedFile } from '@/utils/uploadResponse'
 
   defineOptions({
     name: 'UploadCommon'
@@ -74,11 +73,13 @@
   }
 
   const uploadSuccess: UploadProps['onSuccess'] = (response) => {
-    const res = response as ApiResponse<UploadFileResult>
-    const { data } = res
-    if (data.file) {
-      emit('on-success', data.file.url)
+    const result = getUploadedFile(response)
+    if (!result.ok) {
+      ElMessage.error(`上传失败：${result.message}`)
+      fullscreenLoading.value = false
+      return
     }
+    emit('on-success', result.file.url)
   }
 
   const uploadError: UploadProps['onError'] = () => {

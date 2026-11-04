@@ -7,6 +7,7 @@
       :auto-upload="false"
       :data="{'classId': props.classId}"
       :on-success="handleImageSuccess"
+      :on-error="handleImageError"
       :on-change="handleFileChange"
       :headers="{'x-token': token}"
   >
@@ -96,8 +97,7 @@ import 'vue-cropper/dist/index.css'
 import { VueCropper } from 'vue-cropper'
 import { getBaseUrl } from '@/utils/format'
 import { useUserStore } from '@/pinia'
-import type { ApiResponse } from '@/types/api'
-import type { UploadFileResult } from '@/types/file'
+import { getUploadedFile } from '@/utils/uploadResponse'
 
 defineOptions({
   name: 'CropperImage'
@@ -226,7 +226,12 @@ const handleRealTime = (data: CropPreview) => {
 // 上传处理
 const handleUpload = () => {
   uploading.value = true
-  cropperRef.value?.getCropBlob((blob: Blob) => {
+  if (!cropperRef.value) {
+    uploading.value = false
+    ElMessage.error('图片裁剪器尚未准备完成，请稍后重试')
+    return
+  }
+  cropperRef.value.getCropBlob((blob: Blob) => {
     try {
       const file = Object.assign(
         new File([blob], `${Date.now()}.jpg`, { type: 'image/jpeg' }),
@@ -244,17 +249,22 @@ const handleUpload = () => {
 }
 
 const handleImageSuccess: UploadProps['onSuccess'] = (response) => {
-  const res = response as ApiResponse<UploadFileResult>
-  const { data } = res
-  if (data.file) {
-    setTimeout(() => {
-      uploading.value = false
-      dialogVisible.value = false
-      previews.value = { w: 0, h: 0, url: '', img: {} }
-      ElMessage.success('上传成功')
-      emit('on-success', data.file.url)
-    }, 1000)
+  const result = getUploadedFile(response)
+  if (!result.ok) {
+    uploading.value = false
+    ElMessage.error(`上传失败：${result.message}`)
+    return
   }
+  uploading.value = false
+  dialogVisible.value = false
+  previews.value = { w: 0, h: 0, url: '', img: {} }
+  ElMessage.success('上传成功')
+  emit('on-success', result.file.url)
+}
+
+const handleImageError: UploadProps['onError'] = () => {
+  uploading.value = false
+  ElMessage.error('上传失败，请检查网络后重试')
 }
 
 </script>
