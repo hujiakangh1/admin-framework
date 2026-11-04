@@ -56,3 +56,24 @@ func TestReconciledSwaggerMatchesBlogAndIntegrationRoutes(t *testing.T) {
 		}
 	}
 }
+
+func TestCertificationSwaggerSeparatesPublicAndAdminFields(t *testing.T) {
+	data, err := os.ReadFile("../../docs/swagger.json")
+	require.NoError(t, err)
+	var doc struct {
+		Definitions map[string]struct {
+			Properties map[string]json.RawMessage `json:"properties"`
+		} `json:"definitions"`
+	}
+	require.NoError(t, json.Unmarshal(data, &doc))
+	public, found := doc.Definitions["response.PublicCertification"]
+	require.True(t, found, "public certification schema must be documented")
+	require.Contains(t, public.Properties, "verificationUrl")
+	require.NotContains(t, public.Properties, "isPublic")
+	admin, found := doc.Definitions["blog.Certification"]
+	require.True(t, found)
+	require.Contains(t, admin.Properties, "isPublic")
+	profile, found := doc.Definitions["response.PublicSiteProfile"]
+	require.True(t, found)
+	require.Contains(t, profile.Properties, "certifications")
+}

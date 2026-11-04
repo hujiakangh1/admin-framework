@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { onMounted, ref } from 'vue'
+  import { computed, onMounted, ref } from 'vue'
   import { getPublicArticles, getPublicCases } from '@/api/blog/public'
   import { usePublicProfile } from '@/composables/usePublicProfile'
   import type { PublicArticleSummary, PublicCaseSummary } from '@/types/blog'
@@ -7,12 +7,17 @@
   import CaseCard from '@/components/public/CaseCard.vue'
   import ContactPanel from '@/components/public/ContactPanel.vue'
   import ContentState from '@/components/public/ContentState.vue'
+  import CertificationGallery from '@/components/public/CertificationGallery.vue'
+  import { featuredCertifications } from '@/utils/certifications'
   const { profile, error: profileError, load: loadProfile } = usePublicProfile()
   const articles = ref<PublicArticleSummary[]>([])
   const cases = ref<PublicCaseSummary[]>([])
   const articleError = ref(false)
   const caseError = ref(false)
   const loading = ref(true)
+  const certifications = computed(() =>
+    featuredCertifications(profile.value?.certifications)
+  )
   async function load() {
     if (!loading.value) loading.value = true
     articleError.value = false
@@ -103,6 +108,18 @@
         <span aria-hidden="true">↗</span>
       </article>
     </div>
+  </section>
+  <section v-if="certifications.length" class="public-section">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">PROFESSIONAL CERTIFICATIONS</p>
+        <h2>专业认证</h2>
+      </div>
+      <RouterLink to="/certifications" class="text-link"
+        >查看全部认证 ↗</RouterLink
+      >
+    </div>
+    <CertificationGallery :items="certifications" />
   </section>
   <section class="public-section">
     <div class="section-heading">

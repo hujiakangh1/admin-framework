@@ -38,6 +38,8 @@
         <RouterLink to="/" exact-active-class="current">首页</RouterLink
         ><RouterLink to="/cases" active-class="current">项目案例</RouterLink
         ><RouterLink to="/articles" active-class="current">技术文章</RouterLink
+        ><RouterLink to="/certifications" active-class="current"
+          >认证资质</RouterLink
         ><RouterLink to="/about" active-class="current"
           >关于我 <span aria-hidden="true">↗</span></RouterLink
         >

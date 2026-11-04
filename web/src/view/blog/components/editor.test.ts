@@ -4,10 +4,28 @@ import {
   casePayload,
   missingArticleFields,
   missingCaseFields,
-  publicChannels
+  publicChannels,
+  profilePayload,
+  certificationPayload
 } from './editor'
 
 describe('editor payload and publishing rules', () => {
+  it('defaults certifications to private and clones saved profile data', () => {
+    const item = certificationPayload({ name: '金蝶云星空财务中级实施认证' })
+    expect(item.isPublic).toBe(false)
+    expect(item.featured).toBe(false)
+    const value = {
+      certifications: [item],
+      capabilities: ['ERP'],
+      contactChannels: []
+    }
+    const result = profilePayload(value)
+    result.certifications[0].name = 'edited'
+    result.capabilities.push('another')
+    expect(value.certifications[0].name).toBe('金蝶云星空财务中级实施认证')
+    expect(value.capabilities).toEqual(['ERP'])
+    expect(profilePayload().certifications).toEqual([])
+  })
   it('save never sends a publication state and strips server-controlled fields', () => {
     const draft = articlePayload({
       id: 1,

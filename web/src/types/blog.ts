@@ -39,6 +39,19 @@ export interface ContactChannel {
   value: string
   isPublic: boolean
 }
+export interface PublicCertification {
+  name: string
+  issuer: string
+  issuedOn: string
+  expiresOn: string
+  imageUrl: string
+  verificationUrl: string
+  sortOrder: number
+  featured: boolean
+}
+export interface Certification extends PublicCertification {
+  isPublic: boolean
+}
 export interface PublicSiteProfile {
   brandName: string
   roleDescription: string
@@ -51,6 +64,7 @@ export interface PublicSiteProfile {
   professionalFocus: string
   collaborationApproach: string
   contactChannels: ContactChannel[]
+  certifications: PublicCertification[]
 }
 export interface AdminArticle extends PublicArticleDetail {
   id: number
@@ -65,7 +79,9 @@ export interface AdminCaseStudy extends PublicCaseDetail {
   createdAt: string
   updatedAt: string
 }
-export interface AdminSiteProfile extends PublicSiteProfile {
+export interface AdminSiteProfile
+  extends Omit<PublicSiteProfile, 'certifications'> {
+  certifications: Certification[]
   id: 1
   createdAt: string
   updatedAt: string
@@ -74,7 +90,12 @@ export type SaveArticlePayload = Omit<PublicArticleDetail, 'publishedAt'>
 export type SaveCaseStudyPayload = Omit<PublicCaseDetail, 'publishedAt'> & {
   sortOrder: number
 }
-export type SaveSiteProfilePayload = PublicSiteProfile
+export type SaveSiteProfilePayload = Omit<
+  PublicSiteProfile,
+  'certifications'
+> & {
+  certifications: Certification[]
+}
 export interface PublishPayload {
   publishedAt?: string
 }

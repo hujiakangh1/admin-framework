@@ -3,6 +3,7 @@ package blog
 import (
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	blogReq "github.com/flipped-aurora/gin-vue-admin/server/model/blog/request"
+	_ "github.com/flipped-aurora/gin-vue-admin/server/model/blog/response" // Swagger schemas.
 	commonRes "github.com/flipped-aurora/gin-vue-admin/server/model/common/response"
 	blogService "github.com/flipped-aurora/gin-vue-admin/server/service/blog"
 	"github.com/gin-gonic/gin"
@@ -19,7 +20,7 @@ func (a *SiteProfileApi) service() *blogService.SiteProfileService {
 // @Tags Blog
 // @Security ApiKeyAuth
 // @Produce json
-// @Success 200 {object} commonRes.Response
+// @Success 200 {object} commonRes.Response{data=response.AdminSiteProfile}
 // @Router /blog/site-profile [get]
 func (a *SiteProfileApi) GetAdmin(c *gin.Context) {
 	result, err := a.service().GetAdmin()
@@ -37,7 +38,7 @@ func (a *SiteProfileApi) GetAdmin(c *gin.Context) {
 // @Accept json
 // @Produce json
 // @Param data body blogReq.SaveSiteProfileReq true "站点资料"
-// @Success 200 {object} commonRes.Response
+// @Success 200 {object} commonRes.Response{data=response.AdminSiteProfile}
 // @Router /blog/site-profile [put]
 func (a *SiteProfileApi) Save(c *gin.Context) {
 	var req blogReq.SaveSiteProfileReq
@@ -57,7 +58,7 @@ func (a *SiteProfileApi) Save(c *gin.Context) {
 // @Summary 获取公开站点资料
 // @Tags PublicBlog
 // @Produce json
-// @Success 200 {object} commonRes.Response
+// @Success 200 {object} commonRes.Response{data=response.PublicSiteProfile}
 // @Router /public/site-profile [get]
 func (a *SiteProfileApi) GetPublic(c *gin.Context) {
 	result, err := a.service().GetPublic()

@@ -15,7 +15,10 @@ async function load(force = false): Promise<void> {
     try {
       const response = await getPublicSiteProfile()
       if (response.code !== 0) throw new Error('profile unavailable')
-      profile.value = response.data
+      profile.value = {
+        ...response.data,
+        certifications: response.data.certifications ?? []
+      }
     } catch {
       error.value = true
     } finally {

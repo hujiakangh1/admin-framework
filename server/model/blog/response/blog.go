@@ -52,6 +52,18 @@ type PublicSiteProfile struct {
 	ProfessionalFocus     string                `json:"professionalFocus"`
 	CollaborationApproach string                `json:"collaborationApproach"`
 	ContactChannels       []blog.ContactChannel `json:"contactChannels"`
+	Certifications        []PublicCertification `json:"certifications"`
+}
+
+type PublicCertification struct {
+	Name            string `json:"name"`
+	Issuer          string `json:"issuer"`
+	IssuedOn        string `json:"issuedOn"`
+	ExpiresOn       string `json:"expiresOn"`
+	ImageURL        string `json:"imageUrl"`
+	VerificationURL string `json:"verificationUrl"`
+	SortOrder       int    `json:"sortOrder"`
+	Featured        bool   `json:"featured"`
 }
 
 type AdminArticle struct {
@@ -73,7 +85,8 @@ type AdminCaseStudy struct {
 
 type AdminSiteProfile struct {
 	PublicSiteProfile
-	ID        uint      `json:"id"`
-	CreatedAt time.Time `json:"createdAt"`
-	UpdatedAt time.Time `json:"updatedAt"`
+	Certifications []blog.Certification `json:"certifications"`
+	ID             uint                 `json:"id"`
+	CreatedAt      time.Time            `json:"createdAt"`
+	UpdatedAt      time.Time            `json:"updatedAt"`
 }

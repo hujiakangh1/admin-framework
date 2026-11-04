@@ -46,6 +46,8 @@ type SaveSiteProfileReq struct {
 	ProfessionalFocus     string                `json:"professionalFocus" form:"professionalFocus"`
 	CollaborationApproach string                `json:"collaborationApproach" form:"collaborationApproach"`
 	ContactChannels       []blog.ContactChannel `json:"contactChannels" form:"contactChannels"`
+	// Omitted or null retains existing certifications; [] explicitly clears them.
+	Certifications *[]blog.Certification `json:"certifications" form:"certifications"`
 }
 
 type PublishReq struct {

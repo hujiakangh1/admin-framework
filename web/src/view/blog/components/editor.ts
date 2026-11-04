@@ -1,6 +1,8 @@
 import type {
   AdminArticle,
   AdminCaseStudy,
+  AdminSiteProfile,
+  Certification,
   ContactChannel,
   SaveArticlePayload,
   SaveCaseStudyPayload,
@@ -38,19 +40,37 @@ export function casePayload(
     sortOrder: value.sortOrder ?? 0
   }
 }
-export function profilePayload(): SaveSiteProfilePayload {
+export function certificationPayload(
+  value: Partial<Certification> = {}
+): Certification {
   return {
-    brandName: '',
-    roleDescription: '',
-    heroTitle: '',
-    heroSummary: '',
-    avatarUrl: '',
-    brandLogoUrl: '',
-    capabilities: [],
-    biography: '',
-    professionalFocus: '',
-    collaborationApproach: '',
-    contactChannels: []
+    name: value.name || '',
+    issuer: value.issuer || '',
+    issuedOn: value.issuedOn || '',
+    expiresOn: value.expiresOn || '',
+    imageUrl: value.imageUrl || '',
+    verificationUrl: value.verificationUrl || '',
+    sortOrder: value.sortOrder ?? 0,
+    isPublic: value.isPublic ?? false,
+    featured: value.featured ?? false
+  }
+}
+export function profilePayload(
+  value: Partial<AdminSiteProfile> = {}
+): SaveSiteProfilePayload {
+  return {
+    brandName: value.brandName || '',
+    roleDescription: value.roleDescription || '',
+    heroTitle: value.heroTitle || '',
+    heroSummary: value.heroSummary || '',
+    avatarUrl: value.avatarUrl || '',
+    brandLogoUrl: value.brandLogoUrl || '',
+    capabilities: [...(value.capabilities || [])],
+    biography: value.biography || '',
+    professionalFocus: value.professionalFocus || '',
+    collaborationApproach: value.collaborationApproach || '',
+    contactChannels: (value.contactChannels || []).map((item) => ({ ...item })),
+    certifications: (value.certifications || []).map(certificationPayload)
   }
 }
 export function missingArticleFields(value: SaveArticlePayload): string[] {
