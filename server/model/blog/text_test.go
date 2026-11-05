@@ -7,6 +7,7 @@ import (
 
 	"github.com/dzwvip/gorm-oracle"
 	model "github.com/flipped-aurora/gin-vue-admin/server/model/blog"
+	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/require"
 	"gorm.io/driver/mysql"
 	"gorm.io/driver/postgres"
@@ -14,6 +15,40 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/schema"
 )
+
+func TestBlogJSONDefaultsUseMySQLExpressionSyntax(t *testing.T) {
+	db := &gorm.DB{Config: &gorm.Config{Dialector: mysql.New(mysql.Config{SkipInitializeWithVersion: true})}}
+	db.Statement = &gorm.Statement{DB: db}
+	for _, entity := range []interface{}{&model.CaseStudy{}, &model.SiteProfile{}} {
+		parsed, err := schema.Parse(entity, &sync.Map{}, schema.NamingStrategy{})
+		require.NoError(t, err)
+		for _, name := range []string{"TechnologyStackJSON", "CapabilitiesJSON", "ContactChannelsJSON", "CertificationsJSON"} {
+			if field := parsed.LookUpField(name); field != nil {
+				require.Equal(t, "longtext NOT NULL DEFAULT ('[]')", db.Migrator().FullDataTypeOf(field).SQL, parsed.Name+"."+name)
+			}
+		}
+	}
+}
+
+func TestBlogJSONExpressionDefaultsPersistEmptyArrays(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = sqlDB.Close() })
+	require.NoError(t, db.AutoMigrate(&model.SiteProfile{}, &model.CaseStudy{}))
+	profile := model.SiteProfile{}
+	caseStudy := model.CaseStudy{Slug: "default-json"}
+	require.NoError(t, db.Create(&profile).Error)
+	require.NoError(t, db.Create(&caseStudy).Error)
+	var savedProfile model.SiteProfile
+	var savedCase model.CaseStudy
+	require.NoError(t, db.First(&savedProfile, profile.ID).Error)
+	require.NoError(t, db.First(&savedCase, caseStudy.ID).Error)
+	for _, value := range []model.LongText{savedProfile.CapabilitiesJSON, savedProfile.ContactChannelsJSON, savedProfile.CertificationsJSON, savedCase.TechnologyStackJSON} {
+		require.Equal(t, "[]", string(value))
+	}
+}
 
 func TestBlogLongTextMigrationsUseDatabaseNativeTypes(t *testing.T) {
 	cases := []struct {

@@ -15,7 +15,7 @@ type CaseStudy struct {
 	Solution                LongText `gorm:"not null"`
 	TechnicalImplementation LongText
 	ResultMetrics           LongText   `gorm:"not null"`
-	TechnologyStackJSON     LongText   `gorm:"not null;default:'[]'"`
+	TechnologyStackJSON     LongText   `gorm:"not null;default:('[]')"`
 	CoverImageURL           string     `gorm:"size:1024"`
 	SortOrder               int        `gorm:"not null;default:0;index"`
 	Status                  string     `gorm:"size:16;not null;default:draft;index"`

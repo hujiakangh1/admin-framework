@@ -10,12 +10,12 @@ type SiteProfile struct {
 	HeroSummary           LongText `gorm:"not null"`
 	AvatarURL             string   `gorm:"size:1024;not null;default:''"`
 	BrandLogoURL          string   `gorm:"size:1024;not null;default:''"`
-	CapabilitiesJSON      LongText `gorm:"not null;default:'[]'"`
+	CapabilitiesJSON      LongText `gorm:"not null;default:('[]')"`
 	Biography             LongText `gorm:"not null"`
 	ProfessionalFocus     LongText `gorm:"not null"`
 	CollaborationApproach LongText `gorm:"not null"`
-	ContactChannelsJSON   LongText `gorm:"not null;default:'[]'"`
-	CertificationsJSON    LongText `gorm:"not null;default:'[]'"`
+	ContactChannelsJSON   LongText `gorm:"not null;default:('[]')"`
+	CertificationsJSON    LongText `gorm:"not null;default:('[]')"`
 }
 
 func (SiteProfile) TableName() string { return "blog_site_profiles" }
