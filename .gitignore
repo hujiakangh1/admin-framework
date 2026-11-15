@@ -2,6 +2,7 @@
 /web/node_modules
 /web/dist
 /.worktrees/
+/.tmp/go-cache/
 
 .DS_Store
 

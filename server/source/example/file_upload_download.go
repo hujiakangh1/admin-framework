@@ -22,7 +22,7 @@ func (i *initExaFileMysql) MigrateTable(ctx context.Context) (context.Context, e
 	if !ok {
 		return ctx, system.ErrMissingDBContext
 	}
-	return ctx, db.AutoMigrate(&example.ExaFileUploadAndDownload{})
+	return ctx, db.AutoMigrate(&example.ExaFileUploadAndDownload{}, &example.ExaAttachmentReference{})
 }
 
 func (i *initExaFileMysql) TableCreated(ctx context.Context) bool {
@@ -30,7 +30,7 @@ func (i *initExaFileMysql) TableCreated(ctx context.Context) bool {
 	if !ok {
 		return false
 	}
-	return db.Migrator().HasTable(&example.ExaFileUploadAndDownload{})
+	return db.Migrator().HasTable(&example.ExaFileUploadAndDownload{}) && db.Migrator().HasTable(&example.ExaAttachmentReference{})
 }
 
 func (i *initExaFileMysql) InitializerName() string {

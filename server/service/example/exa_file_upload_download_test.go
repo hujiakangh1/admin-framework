@@ -162,8 +162,9 @@ func assertImportURLForcesUntrusted(t *testing.T, db *gorm.DB) {
 	require.False(t, files[0].IsServerUploaded)
 
 	var stored fileModel.ExaFileUploadAndDownload
-	require.NoError(t, db.Where("`key` = ?", "forged-key").First(&stored).Error)
+	require.NoError(t, db.Where("url = ?", "https://import.example.test/forged.png").First(&stored).Error)
 	require.False(t, stored.IsServerUploaded)
+	require.Empty(t, stored.Key)
 }
 
 func assertUploadFilePersistsTrustedLocalMedia(t *testing.T, db *gorm.DB) {
@@ -174,7 +175,7 @@ func assertUploadFilePersistsTrustedLocalMedia(t *testing.T, db *gorm.DB) {
 	global.GVA_CONFIG.Local.Path = "uploads/test"
 
 	service := FileUploadAndDownloadService{}
-	stored, err := service.UploadFile(newTestFileHeader(t, "qr.png", []byte("qr")), "0", 7)
+	stored, err := service.UploadFile(newTestFileHeader(t, "qr.png", managedPNG(t)), "0", 7)
 	require.NoError(t, err)
 	require.True(t, stored.IsServerUploaded)
 
@@ -182,12 +183,13 @@ func assertUploadFilePersistsTrustedLocalMedia(t *testing.T, db *gorm.DB) {
 	require.NoError(t, db.Where("`key` = ? AND url = ?", stored.Key, stored.Url).First(&persisted).Error)
 	require.True(t, persisted.IsServerUploaded)
 
-	unsaved, err := service.UploadFile(newTestFileHeader(t, "preview.png", []byte("preview")), "1", 7)
+	unsaved, err := service.UploadFile(newTestFileHeader(t, "preview.png", managedPNG(t)), "1", 7)
 	require.NoError(t, err)
 	require.True(t, unsaved.IsServerUploaded)
 	var count int64
 	require.NoError(t, db.Where("`key` = ? AND url = ?", unsaved.Key, unsaved.Url).Count(&count).Error)
-	require.Zero(t, count)
+	require.EqualValues(t, 1, count)
+	require.Equal(t, "temporary", unsaved.Status)
 }
 
 func assertExactUploadPairDoesNotTrustKeyCollision(t *testing.T, db *gorm.DB) {

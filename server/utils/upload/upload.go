@@ -1,6 +1,7 @@
 package upload
 
 import (
+	"fmt"
 	"mime/multipart"
 
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
@@ -18,29 +19,37 @@ type OSS interface {
 // Author [SliverHorn](https://github.com/SliverHorn)
 // Author [ccfish86](https://github.com/ccfish86)
 func NewOss() OSS {
-	switch global.GVA_CONFIG.System.OssType {
+	oss, err := NewOssWithType(global.GVA_CONFIG.System.OssType)
+	if err != nil {
+		panic(err)
+	}
+	return oss
+}
+
+// NewOssWithType resolves the persisted backend exactly, without fallback.
+func NewOssWithType(storageType string) (OSS, error) {
+	switch storageType {
 	case "local":
-		return &Local{}
+		return &Local{}, nil
 	case "qiniu":
-		return &Qiniu{}
+		return &Qiniu{}, nil
 	case "tencent-cos":
-		return &TencentCOS{}
+		return &TencentCOS{}, nil
 	case "aliyun-oss":
-		return &AliyunOSS{}
+		return &AliyunOSS{}, nil
 	case "huawei-obs":
-		return HuaWeiObs
+		return HuaWeiObs, nil
 	case "aws-s3":
-		return &AwsS3{}
+		return &AwsS3{}, nil
 	case "cloudflare-r2":
-		return &CloudflareR2{}
+		return &CloudflareR2{}, nil
 	case "minio":
 		minioClient, err := GetMinio(global.GVA_CONFIG.Minio.Endpoint, global.GVA_CONFIG.Minio.AccessKeyId, global.GVA_CONFIG.Minio.AccessKeySecret, global.GVA_CONFIG.Minio.BucketName, global.GVA_CONFIG.Minio.UseSSL)
 		if err != nil {
-			global.GVA_LOG.Warn("你配置了使用minio，但是初始化失败，请检查minio可用性或安全配置: " + err.Error())
-			panic("minio初始化失败") // 建议这样做，用户自己配置了minio，如果报错了还要把服务开起来，使用起来也很危险
+			return nil, fmt.Errorf("minio初始化失败: %w", err)
 		}
-		return minioClient
+		return minioClient, nil
 	default:
-		return &Local{}
+		return nil, fmt.Errorf("不支持的文件存储类型: %q", storageType)
 	}
 }

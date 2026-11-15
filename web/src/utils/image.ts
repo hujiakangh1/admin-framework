@@ -10,41 +10,57 @@ export default class ImageCompress {
   }
 
   compress(): Promise<File> {
-    // 压缩
     const fileType = this.file.type
-    const fileSize = this.file.size / 1024
-    return new Promise<File>((resolve) => {
+    return new Promise<File>((resolve, reject) => {
+      if (
+        !['image/png', 'image/jpeg', 'image/webp'].includes(fileType) ||
+        this.fileSize <= 0 || this.maxWH <= 0
+      ) {
+        reject(new Error('不支持此图片格式或压缩参数'))
+        return
+      }
       const reader = new FileReader()
-      reader.readAsDataURL(this.file)
+      reader.onerror = () => reject(new Error('读取图片失败'))
+      reader.onabort = () => reject(new Error('读取图片已取消'))
       reader.onload = () => {
         const canvas = document.createElement('canvas')
         const img = document.createElement('img')
-        img.src = reader.result as string
-        img.onload = () => {
-          const ctx = canvas.getContext('2d')
-          if (!ctx) return
-          const _dWH = this.dWH(img.width, img.height, this.maxWH)
-          canvas.width = _dWH.width
-          canvas.height = _dWH.height
-
-          // 清空后, 重写画布
-          ctx.clearRect(0, 0, canvas.width, canvas.height)
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
-
-          const newImgData = canvas.toDataURL(fileType, 0.9)
-
-          // 压缩宽高后的图像大小
-          const newImgSize = this.fileSizeKB(newImgData)
-
-          if (newImgSize > this.fileSize) {
-            console.log('图片尺寸太大!' + fileSize + ' >> ' + newImgSize)
+        img.onerror = () => reject(new Error('图片解码失败'))
+        img.onload = async () => {
+          try {
+            const ctx = canvas.getContext('2d')
+            if (!ctx) throw new Error('无法创建图片画布')
+            const dimensions = this.dWH(img.width, img.height, this.maxWH)
+            canvas.width = dimensions.width
+            canvas.height = dimensions.height
+            for (let attempt = 0; attempt < 12; attempt++) {
+              ctx.clearRect(0, 0, canvas.width, canvas.height)
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height)
+              const blob = await new Promise<Blob>((done, fail) => {
+                canvas.toBlob(
+                  (value) => value ? done(value) : fail(new Error('图片编码失败')),
+                  fileType,
+                  Math.max(0.4, 0.9 - attempt * 0.08)
+                )
+              })
+              if (blob.type !== fileType) throw new Error('浏览器不支持保留此图片格式')
+              if (blob.size <= this.fileSize * 1024) {
+                resolve(new File([blob], this.file.name, {
+                  type: fileType, lastModified: this.file.lastModified
+                }))
+                return
+              }
+              canvas.width = Math.max(1, Math.floor(canvas.width * 0.75))
+              canvas.height = Math.max(1, Math.floor(canvas.height * 0.75))
+            }
+            throw new Error('压缩后图片大小仍超过限制，请选择更小的图片')
+          } catch (error) {
+            reject(error)
           }
-
-          const blob = this.dataURLtoBlob(newImgData, fileType)
-          const nfile = new File([blob], this.file.name)
-          resolve(nfile)
         }
+        img.src = reader.result as string
       }
+      reader.readAsDataURL(this.file)
     })
   }
 
@@ -60,11 +76,11 @@ export default class ImageCompress {
     if (Math.max(srcW, srcH) > dMax) {
       if (srcW > srcH) {
         defaults.width = dMax
-        defaults.height = Math.round(srcH * (dMax / srcW))
+        defaults.height = Math.max(1, Math.round(srcH * (dMax / srcW)))
         return defaults
       } else {
         defaults.height = dMax
-        defaults.width = Math.round(srcW * (dMax / srcH))
+        defaults.width = Math.max(1, Math.round(srcW * (dMax / srcH)))
         return defaults
       }
     } else {
@@ -98,6 +114,10 @@ export default class ImageCompress {
 
 const path = import.meta.env.VITE_FILE_API
 export const getUrl = (url: string): string => {
+  if (/^\/?fileUploadAndDownload\/download\/\d+(?:\?|$)/.test(url)) {
+    const api = (import.meta.env.VITE_BASE_API || '').replace(/\/$/, '')
+    return `${api}/${url.replace(/^\//, '')}`
+  }
   if (url && url.slice(0, 4) !== 'http') {
     if (path === '/') {
       return url
@@ -132,7 +152,7 @@ export const resolvePublicMediaUrl = (value: string): string | undefined => {
 
 const VIDEO_EXTENSIONS = ['.mp4', '.mov', '.webm', '.ogg']
 const VIDEO_MIME_TYPES = ['video/mp4', 'video/webm', 'video/ogg']
-const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/svg+xml']
+const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
 
 export const isVideoExt = (url?: string): boolean => {
   const urlLower = url?.toLowerCase() || ''

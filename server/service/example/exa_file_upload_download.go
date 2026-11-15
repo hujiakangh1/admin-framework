@@ -3,12 +3,12 @@ package example
 import (
 	"errors"
 	"mime/multipart"
+	"net/url"
 	"strings"
 
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/example"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/example/request"
-	"github.com/flipped-aurora/gin-vue-admin/server/utils/upload"
 	"gorm.io/gorm"
 )
 
@@ -41,25 +41,32 @@ func (e *FileUploadAndDownloadService) FindFile(id uint) (example.ExaFileUploadA
 //@return: err error
 
 func (e *FileUploadAndDownloadService) DeleteFile(file example.ExaFileUploadAndDownload) (err error) {
-	var fileFromDb example.ExaFileUploadAndDownload
-	fileFromDb, err = e.FindFile(file.ID)
-	if err != nil {
-		return
-	}
-	if fileFromDb.IsServerUploaded {
-		oss := upload.NewOss()
-		if err = oss.DeleteFile(fileFromDb.Key); err != nil {
-			return errors.New("文件删除失败")
-		}
-	}
-	err = global.GVA_DB.Unscoped().Delete(&fileFromDb).Error
-	return err
+	return e.deleteManagedFile(file.ID, 0, false)
 }
 
 // EditFileName 编辑文件名或者备注
 func (e *FileUploadAndDownloadService) EditFileName(file example.ExaFileUploadAndDownload) (err error) {
 	var fileFromDb example.ExaFileUploadAndDownload
 	return global.GVA_DB.Where("id = ?", file.ID).First(&fileFromDb).Update("name", file.Name).Error
+}
+
+func (e *FileUploadAndDownloadService) EditFileNameForUser(file example.ExaFileUploadAndDownload, userID uint) error {
+	if file.ID == 0 || strings.TrimSpace(file.Name) == "" || len(file.Name) > 255 {
+		return errors.New("文件名参数无效")
+	}
+	return global.GVA_DB.Transaction(func(tx *gorm.DB) error {
+		var stored example.ExaFileUploadAndDownload
+		if err := tx.First(&stored, file.ID).Error; err != nil {
+			return ErrFileUnavailable
+		}
+		if !fileCanMutate(stored, userID) {
+			return ErrFileAccessDenied
+		}
+		if stored.Status == "deleting" {
+			return ErrFileUnavailable
+		}
+		return tx.Model(&stored).Update("name", strings.TrimSpace(file.Name)).Error
+	})
 }
 
 //@author: [piexlmax](https://github.com/piexlmax)
@@ -69,9 +76,24 @@ func (e *FileUploadAndDownloadService) EditFileName(file example.ExaFileUploadAn
 //@return: list interface{}, total int64, err error
 
 func (e *FileUploadAndDownloadService) GetFileRecordInfoList(info request.ExaAttachmentCategorySearch) (list []example.ExaFileUploadAndDownload, total int64, err error) {
+	return e.GetFileRecordInfoListForUser(info, 0)
+}
+
+func (e *FileUploadAndDownloadService) GetFileRecordInfoListForUser(info request.ExaAttachmentCategorySearch, userID uint) (list []example.ExaFileUploadAndDownload, total int64, err error) {
+	if info.Page < 1 {
+		info.Page = 1
+	}
+	if info.PageSize < 1 {
+		info.PageSize = 10
+	}
+	if info.PageSize > 100 {
+		info.PageSize = 100
+	}
 	limit := info.PageSize
 	offset := info.PageSize * (info.Page - 1)
 	db := global.GVA_DB.Model(&example.ExaFileUploadAndDownload{})
+	db = db.Where("status <> ?", "deleting").Where("visibility <> ? OR owner_id = ?", "private", userID)
+	db = db.Where("status <> ? OR owner_id = ?", "temporary", userID)
 
 	if len(info.Keyword) > 0 {
 		db = db.Where("name LIKE ?", "%"+info.Keyword+"%")
@@ -96,24 +118,7 @@ func (e *FileUploadAndDownloadService) GetFileRecordInfoList(info request.ExaAtt
 //@return: file model.ExaFileUploadAndDownload, err error
 
 func (e *FileUploadAndDownloadService) UploadFile(header *multipart.FileHeader, noSave string, classId int) (file example.ExaFileUploadAndDownload, err error) {
-	oss := upload.NewOss()
-	filePath, key, uploadErr := oss.UploadFile(header)
-	if uploadErr != nil {
-		return file, uploadErr
-	}
-	s := strings.Split(header.Filename, ".")
-	f := example.ExaFileUploadAndDownload{
-		Url:              filePath,
-		Name:             header.Filename,
-		ClassId:          classId,
-		Tag:              s[len(s)-1],
-		Key:              key,
-		IsServerUploaded: true,
-	}
-	if noSave == "0" {
-		return f, e.persistServerUploadedFile(f)
-	}
-	return f, nil
+	return e.UploadManagedFile(header, UploadOptions{Scene: "image", Visibility: "public", Temporary: noSave != "0", ClassID: classId})
 }
 
 //@author: [piexlmax](https://github.com/piexlmax)
@@ -123,8 +128,17 @@ func (e *FileUploadAndDownloadService) UploadFile(header *multipart.FileHeader, 
 //@return: error
 
 func (e *FileUploadAndDownloadService) ImportURL(file *[]example.ExaFileUploadAndDownload) error {
+	if len(*file) < 1 || len(*file) > 100 {
+		return errors.New("每次最多导入100个文件地址")
+	}
 	for index := range *file {
-		(*file)[index].IsServerUploaded = false
+		// Import grants no ownership over objects and cannot forge lifecycle state.
+		imported := (*file)[index]
+		parsed, err := url.Parse(imported.Url)
+		if err != nil || parsed.User != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") || strings.ContainsAny(imported.Url, "\\\r\n") || len(imported.Url) > 2048 {
+			return errors.New("请使用有效的 HTTP 或 HTTPS 文件地址")
+		}
+		(*file)[index] = example.ExaFileUploadAndDownload{Name: imported.Name, Url: imported.Url, Tag: imported.Tag, ClassId: imported.ClassId, Visibility: "public", Status: "active"}
 	}
 	return global.GVA_DB.Create(file).Error
 }

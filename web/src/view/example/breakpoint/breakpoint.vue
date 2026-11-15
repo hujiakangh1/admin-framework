@@ -11,20 +11,25 @@
               v-show="false"
               id="file"
               ref="FileInput"
-              multiple
+              :accept="policy.extensions.join(',')"
+              :disabled="uploading || preparing"
               type="file"
+              @click.stop
               @change="choseFile"
             />
           </div>
           <el-button
-            :disabled="limitFileSize"
+            :disabled="preparing || !file || (Boolean(finishedFile) && !cleanupError)"
+            :loading="uploading"
+            native-type="button"
             type="primary"
             class="uploadBtn"
             @click="getFile"
-          >上传文件</el-button>
+          >{{ uploadButtonText }}</el-button>
+          <el-button v-if="finishedFile" type="primary" link :loading="downloading" @click="downloadResult">下载附件</el-button>
         </div>
       </form>
-      <div class="el-upload__tip">请上传不超过5MB的文件</div>
+      <div class="el-upload__tip">{{ preparing ? '正在校验文件...' : `请上传不超过 ${(policy.maxSize / 1024 / 1024).toFixed(0)} MB 的文件` }}</div>
       <div class="list">
         <transition name="list" tag="p">
           <div v-if="file" class="list-item">
@@ -43,194 +48,127 @@
         </transition>
       </div>
       <div class="tips">
-        此版本为先行体验功能测试版，样式美化和性能优化正在进行中，上传切片文件和合成的完整文件分别再QMPlusserver目录的breakpointDir文件夹和fileDir文件夹
+        支持断点续传。上传后的附件为临时私有文件，仅上传者可下载；未关联业务的临时附件会自动过期。
+        <div v-if="cleanupError" class="text-orange-500">附件已上传，分片清理失败：{{ cleanupError }}。可点击“重试清理”。</div>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import type { ApiResponse } from '@/types/api'
-import SparkMD5 from 'spark-md5'
-import {
-  findFile,
-  breakpointContinueFinish,
-  removeChunk,
-  breakpointContinue
-} from '@/api/breakpoint'
-import { ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
+import type { FileRecord } from '@/types/file'
+import {
+  findFile, breakpointContinueFinish, removeChunk, breakpointContinue
+} from '@/api/breakpoint'
+import { downloadManagedFile, loadUploadPolicies } from '@/api/fileUploadAndDownload'
+import { fallbackPolicies, validateUpload, validateImageDimensions } from '@/utils/uploadPolicy'
+import { uploadResumableFile } from '@/utils/breakpointUpload'
 
-defineOptions({
-  name: 'BreakPoint'
+defineOptions({ name: 'BreakPoint' })
+
+const policy = ref(fallbackPolicies.attachment)
+onMounted(async () => { policy.value = (await loadUploadPolicies()).attachment })
+const file = ref<File | null>(null)
+const sessionId = ref('')
+const percentage = ref(0)
+const preparing = ref(false)
+const uploading = ref(false)
+const downloading = ref(false)
+const finishedFile = ref<FileRecord | null>(null)
+const cleanupError = ref('')
+const FileInput = ref<HTMLInputElement>()
+let selectionVersion = 0
+let uploadController: AbortController | undefined
+
+onBeforeUnmount(() => {
+  selectionVersion++
+  uploadController?.abort()
 })
 
-interface UploadChunk {
-  key: number
-  formData: FormData
-}
-interface BreakpointFile {
-  ExaFileChunk?: Array<{ FileChunkNumber: number }>
-  IsFinish: boolean
-}
-type RemoveChunkPayload = { fileName: string; fileMd5: string; filePath: string }
-const removeChunkRequest = removeChunk as unknown as (
-  _data: RemoveChunkPayload
-) => ReturnType<typeof removeChunk>
-const file = ref<File | null>(null)
-const fileMd5 = ref('')
-const formDataList = ref<UploadChunk[]>([])
-const waitUpLoad = ref<UploadChunk[]>([])
-const waitNum = ref(NaN)
-const limitFileSize = ref(false)
-const percentage = ref(0)
-const percentageFlage = ref(true)
+const uploadButtonText = computed(() => {
+  if (cleanupError.value) return '重试清理'
+  if (finishedFile.value) return '上传完成'
+  return sessionId.value ? '继续上传' : '上传文件'
+})
 
-// 选中文件的函数
-const choseFile = async (e: Event) => {
-  // 点击选择文件后取消 直接return
-  const input = e.target
-  if (!(input instanceof HTMLInputElement) || !input.files?.length) {
-    return
-  }
-  const fileR = new FileReader() // 创建一个reader用来读取文件流
-  const fileInput = input.files[0] // 获取当前文件
-  const maxSize = 5 * 1024 * 1024
-  file.value = fileInput // file 丢全局方便后面用 可以改进为func传参形式
+const choseFile = async (event: Event) => {
+  if (uploading.value) return
+  const input = event.target
+  if (!(input instanceof HTMLInputElement) || !input.files?.length) return
+  const selected = input.files[0]
+  input.value = ''
+  const version = ++selectionVersion
+  file.value = null
+  finishedFile.value = null
+  sessionId.value = ''
+  cleanupError.value = ''
   percentage.value = 0
-  if (file.value.size < maxSize) {
-    fileR.readAsArrayBuffer(file.value) // 把文件读成ArrayBuffer  主要为了保持跟后端的流一致
-    fileR.onload = async (e) => {
-      // 读成arrayBuffer的回调 e 为方法自带参数 相当于 dom的e 流存在e.target.result 中
-      const blob = e.target?.result
-      if (!(blob instanceof ArrayBuffer) || !file.value) return
-      const spark = new SparkMD5.ArrayBuffer() // 创建md5制造工具 （md5用于检测文件一致性 这里不懂就打电话问我）
-      spark.append(blob) // 文件流丢进工具
-      fileMd5.value = spark.end() // 工具结束 产生一个a 总文件的md5
-      const FileSliceCap = 1 * 1024 * 1024 // 分片字节数
-      let start = 0 // 定义分片开始切的地方
-      let end = 0 // 每片结束切的地方a
-      let i = 0 // 第几片
-      formDataList.value = [] // 分片存储的一个池子 丢全局
-      while (end < file.value.size) {
-        // 当结尾数字大于文件总size的时候 结束切片
-        start = i * FileSliceCap // 计算每片开始位置
-        end = (i + 1) * FileSliceCap // 计算每片结束位置
-        var fileSlice = file.value.slice(start, end) // 开始切  file.slice 为 h5方法 对文件切片 参数为 起止字节数
-        const formData = new window.FormData() // 创建FormData用于存储传给后端的信息
-        formData.append('fileMd5', fileMd5.value) // 存储总文件的Md5 让后端知道自己是谁的切片
-        formData.append('file', fileSlice) // 当前的切片
-        formData.append('chunkNumber', String(i)) // 当前是第几片
-        formData.append('fileName', file.value.name) // 当前文件的文件名 用于后端文件切片的命名  formData.appen 为 formData对象添加参数的方法
-        formDataList.value.push({ key: i, formData }) // 把当前切片信息 自己是第几片 存入我们方才准备好的池子
-        i++
-      }
-      const params = {
-        fileName: file.value.name,
-        fileMd5: fileMd5.value,
-        chunkTotal: formDataList.value.length
-      }
-      const res = await findFile(params) as unknown as ApiResponse<{ file: BreakpointFile }>
-      // 全部切完以后 发一个请求给后端 拉当前文件后台存储的切片信息 用于检测有多少上传成功的切片
-      const finishList = res.data.file.ExaFileChunk // 上传成功的切片
-      const IsFinish = res.data.file.IsFinish // 是否是同文件不同命 （文件md5相同 文件名不同 则默认是同一个文件但是不同文件名 此时后台数据库只需要拷贝一下数据库文件即可 不需要上传文件 即秒传功能）
-      if (!IsFinish) {
-        // 当是断点续传时候
-        waitUpLoad.value = formDataList.value.filter((all) => {
-          return !(
-            finishList &&
-            finishList.some((fi) => fi.FileChunkNumber === all.key)
-          ) // 找出需要上传的切片
-        })
-      } else {
-        waitUpLoad.value = [] // 秒传则没有需要上传的切片
-        ElMessage.success('文件已秒传!')
-      }
-      waitNum.value = waitUpLoad.value.length // 记录长度用于百分比展示
+  preparing.value = true
+  try {
+    policy.value = (await loadUploadPolicies()).attachment
+    const message = validateUpload(selected, policy.value)
+    if (message) throw new Error(message)
+    await validateImageDimensions(selected, policy.value)
+    if (version === selectionVersion) file.value = selected
+  } catch (error) {
+    if (version === selectionVersion) {
+      ElMessage.error(error instanceof Error ? error.message : '文件校验失败')
     }
-  } else {
-    limitFileSize.value = true
-    ElMessage('请上传小于5M文件!')
+  } finally {
+    if (version === selectionVersion) preparing.value = false
   }
 }
 
-const getFile = () => {
-  // 确定按钮
-  if (file.value === null) {
-    ElMessage('请先上传文件!')
+const getFile = async () => {
+  if (uploading.value || preparing.value) return
+  if (!file.value) {
+    ElMessage.warning('请先选择有效文件')
     return
   }
-  // 检查文件上传进度
-  if (percentage.value === 100) {
-    ElMessage.success('上传已完成!')  // 添加提示消息
-    percentageFlage.value = false
-    return // 如果进度已完成，阻止继续执行后续代码
-  }
-  // 如果文件未上传完成，继续上传切片
-  sliceFile() // 上传切片
-}
-
-const sliceFile = () => {
-  waitUpLoad.value &&
-  waitUpLoad.value.forEach((item) => {
-    // 需要上传的切片
-    item.formData.append('chunkTotal', String(formDataList.value.length)) // 切片总数携带给后台 总有用的
-    const fileR = new FileReader() // 功能同上
-    const fileF = item.formData.get('file')
-    if (!(fileF instanceof Blob)) return
-    fileR.readAsArrayBuffer(fileF)
-    fileR.onload = (e) => {
-      const spark = new SparkMD5.ArrayBuffer()
-      const result = e.target?.result
-      if (!(result instanceof ArrayBuffer)) return
-      spark.append(result)
-      item.formData.append('chunkMd5', spark.end()) // 获取当前切片md5 后端用于验证切片完整性
-      upLoadFileSlice(item)
+  uploading.value = true
+  const controller = new AbortController()
+  uploadController = controller
+  try {
+    const result = await uploadResumableFile(file.value, {
+      findFile, breakpointContinue, breakpointContinueFinish, removeChunk
+    }, {
+      sessionId: sessionId.value,
+      signal: controller.signal,
+      onSession: (value) => { if (!controller.signal.aborted) sessionId.value = value },
+      onProgress: (value) => { if (!controller.signal.aborted) percentage.value = value }
+    })
+    if (controller.signal.aborted) return
+    finishedFile.value = result.file
+    cleanupError.value = result.cleanupError || ''
+    if (result.cleanupError) ElMessage.warning(`附件已上传，分片清理失败：${result.cleanupError}`)
+    else ElMessage.success('上传成功')
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      ElMessage.error(error instanceof Error ? error.message : '上传失败，可重试继续上传')
     }
-  })
-}
-
-watch(
-  () => waitNum.value,
-  () => {
-    percentage.value = Math.floor(
-      ((formDataList.value.length - waitNum.value) /
-        formDataList.value.length) *
-      100
-    )
-  }
-)
-
-const upLoadFileSlice = async (item: UploadChunk) => {
-  // 切片上传
-  const fileRe = await breakpointContinue(item.formData)
-  if (fileRe.code !== 0) {
-    return
-  }
-  waitNum.value-- // 百分数增加
-  if (waitNum.value === 0 && file.value) {
-    // 切片传完以后 合成文件
-    const params = {
-      fileName: file.value.name,
-      fileMd5: fileMd5.value
-    }
-    const res = await breakpointContinueFinish(params) as unknown as ApiResponse<{ filePath: string }>
-    if (res.code === 0 && file.value) {
-      // 合成文件过后 删除缓存切片
-      const params = {
-        fileName: file.value.name,
-        fileMd5: fileMd5.value,
-        filePath: res.data.filePath
-      }
-      ElMessage.success('上传成功')
-      await removeChunkRequest(params)
-    }
+  } finally {
+    if (uploadController === controller) uploading.value = false
   }
 }
 
-const FileInput = ref<HTMLInputElement>()
+const downloadResult = async () => {
+  const result = finishedFile.value
+  const id = result?.fileId || result?.ID
+  if (!result || !id) return
+  downloading.value = true
+  try {
+    await downloadManagedFile(id, result.name)
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '下载失败')
+  } finally {
+    downloading.value = false
+  }
+}
+
 const inputChange = () => {
-  FileInput.value?.dispatchEvent(new MouseEvent('click'))
+  if (!uploading.value && !preparing.value) FileInput.value?.click()
 }
 </script>
 

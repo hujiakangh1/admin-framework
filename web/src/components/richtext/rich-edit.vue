@@ -20,17 +20,15 @@
 <script setup lang="ts">
   import '@wangeditor/editor/dist/css/style.css' // 引入 css
 
-  const basePath = import.meta.env.VITE_BASE_API
-
   import { onBeforeUnmount, ref, shallowRef, watch } from 'vue'
   import { Editor, Toolbar } from '@wangeditor/editor-for-vue'
   import type { IDomEditor, IEditorConfig, IToolbarConfig } from '@wangeditor/editor'
-  import type { ApiResponse } from '@/types/api'
-  import type { UploadFileResult } from '@/types/file'
 
   import { ElMessage } from 'element-plus'
   import { getUrl } from '@/utils/image'
-  import { useUserStore } from '@/pinia/modules/user'
+  import { loadUploadPolicies, uploadFile } from '@/api/fileUploadAndDownload'
+  import { getUploadedFile } from '@/utils/uploadResponse'
+  import { validateUpload, validateImageDimensions } from '@/utils/uploadPolicy'
 
   const emits = defineEmits<{
     change: [editor: IDomEditor]
@@ -42,7 +40,6 @@
     emits('update:modelValue', valueHtml.value)
   }
 
-  const userStore = useUserStore()
   const props = defineProps({
     modelValue: {
       type: String,
@@ -55,21 +52,30 @@
 
   const toolbarConfig: Partial<IToolbarConfig> = {}
   const uploadImageConfig = {
-    fieldName: 'file',
-    server: basePath + '/fileUploadAndDownload/upload?noSave=1',
-    headers: {
-      'x-token': userStore.token,
-    },
-    customInsert(
-      res: ApiResponse<UploadFileResult>,
-      insertFn: (url: string, alt?: string, href?: string) => void
+    // The current server policy is checked in customUpload before any request.
+    maxFileSize: Number.MAX_SAFE_INTEGER,
+    allowedFileTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
+    async customUpload(
+      file: File,
+      insertFn: (_url: string, _alt?: string, _href?: string) => void
     ) {
-      if (res.code === 0) {
-        const urlPath = getUrl(res.data.file.url)
-        insertFn(urlPath, res.data.file.name)
-        return
+      try {
+        const policy = (await loadUploadPolicies()).richtext
+        const message = validateUpload(file, policy)
+        if (message) throw new Error(message)
+        await validateImageDimensions(file, policy)
+        const data = new FormData()
+        data.append('file', file)
+        data.append('scene', 'richtext')
+        data.append('visibility', 'public')
+        data.append('temporary', 'true')
+        const response = await uploadFile(data)
+        const result = getUploadedFile(response)
+        if (!result.ok) throw new Error(result.message)
+        insertFn(getUrl(result.file.url), result.file.name)
+      } catch (error) {
+        ElMessage.error(error instanceof Error ? error.message : '图片上传失败，请重试')
       }
-      ElMessage.error(res.msg)
     }
   }
 

@@ -2,108 +2,238 @@ package upload
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"mime/multipart"
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
-	"github.com/flipped-aurora/gin-vue-admin/server/utils"
-	"go.uber.org/zap"
+	"github.com/google/uuid"
 )
 
-var mu sync.Mutex
+type Local struct{ Private bool }
 
-type Local struct{}
-
-//@author: [piexlmax](https://github.com/piexlmax)
-//@author: [ccfish86](https://github.com/ccfish86)
-//@author: [SliverHorn](https://github.com/SliverHorn)
-//@object: *Local
-//@function: UploadFile
-//@description: 上传文件
-//@param: file *multipart.FileHeader
-//@return: string, string, error
-
-func (*Local) UploadFile(file *multipart.FileHeader) (string, string, error) {
-	// 读取文件后缀
-	ext := filepath.Ext(file.Filename)
-	// 读取文件名并加密
-	name := strings.TrimSuffix(file.Filename, ext)
-	name = utils.MD5V([]byte(name))
-	// 拼接新文件名
-	filename := name + "_" + time.Now().Format("20060102150405") + ext
-	// 尝试创建此路径
-	mkdirErr := os.MkdirAll(global.GVA_CONFIG.Local.StorePath, os.ModePerm)
-	if mkdirErr != nil {
-		global.GVA_LOG.Error("function os.MkdirAll() failed", zap.Any("err", mkdirErr.Error()))
-		return "", "", errors.New("function os.MkdirAll() failed, err:" + mkdirErr.Error())
+// LocalRoot resolves local storage and refuses configurations that expose private files.
+func LocalRoot(private bool) (string, error) {
+	public := global.GVA_CONFIG.Local.StorePath
+	if strings.TrimSpace(public) == "" {
+		return "", errors.New("未配置本地文件存储目录")
 	}
-	// 拼接路径和文件名
-	p := global.GVA_CONFIG.Local.StorePath + "/" + filename
-	filepath := global.GVA_CONFIG.Local.Path + "/" + filename
-
-	f, openError := file.Open() // 读取文件
-	if openError != nil {
-		global.GVA_LOG.Error("function file.Open() failed", zap.Any("err", openError.Error()))
-		return "", "", errors.New("function file.Open() failed, err:" + openError.Error())
+	public, err := filepath.Abs(public)
+	if err != nil {
+		return "", fmt.Errorf("文件存储目录无效: %w", err)
 	}
-	defer f.Close() // 创建文件 defer 关闭
-
-	out, createErr := os.Create(p)
-	if createErr != nil {
-		global.GVA_LOG.Error("function os.Create() failed", zap.Any("err", createErr.Error()))
-
-		return "", "", errors.New("function os.Create() failed, err:" + createErr.Error())
+	privatePath := global.GVA_CONFIG.Local.PrivatePath
+	if strings.TrimSpace(privatePath) == "" {
+		privatePath = filepath.Join(filepath.Dir(public), "private")
+		if strings.EqualFold(privatePath, public) {
+			privatePath = public + "-private"
+		}
 	}
-	defer out.Close() // 创建文件 defer 关闭
-
-	_, copyErr := io.Copy(out, f) // 传输（拷贝）文件
-	if copyErr != nil {
-		global.GVA_LOG.Error("function io.Copy() failed", zap.Any("err", copyErr.Error()))
-		return "", "", errors.New("function io.Copy() failed, err:" + copyErr.Error())
+	privatePath, err = filepath.Abs(privatePath)
+	if err != nil {
+		return "", fmt.Errorf("私有文件存储目录无效: %w", err)
 	}
-	return filepath, filename, nil
+	if pathsOverlap(public, privatePath) {
+		return "", errors.New("私有文件目录与公开文件目录不能相同或相互包含")
+	}
+	if err := rejectSymlinkComponents(public); err != nil {
+		return "", err
+	}
+	if err := rejectSymlinkComponents(privatePath); err != nil {
+		return "", err
+	}
+	root := public
+	if private {
+		root = privatePath
+	}
+	if root == filepath.VolumeName(root)+string(filepath.Separator) {
+		return "", errors.New("文件存储目录不能为磁盘根目录")
+	}
+	if err := rejectSymlinkComponents(root); err != nil {
+		return "", err
+	}
+	return root, nil
 }
 
-//@author: [piexlmax](https://github.com/piexlmax)
-//@author: [ccfish86](https://github.com/ccfish86)
-//@author: [SliverHorn](https://github.com/SliverHorn)
-//@object: *Local
-//@function: DeleteFile
-//@description: 删除文件
-//@param: key string
-//@return: error
+func pathsOverlap(a, b string) bool {
+	a, b = strings.ToLower(filepath.Clean(a)), strings.ToLower(filepath.Clean(b))
+	return a == b || strings.HasPrefix(a, b+string(filepath.Separator)) || strings.HasPrefix(b, a+string(filepath.Separator))
+}
 
-func (*Local) DeleteFile(key string) error {
-	// 检查 key 是否为空
-	if key == "" {
-		return errors.New("key不能为空")
+func rejectSymlinkComponents(p string) error {
+	for {
+		info, err := os.Lstat(p)
+		if err == nil && info.Mode()&os.ModeSymlink != 0 {
+			return errors.New("文件存储路径不能包含符号链接")
+		}
+		if err != nil && !os.IsNotExist(err) {
+			return fmt.Errorf("无法检查文件存储路径: %w", err)
+		}
+		parent := filepath.Dir(p)
+		if parent == p {
+			return nil
+		}
+		p = parent
 	}
+}
 
-	// 验证 key 是否包含非法字符或尝试访问存储路径之外的文件
-	if strings.Contains(key, "..") || strings.ContainsAny(key, `\/:*?"<>|`) {
-		return errors.New("非法的key")
+func validLocalKey(key string) bool {
+	if key == "" || strings.ContainsAny(key, `\:*?"<>|`+"\x00") || filepath.IsAbs(key) {
+		return false
 	}
-
-	p := filepath.Join(global.GVA_CONFIG.Local.StorePath, key)
-
-	// 检查文件是否存在
-	if _, err := os.Stat(p); os.IsNotExist(err) {
-		return errors.New("文件不存在")
+	for _, part := range strings.Split(key, "/") {
+		if part == "" || part == "." || part == ".." || strings.TrimRight(part, ". ") != part {
+			return false
+		}
+		base := strings.ToUpper(strings.SplitN(part, ".", 2)[0])
+		if base == "CON" || base == "PRN" || base == "AUX" || base == "NUL" || (len(base) == 4 && (strings.HasPrefix(base, "COM") || strings.HasPrefix(base, "LPT")) && base[3] >= '1' && base[3] <= '9') {
+			return false
+		}
+		for _, c := range part {
+			if c < 32 || c == 127 {
+				return false
+			}
+		}
 	}
+	return true
+}
 
-	// 使用文件锁防止并发删除
-	mu.Lock()
-	defer mu.Unlock()
-
-	err := os.Remove(p)
+// LocalObjectPath accepts hierarchical object keys and legacy flat filenames.
+func LocalObjectPath(key string, private bool) (string, error) {
+	if !validLocalKey(key) {
+		return "", errors.New("文件标识无效")
+	}
+	root, err := LocalRoot(private)
 	if err != nil {
-		return errors.New("文件删除失败: " + err.Error())
+		return "", err
 	}
+	p := filepath.Join(root, filepath.FromSlash(key))
+	rel, err := filepath.Rel(root, p)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", errors.New("文件路径超出存储目录")
+	}
+	if err := rejectSymlinkComponents(p); err != nil {
+		return "", err
+	}
+	return p, nil
+}
 
+func localURL(key string, private bool) string {
+	if private {
+		return ""
+	}
+	return strings.TrimRight(global.GVA_CONFIG.Local.Path, "/") + "/" + key
+}
+
+// writeLocalObject writes a hidden exclusive temporary file, closes it, then
+// publishes by hard-linking. Linking is atomic and cannot overwrite an object.
+func writeLocalObject(key string, private bool, src io.Reader) (err error) {
+	p, err := LocalObjectPath(key, private)
+	if err != nil {
+		return err
+	}
+	dir := filepath.Dir(p)
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return fmt.Errorf("创建文件目录失败: %w", err)
+	}
+	if err := rejectSymlinkComponents(dir); err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return fmt.Errorf("打开文件目录失败: %w", err)
+	}
+	defer root.Close()
+	tempName := ".upload-" + uuid.NewString() + ".tmp"
+	out, err := root.OpenFile(tempName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return fmt.Errorf("创建临时文件失败: %w", err)
+	}
+	defer func() { _ = out.Close(); _ = root.Remove(tempName) }()
+	if _, err := io.Copy(out, src); err != nil {
+		return fmt.Errorf("写入文件失败: %w", err)
+	}
+	if err := out.Sync(); err != nil {
+		return fmt.Errorf("保存文件失败: %w", err)
+	}
+	if err := out.Close(); err != nil {
+		return fmt.Errorf("关闭文件失败: %w", err)
+	}
+	if _, err := LocalObjectPath(key, private); err != nil {
+		return err
+	}
+	if err := os.Link(filepath.Join(dir, tempName), p); err != nil {
+		return fmt.Errorf("发布文件失败: %w", err)
+	}
+	return nil
+}
+
+func (l *Local) UploadFile(file *multipart.FileHeader) (string, string, error) {
+	if file == nil {
+		return "", "", errors.New("请选择上传文件")
+	}
+	ext := strings.ToLower(filepath.Ext(file.Filename))
+	if ext != "" {
+		if len(ext) > 16 {
+			return "", "", errors.New("文件扩展名无效")
+		}
+		for _, c := range ext[1:] {
+			if c < 'a' || c > 'z' {
+				if c < '0' || c > '9' {
+					return "", "", errors.New("文件扩展名无效")
+				}
+			}
+		}
+	}
+	key := time.Now().Format("2006/01/") + uuid.NewString() + ext
+	src, err := file.Open()
+	if err != nil {
+		return "", "", fmt.Errorf("读取上传文件失败: %w", err)
+	}
+	if err := writeLocalObject(key, l.Private, src); err != nil {
+		_ = src.Close()
+		return "", "", err
+	}
+	if err := src.Close(); err != nil {
+		_ = l.DeleteFile(key)
+		return "", "", fmt.Errorf("关闭上传文件失败: %w", err)
+	}
+	return localURL(key, l.Private), key, nil
+}
+
+func (l *Local) DeleteFile(key string) error {
+	_, err := LocalObjectPath(key, l.Private)
+	if err != nil {
+		return err
+	}
+	rootPath, err := LocalRoot(l.Private)
+	if err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(rootPath)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("打开文件目录失败: %w", err)
+	}
+	defer root.Close()
+	info, err := root.Lstat(filepath.FromSlash(key))
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("检查文件失败: %w", err)
+	}
+	if !info.Mode().IsRegular() {
+		return errors.New("只能删除普通文件")
+	}
+	if err := root.Remove(filepath.FromSlash(key)); err != nil && !os.IsNotExist(err) {
+		return fmt.Errorf("删除文件失败: %w", err)
+	}
 	return nil
 }

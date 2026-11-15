@@ -2,11 +2,13 @@
   <el-upload
       ref="uploadRef"
       :action="`${getBaseUrl()}/fileUploadAndDownload/upload`"
-      accept="image/*"
+      accept="image/jpeg,image/png,image/webp,image/gif"
       :show-file-list="false"
       :auto-upload="false"
-      :data="{'classId': props.classId}"
+      :data="{classId: props.classId, scene: 'image', visibility: 'public', temporary: false}"
+      :before-upload="beforeUpload"
       :on-success="handleImageSuccess"
+      :on-error="handleImageError"
       :on-change="handleFileChange"
       :headers="{'x-token': token}"
   >
@@ -24,7 +26,7 @@
           <VueCropper
               ref="cropperRef"
               :img="imgSrc"
-              outputType="jpeg"
+              outputType="png"
               :autoCrop="true"
               :autoCropWidth="cropWidth"
               :autoCropHeight="cropHeight"
@@ -88,7 +90,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import type { UploadInstance, UploadProps, UploadRawFile } from 'element-plus'
 import { RefreshLeft, RefreshRight, Plus, Minus } from '@element-plus/icons-vue'
@@ -96,8 +98,9 @@ import 'vue-cropper/dist/index.css'
 import { VueCropper } from 'vue-cropper'
 import { getBaseUrl } from '@/utils/format'
 import { useUserStore } from '@/pinia'
-import type { ApiResponse } from '@/types/api'
-import type { UploadFileResult } from '@/types/file'
+import { getUploadedFile } from '@/utils/uploadResponse'
+import { validateUpload, validateImageDimensions } from '@/utils/uploadPolicy'
+import { loadUploadPolicies } from '@/api/fileUploadAndDownload'
 
 defineOptions({
   name: 'CropperImage'
@@ -124,7 +127,7 @@ const props = withDefaults(defineProps<{ classId?: number }>(), {
 })
 
 const userStore = useUserStore()
-const token = userStore.token
+const token = computed(() => userStore.token)
 const uploadRef = ref<UploadInstance>()
 // 响应式数据
 const dialogVisible = ref(false)
@@ -132,6 +135,8 @@ const imgSrc = ref('')
 const cropperRef = ref<CropperInstance>()
 const previews = ref<CropPreview>({ w: 0, h: 0, url: '', img: {} })
 const uploading = ref(false)
+let cropTimer: ReturnType<typeof setTimeout> | undefined
+onBeforeUnmount(() => clearTimeout(cropTimer))
 
 // 缩放控制
 const changeScale = (value: number) => {
@@ -184,18 +189,19 @@ const onCurrentRatio = () => {
 }
 
 // 文件处理
-const handleFileChange: UploadProps['onChange'] = (file) => {
+const handleFileChange: UploadProps['onChange'] = async (file) => {
+  if (uploading.value) return
   const rawFile = file.raw
   if (!rawFile) return
-  const isImage = rawFile.type.includes('image')
-  if (!isImage) {
-    ElMessage.error('请选择图片文件')
+  try {
+    const policy = (await loadUploadPolicies()).image
+    const message = validateUpload(rawFile, policy)
+    if (message) throw new Error(message)
+    await validateImageDimensions(rawFile, policy)
+  } catch (error) {
+    uploadRef.value?.clearFiles()
+    ElMessage.error(error instanceof Error ? error.message : '图片校验失败')
     return
-  }
-
-  if (rawFile.size / 1024 / 1024 > 8) {
-    ElMessage.error('文件大小不能超过8MB!')
-    return false
   }
 
   const reader = new FileReader()
@@ -205,7 +211,22 @@ const handleFileChange: UploadProps['onChange'] = (file) => {
     imgSrc.value = result
     dialogVisible.value = true
   }
+  reader.onerror = () => ElMessage.error('读取图片失败，请重试')
   reader.readAsDataURL(rawFile)
+}
+
+const beforeUpload: UploadProps['beforeUpload'] = async (file) => {
+  try {
+    const policy = (await loadUploadPolicies()).image
+    const message = validateUpload(file, policy)
+    if (message) throw new Error(message)
+    await validateImageDimensions(file, policy)
+    return true
+  } catch (error) {
+    uploading.value = false
+    ElMessage.error(error instanceof Error ? error.message : '裁剪图片校验失败')
+    return false
+  }
 }
 
 // 旋转控制
@@ -226,35 +247,57 @@ const handleRealTime = (data: CropPreview) => {
 // 上传处理
 const handleUpload = () => {
   uploading.value = true
-  cropperRef.value?.getCropBlob((blob: Blob) => {
-    try {
+  if (!cropperRef.value || !uploadRef.value) {
+    uploading.value = false
+    ElMessage.error('图片裁剪器尚未准备完成，请稍后重试')
+    return
+  }
+  cropTimer = setTimeout(() => {
+    uploading.value = false
+    ElMessage.error('图片裁剪超时，请重试')
+  }, 15000)
+  try {
+    cropperRef.value.getCropBlob((blob: Blob) => {
+      clearTimeout(cropTimer)
+      if (!uploading.value) return
+      try {
       const file = Object.assign(
-        new File([blob], `${Date.now()}.jpg`, { type: 'image/jpeg' }),
+        new File([blob], `${Date.now()}.${blob.type === 'image/png' ? 'png' : 'jpg'}`, { type: blob.type }),
         { uid: Date.now() }
       ) as UploadRawFile
       uploadRef.value?.clearFiles()
       uploadRef.value?.handleStart(file)
       uploadRef.value?.submit()
 
-    } catch (error) {
-      uploading.value = false
-      ElMessage.error('上传失败: ' + (error instanceof Error ? error.message : String(error)))
-    }
-  })
+      } catch (error) {
+        uploading.value = false
+        ElMessage.error('上传失败: ' + (error instanceof Error ? error.message : String(error)))
+      }
+    })
+  } catch (error) {
+    clearTimeout(cropTimer)
+    uploading.value = false
+    ElMessage.error(error instanceof Error ? error.message : '图片裁剪失败')
+  }
 }
 
 const handleImageSuccess: UploadProps['onSuccess'] = (response) => {
-  const res = response as ApiResponse<UploadFileResult>
-  const { data } = res
-  if (data.file) {
-    setTimeout(() => {
-      uploading.value = false
-      dialogVisible.value = false
-      previews.value = { w: 0, h: 0, url: '', img: {} }
-      ElMessage.success('上传成功')
-      emit('on-success', data.file.url)
-    }, 1000)
+  const result = getUploadedFile(response)
+  if (!result.ok) {
+    uploading.value = false
+    ElMessage.error(`上传失败：${result.message}`)
+    return
   }
+  uploading.value = false
+  dialogVisible.value = false
+  previews.value = { w: 0, h: 0, url: '', img: {} }
+  ElMessage.success('上传成功')
+  emit('on-success', result.file.url)
+}
+
+const handleImageError: UploadProps['onError'] = () => {
+  uploading.value = false
+  ElMessage.error('上传失败，请检查网络后重试')
 }
 
 </script>

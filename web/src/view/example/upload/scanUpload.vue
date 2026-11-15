@@ -4,13 +4,15 @@
         ref="uploadRef"
         class="h5-uploader"
         :action="`${getBaseUrl()}/fileUploadAndDownload/upload`"
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp,image/gif"
         :show-file-list="false"
         :auto-upload="false"
         :headers="{ 'x-token': token }"
-        :data="{'classId': classId}"
+        :data="{classId, scene: 'image', visibility: 'public', temporary: false}"
         :on-success="handleImageSuccess"
         :on-change="handleFileChange"
+        :before-upload="beforeUpload"
+        :on-error="handleImageError"
     >
       <el-icon class="h5-uploader-icon"><Plus /></el-icon>
     </el-upload>
@@ -25,7 +27,7 @@
               ref="cropperRef"
               :img="imgSrc"
               mode="contain"
-              outputType="jpeg"
+              outputType="png"
               :autoCrop="true"
               :autoCropWidth="cropWidth"
               :autoCropHeight="cropHeight"
@@ -85,8 +87,9 @@ import 'vue-cropper/dist/index.css'
 import { VueCropper } from 'vue-cropper'
 import { getBaseUrl } from '@/utils/format'
 import { useRouter } from 'vue-router'
-import type { ApiResponse } from '@/types/api'
-import type { UploadFileResult } from '@/types/file'
+import { getUploadedFile } from '@/utils/uploadResponse'
+import { fallbackPolicies, validateUpload, validateImageDimensions } from '@/utils/uploadPolicy'
+import { loadUploadPolicies } from '@/api/fileUploadAndDownload'
 
 defineOptions({
   name: 'scanUpload'
@@ -94,6 +97,7 @@ defineOptions({
 
 const classId = ref(0)
 const token = ref('')
+const policy = ref(fallbackPolicies.image)
 const isCrop = ref(false)
 
 const windowWidth = ref(300)
@@ -112,11 +116,12 @@ onMounted(() => {
 onUnmounted(() => window.removeEventListener('resize', getWindowResize))
 
 const router = useRouter()
-router.isReady().then(() => {
+router.isReady().then(async () => {
   const query = router.currentRoute.value.query
   //console.log(query)
   classId.value = Number(Array.isArray(query.id) ? query.id[0] : query.id) || 0
   token.value = String(Array.isArray(query.token) ? query.token[0] : query.token ?? '')
+  policy.value = (await loadUploadPolicies(token.value)).image
 }).catch(() => {
   ElMessage.error('页面初始化失败')
 })
@@ -147,18 +152,18 @@ const cropHeight = ref(300)
 const fixedRatio = ref(false)
 
 // 文件处理
-const handleFileChange: UploadProps['onChange'] = (file) => {
+const handleFileChange: UploadProps['onChange'] = async (file) => {
+  if (uploading.value) return
   const rawFile = file.raw
   if (!rawFile) return
-  const isImage = rawFile.type.includes('image')
-  if (!isImage) {
-    ElMessage.error('请选择图片文件')
+  try {
+    const message = validateUpload(rawFile, policy.value)
+    if (message) throw new Error(message)
+    await validateImageDimensions(rawFile, policy.value)
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '图片校验失败')
+    uploadRef.value?.clearFiles()
     return
-  }
-
-  if (rawFile.size / 1024 / 1024 > 8) {
-    ElMessage.error('文件大小不能超过8MB!')
-    return false
   }
 
   const loading = ElLoading.service({
@@ -169,12 +174,27 @@ const handleFileChange: UploadProps['onChange'] = (file) => {
 
   const reader = new FileReader()
   reader.onload = (event: ProgressEvent<FileReader>) => {
+    loading.close()
     const result = event.target?.result
     if (typeof result !== 'string') return
     imgSrc.value = result
-    loading.close()
   }
+  reader.onerror = () => { loading.close(); ElMessage.error('读取图片失败，请重试') }
+  reader.onabort = () => loading.close()
   reader.readAsDataURL(rawFile)
+}
+
+const beforeUpload: UploadProps['beforeUpload'] = async (file) => {
+  try {
+    const message = validateUpload(file, policy.value)
+    if (message) throw new Error(message)
+    await validateImageDimensions(file, policy.value)
+    return true
+  } catch (error) {
+    uploading.value = false
+    ElMessage.error(error instanceof Error ? error.message : '图片校验失败')
+    return false
+  }
 }
 
 // 旋转控制
@@ -188,6 +208,10 @@ const rotate = (degree: number) => {
 
 // 上传处理
 const handleUpload = () => {
+  if (!uploadRef.value || !imgSrc.value || (isCrop.value && !cropperRef.value)) {
+    ElMessage.error('请先选择有效图片')
+    return
+  }
   uploading.value = true
   if(isCrop.value === false){
     uploadRef.value?.submit()
@@ -196,7 +220,7 @@ const handleUpload = () => {
   cropperRef.value?.getCropBlob((blob: Blob) => {
     try {
       const file = Object.assign(
-        new File([blob], `${Date.now()}.jpg`, { type: 'image/jpeg' }),
+        new File([blob], `${Date.now()}.png`, { type: blob.type }),
         { uid: Date.now() }
       ) as UploadRawFile
       uploadRef.value?.clearFiles()
@@ -211,14 +235,20 @@ const handleUpload = () => {
 }
 
 const handleImageSuccess: UploadProps['onSuccess'] = (response) => {
-  const res = response as ApiResponse<UploadFileResult>
-  const { data } = res
-  if (data.file) {
+  uploading.value = false
+  const result = getUploadedFile(response)
+  if (result.ok) {
     imgSrc.value = ''
     uploading.value = false
     previews.value = {}
     ElMessage.success('上传成功')
-  }
+    uploadRef.value?.clearFiles()
+  } else ElMessage.error(`上传失败：${result.message}`)
+}
+
+const handleImageError: UploadProps['onError'] = () => {
+  uploading.value = false
+  ElMessage.error('上传失败，请检查网络后重试')
 }
 
 </script>

@@ -6,6 +6,16 @@ import (
 
 type FileUploadAndDownloadRouter struct{}
 
+// Self-service routes enforce ownership in the service instead of requiring a
+// deployment-time Casbin policy update for every existing role.
+func (e *FileUploadAndDownloadRouter) InitManagedFileRouter(Router *gin.RouterGroup) {
+	group := Router.Group("fileUploadAndDownload")
+	group.GET("policy", exaFileUploadAndDownloadApi.UploadPolicy)
+	group.GET("download/:id", exaFileUploadAndDownloadApi.DownloadManagedFile)
+	group.POST("commit", exaFileUploadAndDownloadApi.CommitManagedFiles)
+	group.POST("release", exaFileUploadAndDownloadApi.ReleaseManagedFiles)
+}
+
 func (e *FileUploadAndDownloadRouter) InitFileUploadAndDownloadRouter(Router *gin.RouterGroup) {
 	fileUploadAndDownloadRouter := Router.Group("fileUploadAndDownload")
 	{

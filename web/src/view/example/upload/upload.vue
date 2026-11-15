@@ -86,7 +86,8 @@
           <el-table :data="tableData">
             <el-table-column align="left" label="预览" width="100">
               <template #default="scope">
-                <CustomPic pic-type="file" :pic-src="scope.row.url" preview />
+                <el-button v-if="scope.row.visibility === 'private'" link type="primary" @click="downloadFile(scope.row)">私有附件</el-button>
+                <CustomPic v-else pic-type="file" :pic-src="scope.row.thumbnailUrl || scope.row.url" preview />
               </template>
             </el-table-column>
             <el-table-column
@@ -119,7 +120,12 @@
               label="链接"
               prop="url"
               min-width="300"
-            />
+            >
+              <template #default="scope">
+                <span v-if="scope.row.visibility === 'private'">仅上传者可下载</span>
+                <span v-else>{{ scope.row.url }}</span>
+              </template>
+            </el-table-column>
             <el-table-column align="left" label="标签" prop="tag" width="100">
               <template #default="scope">
                 <el-tag
@@ -210,9 +216,11 @@
     getFileList,
     deleteFile,
     editFileName,
-    importURL
+    importURL,
+    downloadManagedFile
   } from '@/api/fileUploadAndDownload'
   import { downloadImage } from '@/utils/downloadImg'
+  import { getUrl } from '@/utils/image'
   import CustomPic from '@/components/customPic/index.vue'
   import UploadImage from '@/components/upload/image.vue'
   import UploadCommon from '@/components/upload/common.vue'
@@ -237,7 +245,6 @@
   })
 
   const fullscreenLoading = ref(false)
-  const path = ref(import.meta.env.VITE_BASE_API)
 
   const imageUrl = ref('')
   const imageCommon = ref('')
@@ -331,11 +338,17 @@
       })
   }
 
-  const downloadFile = (row: FileRecord) => {
-    if (row.url.indexOf('http://') > -1 || row.url.indexOf('https://') > -1) {
-      downloadImage(row.url, row.name)
-    } else {
-      downloadImage(path.value + '/' + row.url, row.name)
+  const downloadFile = async (row: FileRecord) => {
+    try {
+      if (row.visibility === 'private') {
+        const id = row.fileId || row.ID
+        if (!id) throw new Error('缺少附件标识')
+        await downloadManagedFile(id, row.name)
+      } else {
+        downloadImage(getUrl(row.url), row.name)
+      }
+    } catch (error) {
+      ElMessage.error(error instanceof Error ? error.message : '下载失败')
     }
   }
 

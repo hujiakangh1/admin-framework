@@ -1,156 +1,141 @@
 package example
 
 import (
-	"fmt"
-	"io"
-	"mime/multipart"
+	"net/http"
 	"strconv"
-	"strings"
 
-	"github.com/flipped-aurora/gin-vue-admin/server/model/example"
-
-	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/common/response"
 	exampleRes "github.com/flipped-aurora/gin-vue-admin/server/model/example/response"
+	service "github.com/flipped-aurora/gin-vue-admin/server/service/example"
 	"github.com/flipped-aurora/gin-vue-admin/server/utils"
 	"github.com/gin-gonic/gin"
-	"go.uber.org/zap"
 )
 
-// BreakpointContinue
-// @Tags      ExaFileUploadAndDownload
-// @Summary   断点续传到服务器
-// @Security  ApiKeyAuth
-// @accept    multipart/form-data
-// @Produce   application/json
-// @Param     file  formData  file                           true  "an example for breakpoint resume, 断点续传示例"
-// @Success   200   {object}  response.Response{msg=string}  "断点续传到服务器"
-// @Router    /fileUploadAndDownload/breakpointContinue [post]
+// BreakpointContinue receives one bounded, checksum-verified owner-scoped chunk.
+// @Tags ExaFileUploadAndDownload
+// @Summary 上传断点续传分片
+// @Security ApiKeyAuth
+// @Accept multipart/form-data
+// @Produce json
+// @Param file formData file true "分片文件"
+// @Success 200 {object} response.Response{data=exampleRes.FileResponse}
+// @Router /fileUploadAndDownload/breakpointContinue [post]
 func (b *FileUploadAndDownloadApi) BreakpointContinue(c *gin.Context) {
-	fileMd5 := c.Request.FormValue("fileMd5")
-	fileName := c.Request.FormValue("fileName")
-	chunkMd5 := c.Request.FormValue("chunkMd5")
-	chunkNumber, _ := strconv.Atoi(c.Request.FormValue("chunkNumber"))
-	chunkTotal, _ := strconv.Atoi(c.Request.FormValue("chunkTotal"))
-	_, FileHeader, err := c.Request.FormFile("file")
+	if !LimitUploadBody(c, utils.DefaultChunkMaxSize+(1<<20)) {
+		return
+	}
+	if err := c.Request.ParseMultipartForm(64 << 10); err != nil {
+		uploadBodyError(c, err)
+		return
+	}
+	defer c.Request.MultipartForm.RemoveAll()
+	owner := utils.GetUserID(c)
+	if owner == 0 {
+		c.AbortWithStatus(http.StatusUnauthorized)
+		return
+	}
+	chunkNumber, numberErr := strconv.Atoi(c.PostForm("chunkNumber"))
+	chunkTotal, totalErr := strconv.Atoi(c.PostForm("chunkTotal"))
+	if numberErr != nil || totalErr != nil {
+		response.FailWithMessage("分片序号和数量必须为整数", c)
+		return
+	}
+	files := c.Request.MultipartForm.File["file"]
+	if len(files) != 1 {
+		response.FailWithMessage("请选择一个分片文件", c)
+		return
+	}
+	if files[0].Size > utils.DefaultChunkMaxSize {
+		c.AbortWithStatusJSON(http.StatusRequestEntityTooLarge, response.Response{Code: response.ERROR, Msg: "分片大小超过限制"})
+		return
+	}
+	file, err := fileUploadAndDownloadService.ReceiveFileChunk(owner, service.ChunkUploadRequest{
+		FileMd5: c.PostForm("fileMd5"), FileName: c.PostForm("fileName"), ChunkMd5: c.PostForm("chunkMd5"),
+		ChunkNumber: chunkNumber, ChunkTotal: chunkTotal, SessionID: c.PostForm("sessionId"), Scene: c.PostForm("scene"),
+	}, files[0])
 	if err != nil {
-		global.GVA_LOG.Error("接收文件失败!", zap.Error(err))
-		response.FailWithMessage("接收文件失败", c)
+		response.FailWithMessage(err.Error(), c)
 		return
 	}
-	f, err := FileHeader.Open()
-	if err != nil {
-		global.GVA_LOG.Error("文件读取失败!", zap.Error(err))
-		response.FailWithMessage("文件读取失败", c)
-		return
-	}
-	defer func(f multipart.File) {
-		err := f.Close()
-		if err != nil {
-			fmt.Println(err)
-		}
-	}(f)
-	cen, _ := io.ReadAll(f)
-	if !utils.CheckMd5(cen, chunkMd5) {
-		global.GVA_LOG.Error("检查md5失败!", zap.Error(err))
-		response.FailWithMessage("检查md5失败", c)
-		return
-	}
-	file, err := fileUploadAndDownloadService.FindOrCreateFile(fileMd5, fileName, chunkTotal)
-	if err != nil {
-		global.GVA_LOG.Error("查找或创建记录失败!", zap.Error(err))
-		response.FailWithMessage("查找或创建记录失败", c)
-		return
-	}
-	pathC, err := utils.BreakPointContinue(cen, fileName, chunkNumber, chunkTotal, fileMd5)
-	if err != nil {
-		global.GVA_LOG.Error("断点续传失败!", zap.Error(err))
-		response.FailWithMessage("断点续传失败", c)
-		return
-	}
-
-	if err = fileUploadAndDownloadService.CreateFileChunk(file.ID, pathC, chunkNumber); err != nil {
-		global.GVA_LOG.Error("创建文件记录失败!", zap.Error(err))
-		response.FailWithMessage("创建文件记录失败", c)
-		return
-	}
-	response.OkWithMessage("切片创建成功", c)
+	response.OkWithDetailed(exampleRes.FileResponse{File: file}, "分片创建成功", c)
 }
 
-// FindFile
-// @Tags      ExaFileUploadAndDownload
-// @Summary   查找文件
-// @Security  ApiKeyAuth
-// @accept    multipart/form-data
-// @Produce   application/json
-// @Param     file  formData  file                                                        true  "Find the file, 查找文件"
-// @Success   200   {object}  response.Response{data=exampleRes.FileResponse,msg=string}  "查找文件,返回包括文件详情"
-// @Router    /fileUploadAndDownload/findFile [get]
+// FindFile creates or resumes an authenticated user's upload session.
+// @Tags ExaFileUploadAndDownload
+// @Summary 查找断点续传会话
+// @Security ApiKeyAuth
+// @Produce json
+// @Success 200 {object} response.Response{data=exampleRes.FileResponse}
+// @Router /fileUploadAndDownload/findFile [get]
 func (b *FileUploadAndDownloadApi) FindFile(c *gin.Context) {
-	fileMd5 := c.Query("fileMd5")
-	fileName := c.Query("fileName")
-	chunkTotal, _ := strconv.Atoi(c.Query("chunkTotal"))
-	file, err := fileUploadAndDownloadService.FindOrCreateFile(fileMd5, fileName, chunkTotal)
-	if err != nil {
-		global.GVA_LOG.Error("查找失败!", zap.Error(err))
-		response.FailWithMessage("查找失败", c)
-	} else {
-		response.OkWithDetailed(exampleRes.FileResponse{File: file}, "查找成功", c)
+	owner := utils.GetUserID(c)
+	if owner == 0 {
+		c.AbortWithStatus(http.StatusUnauthorized)
+		return
 	}
+	total, err := strconv.Atoi(c.Query("chunkTotal"))
+	if err != nil {
+		response.FailWithMessage("分片数量必须为整数", c)
+		return
+	}
+	file, err := fileUploadAndDownloadService.FindOrCreateFile(owner, c.Query("fileMd5"), c.Query("fileName"), total, c.Query("sessionId"), c.Query("scene"))
+	if err != nil {
+		response.FailWithMessage(err.Error(), c)
+		return
+	}
+	response.OkWithDetailed(exampleRes.FileResponse{File: file}, "查找成功", c)
 }
 
-// BreakpointContinueFinish
-// @Tags      ExaFileUploadAndDownload
-// @Summary   创建文件
-// @Security  ApiKeyAuth
-// @accept    multipart/form-data
-// @Produce   application/json
-// @Param     file  formData  file                                                            true  "上传文件完成"
-// @Success   200   {object}  response.Response{data=exampleRes.FilePathResponse,msg=string}  "创建文件,返回包括文件路径"
-// @Router    /fileUploadAndDownload/findFile [post]
+// BreakpointContinueFinish streams a complete upload through managed validation.
+// @Tags ExaFileUploadAndDownload
+// @Summary 完成断点续传并登记附件
+// @Security ApiKeyAuth
+// @Produce json
+// @Success 200 {object} response.Response{data=exampleRes.FilePathResponse}
+// @Router /fileUploadAndDownload/breakpointContinueFinish [post]
 func (b *FileUploadAndDownloadApi) BreakpointContinueFinish(c *gin.Context) {
-	fileMd5 := c.Query("fileMd5")
-	fileName := c.Query("fileName")
-	filePath, err := utils.MakeFile(fileName, fileMd5)
-	if err != nil {
-		global.GVA_LOG.Error("文件创建失败!", zap.Error(err))
-		response.FailWithDetailed(exampleRes.FilePathResponse{FilePath: filePath}, "文件创建失败", c)
-	} else {
-		response.OkWithDetailed(exampleRes.FilePathResponse{FilePath: filePath}, "文件创建成功", c)
+	owner := utils.GetUserID(c)
+	if owner == 0 {
+		c.AbortWithStatus(http.StatusUnauthorized)
+		return
 	}
+	file, err := fileUploadAndDownloadService.FinishChunkUpload(owner, c.Query("fileMd5"), c.Query("fileName"), c.Query("sessionId"))
+	if err != nil {
+		response.FailWithMessage(err.Error(), c)
+		return
+	}
+	response.OkWithDetailed(exampleRes.FilePathResponse{FilePath: file.Url, File: file}, "文件创建成功", c)
 }
 
-// RemoveChunk
-// @Tags      ExaFileUploadAndDownload
-// @Summary   删除切片
-// @Security  ApiKeyAuth
-// @accept    multipart/form-data
-// @Produce   application/json
-// @Param     file  formData  file                           true  "删除缓存切片"
-// @Success   200   {object}  response.Response{msg=string}  "删除切片"
-// @Router    /fileUploadAndDownload/removeChunk [post]
+// RemoveChunk only removes the authenticated owner's session chunks.
+// @Tags ExaFileUploadAndDownload
+// @Summary 删除断点续传分片
+// @Security ApiKeyAuth
+// @Accept json
+// @Produce json
+// @Success 200 {object} response.Response
+// @Router /fileUploadAndDownload/removeChunk [post]
 func (b *FileUploadAndDownloadApi) RemoveChunk(c *gin.Context) {
-	var file example.ExaFile
-	err := c.ShouldBindJSON(&file)
-	if err != nil {
+	owner := utils.GetUserID(c)
+	if owner == 0 {
+		c.AbortWithStatus(http.StatusUnauthorized)
+		return
+	}
+	if !LimitUploadBody(c, 64<<10) {
+		return
+	}
+	var req struct {
+		FileMd5   string `json:"fileMd5"`
+		FileName  string `json:"fileName"`
+		SessionID string `json:"sessionId"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.FailWithMessage("会话参数无效", c)
+		return
+	}
+	if err := fileUploadAndDownloadService.DeleteFileChunk(owner, req.FileMd5, req.FileName, req.SessionID); err != nil {
 		response.FailWithMessage(err.Error(), c)
 		return
 	}
-	// 路径穿越拦截
-	if strings.Contains(file.FilePath, "..") || strings.Contains(file.FilePath, "../") || strings.Contains(file.FilePath, "./") || strings.Contains(file.FilePath, ".\\") {
-		response.FailWithMessage("非法路径，禁止删除", c)
-		return
-	}
-	err = utils.RemoveChunk(file.FileMd5)
-	if err != nil {
-		global.GVA_LOG.Error("缓存切片删除失败!", zap.Error(err))
-		return
-	}
-	err = fileUploadAndDownloadService.DeleteFileChunk(file.FileMd5, file.FilePath)
-	if err != nil {
-		global.GVA_LOG.Error(err.Error(), zap.Error(err))
-		response.FailWithMessage(err.Error(), c)
-		return
-	}
-	response.OkWithMessage("缓存切片删除成功", c)
+	response.OkWithMessage("缓存分片删除成功", c)
 }
