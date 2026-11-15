@@ -181,6 +181,9 @@ definitions:
       path:
         description: 本地文件访问路径
         type: string
+      private-path:
+        description: 私有附件目录，必须位于公开目录之外
+        type: string
       store-path:
         description: 本地文件存储路径
         type: string
@@ -570,6 +573,8 @@ definitions:
         $ref: '#/definitions/config.System'
       tencent-cos:
         $ref: '#/definitions/config.TencentCOS'
+      upload:
+        $ref: '#/definitions/config.Upload'
       zap:
         $ref: '#/definitions/config.Zap'
     type: object
@@ -722,6 +727,24 @@ definitions:
       secret-key:
         type: string
     type: object
+  config.Upload:
+    properties:
+      attachment:
+        $ref: '#/definitions/config.UploadScene'
+      image:
+        $ref: '#/definitions/config.UploadScene'
+      richtext:
+        $ref: '#/definitions/config.UploadScene'
+    type: object
+  config.UploadScene:
+    properties:
+      maxHeight:
+        type: integer
+      maxSize:
+        type: integer
+      maxWidth:
+        type: integer
+    type: object
   config.Zap:
     properties:
       director:
@@ -814,6 +837,8 @@ definitions:
         items:
           $ref: '#/definitions/example.ExaFileChunk'
         type: array
+      fileId:
+        type: integer
       fileMd5:
         type: string
       fileName:
@@ -822,6 +847,12 @@ definitions:
         type: string
       isFinish:
         type: boolean
+      ownerId:
+        type: integer
+      scene:
+        type: string
+      sessionId:
+        type: string
       updatedAt:
         description: 更新时间
         type: string
@@ -838,8 +869,10 @@ definitions:
         type: integer
       fileChunkNumber:
         type: integer
-      fileChunkPath:
+      md5:
         type: string
+      size:
+        type: integer
       updatedAt:
         description: 更新时间
         type: string
@@ -855,14 +888,34 @@ definitions:
       createdAt:
         description: 创建时间
         type: string
+      expiresAt:
+        type: string
+      fileId:
+        type: integer
+      height:
+        type: integer
       key:
         description: 编号
+        type: string
+      mime:
         type: string
       name:
         description: 文件名
         type: string
+      ownerId:
+        type: integer
+      scene:
+        type: string
+      size:
+        type: integer
+      status:
+        type: string
+      storage:
+        type: string
       tag:
         description: 文件标签
+        type: string
+      thumbnailUrl:
         type: string
       updatedAt:
         description: 更新时间
@@ -870,6 +923,21 @@ definitions:
       url:
         description: 文件地址
         type: string
+      visibility:
+        type: string
+      width:
+        type: integer
+    type: object
+  example.attachmentIDsRequest:
+    properties:
+      fileIds:
+        items:
+          type: integer
+        maxItems: 100
+        minItems: 1
+        type: array
+    required:
+    - fileIds
     type: object
   github_com_flipped-aurora_gin-vue-admin_server_config.Email:
     properties:
@@ -1779,6 +1847,8 @@ definitions:
     type: object
   response.FilePathResponse:
     properties:
+      file:
+        $ref: '#/definitions/example.ExaFileUploadAndDownload'
       filePath:
         type: string
     type: object
@@ -4468,7 +4538,7 @@ paths:
       consumes:
       - multipart/form-data
       parameters:
-      - description: an example for breakpoint resume, 断点续传示例
+      - description: 分片文件
         in: formData
         name: file
         required: true
@@ -4477,17 +4547,59 @@ paths:
       - application/json
       responses:
         "200":
-          description: 断点续传到服务器
+          description: OK
           schema:
             allOf:
             - $ref: '#/definitions/response.Response'
             - properties:
-                msg:
-                  type: string
+                data:
+                  $ref: '#/definitions/response.FileResponse'
               type: object
       security:
       - ApiKeyAuth: []
-      summary: 断点续传到服务器
+      summary: 上传断点续传分片
+      tags:
+      - ExaFileUploadAndDownload
+  /fileUploadAndDownload/breakpointContinueFinish:
+    post:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.FilePathResponse'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 完成断点续传并登记附件
+      tags:
+      - ExaFileUploadAndDownload
+  /fileUploadAndDownload/commit:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 文件ID列表
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/example.attachmentIDsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 保留临时附件
       tags:
       - ExaFileUploadAndDownload
   /fileUploadAndDownload/deleteFile:
@@ -4516,61 +4628,55 @@ paths:
       summary: 删除文件
       tags:
       - ExaFileUploadAndDownload
+  /fileUploadAndDownload/download/{id}:
+    get:
+      parameters:
+      - description: 文件ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 下载缩略图
+        in: query
+        name: thumbnail
+        type: boolean
+      produces:
+      - application/octet-stream
+      responses:
+        "200":
+          description: OK
+          schema:
+            type: file
+        "403":
+          description: Forbidden
+          schema:
+            $ref: '#/definitions/response.Response'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 下载受控附件
+      tags:
+      - ExaFileUploadAndDownload
   /fileUploadAndDownload/findFile:
     get:
-      consumes:
-      - multipart/form-data
-      parameters:
-      - description: Find the file, 查找文件
-        in: formData
-        name: file
-        required: true
-        type: file
       produces:
       - application/json
       responses:
         "200":
-          description: 查找文件,返回包括文件详情
+          description: OK
           schema:
             allOf:
             - $ref: '#/definitions/response.Response'
             - properties:
                 data:
                   $ref: '#/definitions/response.FileResponse'
-                msg:
-                  type: string
               type: object
       security:
       - ApiKeyAuth: []
-      summary: 查找文件
-      tags:
-      - ExaFileUploadAndDownload
-    post:
-      consumes:
-      - multipart/form-data
-      parameters:
-      - description: 上传文件完成
-        in: formData
-        name: file
-        required: true
-        type: file
-      produces:
-      - application/json
-      responses:
-        "200":
-          description: 创建文件,返回包括文件路径
-          schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                data:
-                  $ref: '#/definitions/response.FilePathResponse'
-                msg:
-                  type: string
-              type: object
-      security:
-      - ApiKeyAuth: []
-      summary: 创建文件
+      summary: 查找断点续传会话
       tags:
       - ExaFileUploadAndDownload
   /fileUploadAndDownload/getFileList:
@@ -4629,31 +4735,57 @@ paths:
       summary: 导入URL
       tags:
       - ExaFileUploadAndDownload
-  /fileUploadAndDownload/removeChunk:
-    post:
-      consumes:
-      - multipart/form-data
-      parameters:
-      - description: 删除缓存切片
-        in: formData
-        name: file
-        required: true
-        type: file
+  /fileUploadAndDownload/policy:
+    get:
       produces:
       - application/json
       responses:
         "200":
-          description: 删除切片
+          description: OK
           schema:
-            allOf:
-            - $ref: '#/definitions/response.Response'
-            - properties:
-                msg:
-                  type: string
-              type: object
+            $ref: '#/definitions/response.Response'
       security:
       - ApiKeyAuth: []
-      summary: 删除切片
+      summary: 获取附件上传策略
+      tags:
+      - ExaFileUploadAndDownload
+  /fileUploadAndDownload/release:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 文件ID列表
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/example.attachmentIDsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 释放临时附件
+      tags:
+      - ExaFileUploadAndDownload
+  /fileUploadAndDownload/removeChunk:
+    post:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 删除断点续传分片
       tags:
       - ExaFileUploadAndDownload
   /fileUploadAndDownload/upload:
@@ -4666,6 +4798,22 @@ paths:
         name: file
         required: true
         type: file
+      - description: image、richtext 或 attachment
+        in: formData
+        name: scene
+        type: string
+      - description: public 或 private；普通附件默认 private
+        in: formData
+        name: visibility
+        type: string
+      - description: 是否为临时文件
+        in: formData
+        name: temporary
+        type: boolean
+      - description: 附件分类ID
+        in: formData
+        name: classId
+        type: integer
       produces:
       - application/json
       responses:

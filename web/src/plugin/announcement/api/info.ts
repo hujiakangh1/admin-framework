@@ -1,5 +1,6 @@
 import { request } from '@/utils/request'
 import type { ApiResponse, PageInfo } from '@/types/api'
+import type { AttachmentLink } from '@/utils/managedAttachments'
 
 export type Info = {
   ID?: number
@@ -7,7 +8,7 @@ export type Info = {
   title: string
   content: string
   userID?: number
-  attachments: { name: string; url: string; uid?: number }[]
+  attachments: (AttachmentLink & { uid?: number })[]
 }
 export type InfoQuery = PageInfo & { startCreatedAt?: Date; endCreatedAt?: Date }
 export type InfoDataSource = { userID?: { label: string; value: number }[] }

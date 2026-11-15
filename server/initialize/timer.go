@@ -2,10 +2,13 @@ package initialize
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
+	fileService "github.com/flipped-aurora/gin-vue-admin/server/service/example"
 	"github.com/flipped-aurora/gin-vue-admin/server/task"
 	"github.com/robfig/cron/v3"
+	"go.uber.org/zap"
 )
 
 func Timer() {
@@ -21,6 +24,20 @@ func Timer() {
 		}, "定时清理数据库【日志，黑名单】内容", option...)
 		if err != nil {
 			fmt.Println("add timer error:", err)
+		}
+		_, err = global.GVA_Timer.AddTaskByFunc("ManagedAttachmentCleanup", "0 15 * * * *", func() {
+			if global.GVA_DB == nil {
+				return
+			}
+			if err := fileService.FileUploadAndDownloadServiceApp.CleanupExpiredFiles(time.Now()); err != nil {
+				global.GVA_LOG.Error("附件清理失败", zap.Error(err))
+			}
+			if err := fileService.FileUploadAndDownloadServiceApp.CleanupExpiredChunks(time.Now()); err != nil {
+				global.GVA_LOG.Error("过期分片清理失败", zap.Error(err))
+			}
+		}, "清理过期临时附件并重试删除", option...)
+		if err != nil {
+			global.GVA_LOG.Error("注册附件清理任务失败", zap.Error(err))
 		}
 
 		_, err = global.GVA_Timer.AddTaskByFunc("KingdeeLingxingSalesOrderSync", "0 */10 * * * *", func() {

@@ -118,8 +118,10 @@
             <div class="file-list">
               <el-tag
                 v-for="file in scope.row.attachments"
-                :key="file.uid"
-                @click="downloadFile(file.url)"
+                :key="file.fileId || file.uid || file.url"
+                :title="file.url.includes('/fileUploadAndDownload/download/') ? '私有附件仅上传者可下载' : file.name"
+                class="cursor-pointer"
+                @click="downloadFile(file)"
               >
                 {{ file.name }}
               </el-tag>
@@ -235,6 +237,8 @@
     getInfoList
   } from '@/plugin/announcement/api/info'
   import { getUrl } from '@/utils/image'
+  import { downloadManagedFile } from '@/api/fileUploadAndDownload'
+  import { resolveAttachmentDownload, type AttachmentLink } from '@/utils/managedAttachments'
   // 富文本组件
   import RichEdit from '@/components/richtext/rich-edit.vue'
   // 文件选择组件
@@ -490,8 +494,17 @@
     })
   }
 
-  const downloadFile = (url: string) => {
-    window.open(getUrl(url), '_blank')
+  const downloadFile = async (file: AttachmentLink) => {
+    try {
+      const download = resolveAttachmentDownload(file)
+      if (download.kind === 'private') {
+        await downloadManagedFile(download.fileId, file.name)
+      } else {
+        window.open(getUrl(download.url), '_blank', 'noopener')
+      }
+    } catch (error) {
+      ElMessage.error(error instanceof Error ? error.message : '附件下载失败')
+    }
   }
 </script>
 

@@ -5,6 +5,7 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/model/common/response"
 	"github.com/flipped-aurora/gin-vue-admin/server/plugin/announcement/model"
 	"github.com/flipped-aurora/gin-vue-admin/server/plugin/announcement/model/request"
+	"github.com/flipped-aurora/gin-vue-admin/server/utils"
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 )
@@ -29,10 +30,10 @@ func (a *info) CreateInfo(c *gin.Context) {
 		response.FailWithMessage(err.Error(), c)
 		return
 	}
-	err = serviceInfo.CreateInfo(&info)
+	err = serviceInfo.CreateInfo(&info, utils.GetUserID(c))
 	if err != nil {
 		global.GVA_LOG.Error("创建失败!", zap.Error(err))
-		response.FailWithMessage("创建失败", c)
+		response.FailWithMessage("创建失败："+err.Error(), c)
 		return
 	}
 	response.OkWithMessage("创建成功", c)
@@ -92,10 +93,10 @@ func (a *info) UpdateInfo(c *gin.Context) {
 		response.FailWithMessage(err.Error(), c)
 		return
 	}
-	err = serviceInfo.UpdateInfo(info)
+	err = serviceInfo.UpdateInfo(info, utils.GetUserID(c))
 	if err != nil {
 		global.GVA_LOG.Error("更新失败!", zap.Error(err))
-		response.FailWithMessage("更新失败", c)
+		response.FailWithMessage("更新失败："+err.Error(), c)
 		return
 	}
 	response.OkWithMessage("更新成功", c)

@@ -3,7 +3,8 @@ package response
 import "github.com/flipped-aurora/gin-vue-admin/server/model/example"
 
 type FilePathResponse struct {
-	FilePath string `json:"filePath"`
+	FilePath string                           `json:"filePath"`
+	File     example.ExaFileUploadAndDownload `json:"file"`
 }
 
 type FileResponse struct {

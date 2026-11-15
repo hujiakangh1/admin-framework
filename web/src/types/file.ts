@@ -1,10 +1,18 @@
 export interface FileRecord {
   ID?: number
+  fileId?: number
   name: string
   classId: number
   url: string
   tag: string
   key: string
+  size?: number
+  mime?: string
+  visibility?: 'public' | 'private'
+  status?: string
+  thumbnailUrl?: string
+  ownerId?: number
+  storage?: string
   [key: string]: unknown
 }
 

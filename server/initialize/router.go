@@ -3,11 +3,13 @@ package initialize
 import (
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/flipped-aurora/gin-vue-admin/server/docs"
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	"github.com/flipped-aurora/gin-vue-admin/server/middleware"
 	"github.com/flipped-aurora/gin-vue-admin/server/router"
+	"github.com/flipped-aurora/gin-vue-admin/server/utils/upload"
 	"github.com/gin-gonic/gin"
 	swaggerFiles "github.com/swaggo/files"
 	ginSwagger "github.com/swaggo/gin-swagger"
@@ -18,13 +20,31 @@ type justFilesFilesystem struct {
 }
 
 func (fs justFilesFilesystem) Open(name string) (http.File, error) {
-	f, err := fs.fs.Open(name)
+	for _, segment := range strings.Split(strings.ReplaceAll(name, "\\", "/"), "/") {
+		if strings.HasPrefix(segment, ".") {
+			return nil, os.ErrPermission
+		}
+	}
+	var f http.File
+	var err error
+	if directory, ok := fs.fs.(http.Dir); ok {
+		// Rooted opens reject symlink/junction escapes into sibling private files.
+		root, openErr := os.OpenRoot(string(directory))
+		if openErr != nil {
+			return nil, openErr
+		}
+		f, err = root.Open(strings.TrimPrefix(name, "/"))
+		root.Close()
+	} else {
+		f, err = fs.fs.Open(name)
+	}
 	if err != nil {
 		return nil, err
 	}
 
 	stat, err := f.Stat()
-	if err == nil && stat.IsDir() {
+	if err != nil || stat.IsDir() {
+		f.Close()
 		return nil, os.ErrPermission
 	}
 
@@ -51,7 +71,22 @@ func Routers() *gin.Engine {
 	// Router.Static("/assets", "./dist/assets")   // dist里面的静态资源
 	// Router.StaticFile("/", "./dist/index.html") // 前端网页入口页面
 
-	Router.StaticFS(global.GVA_CONFIG.Local.StorePath, justFilesFilesystem{http.Dir(global.GVA_CONFIG.Local.StorePath)})
+	if global.GVA_CONFIG.Local.StorePath != "" {
+		if _, err := upload.LocalRoot(true); err != nil {
+			panic(err)
+		}
+	}
+	publicPath := global.GVA_CONFIG.Local.Path
+	if publicPath == "" {
+		publicPath = "uploads/file"
+	}
+	staticGroup := Router.Group("").Use(func(c *gin.Context) {
+		c.Header("X-Content-Type-Options", "nosniff")
+		c.Header("Content-Security-Policy", "sandbox")
+		c.Header("Cache-Control", "public, max-age=3600")
+		c.Next()
+	})
+	staticGroup.StaticFS("/"+strings.Trim(publicPath, "/"), justFilesFilesystem{http.Dir(global.GVA_CONFIG.Local.StorePath)})
 	// Router.Use(middleware.LoadTls())  // 如果需要使用https 请打开此中间件 然后前往 core/server.go 将启动模式 更变为 Router.RunTLS("端口","你的cre/pem文件","你的key文件")
 	if global.GVA_CONFIG.System.EnableCors {
 		Router.Use(middleware.Cors())
@@ -69,6 +104,9 @@ func Routers() *gin.Engine {
 	PrivateGroup := Router.Group(global.GVA_CONFIG.System.RouterPrefix)
 
 	PrivateGroup.Use(middleware.JWTAuth()).Use(middleware.CasbinHandler())
+	attachmentGroup := Router.Group(global.GVA_CONFIG.System.RouterPrefix)
+	attachmentGroup.Use(middleware.JWTAuth())
+	exampleRouter.InitManagedFileRouter(attachmentGroup)
 
 	{
 		// 健康监测

@@ -70,6 +70,7 @@ func RegisterTables() {
 		example.ExaCustomer{},
 		example.ExaFileChunk{},
 		example.ExaFileUploadAndDownload{},
+		example.ExaAttachmentReference{},
 		example.ExaAttachmentCategory{},
 	)
 	if err != nil {

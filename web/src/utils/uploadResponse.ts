@@ -32,5 +32,11 @@ export const getUploadedFile = (response: unknown): UploadedFileResult => {
     return { ok: false, message: '上传响应缺少文件信息' }
   }
 
+  const { name, url } = data.file
+  if (typeof name !== 'string' || !name.trim() || typeof url !== 'string' || !url.trim() ||
+    /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(url) && !/^https?:\/\//i.test(url)) {
+    return { ok: false, message: '上传响应包含无效的文件名称或地址' }
+  }
+
   return { ok: true, file: data.file as FileRecord }
 }

@@ -3361,11 +3361,11 @@ const docTemplate = `{
                 "tags": [
                     "ExaFileUploadAndDownload"
                 ],
-                "summary": "断点续传到服务器",
+                "summary": "上传断点续传分片",
                 "parameters": [
                     {
                         "type": "file",
-                        "description": "an example for breakpoint resume, 断点续传示例",
+                        "description": "分片文件",
                         "name": "file",
                         "in": "formData",
                         "required": true
@@ -3373,7 +3373,7 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "断点续传到服务器",
+                        "description": "OK",
                         "schema": {
                             "allOf": [
                                 {
@@ -3382,12 +3382,86 @@ const docTemplate = `{
                                 {
                                     "type": "object",
                                     "properties": {
-                                        "msg": {
-                                            "type": "string"
+                                        "data": {
+                                            "$ref": "#/definitions/response.FileResponse"
                                         }
                                     }
                                 }
                             ]
+                        }
+                    }
+                }
+            }
+        },
+        "/fileUploadAndDownload/breakpointContinueFinish": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ExaFileUploadAndDownload"
+                ],
+                "summary": "完成断点续传并登记附件",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.FilePathResponse"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/fileUploadAndDownload/commit": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ExaFileUploadAndDownload"
+                ],
+                "summary": "保留临时附件",
+                "parameters": [
+                    {
+                        "description": "文件ID列表",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/example.attachmentIDsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3440,6 +3514,57 @@ const docTemplate = `{
                 }
             }
         },
+        "/fileUploadAndDownload/download/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/octet-stream"
+                ],
+                "tags": [
+                    "ExaFileUploadAndDownload"
+                ],
+                "summary": "下载受控附件",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "文件ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "下载缩略图",
+                        "name": "thumbnail",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "file"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    },
+                    "404": {
+                        "description": "Not Found",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/fileUploadAndDownload/findFile": {
             "get": {
                 "security": [
@@ -3447,28 +3572,16 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "consumes": [
-                    "multipart/form-data"
-                ],
                 "produces": [
                     "application/json"
                 ],
                 "tags": [
                     "ExaFileUploadAndDownload"
                 ],
-                "summary": "查找文件",
-                "parameters": [
-                    {
-                        "type": "file",
-                        "description": "Find the file, 查找文件",
-                        "name": "file",
-                        "in": "formData",
-                        "required": true
-                    }
-                ],
+                "summary": "查找断点续传会话",
                 "responses": {
                     "200": {
-                        "description": "查找文件,返回包括文件详情",
+                        "description": "OK",
                         "schema": {
                             "allOf": [
                                 {
@@ -3479,58 +3592,6 @@ const docTemplate = `{
                                     "properties": {
                                         "data": {
                                             "$ref": "#/definitions/response.FileResponse"
-                                        },
-                                        "msg": {
-                                            "type": "string"
-                                        }
-                                    }
-                                }
-                            ]
-                        }
-                    }
-                }
-            },
-            "post": {
-                "security": [
-                    {
-                        "ApiKeyAuth": []
-                    }
-                ],
-                "consumes": [
-                    "multipart/form-data"
-                ],
-                "produces": [
-                    "application/json"
-                ],
-                "tags": [
-                    "ExaFileUploadAndDownload"
-                ],
-                "summary": "创建文件",
-                "parameters": [
-                    {
-                        "type": "file",
-                        "description": "上传文件完成",
-                        "name": "file",
-                        "in": "formData",
-                        "required": true
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "创建文件,返回包括文件路径",
-                        "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "data": {
-                                            "$ref": "#/definitions/response.FilePathResponse"
-                                        },
-                                        "msg": {
-                                            "type": "string"
                                         }
                                     }
                                 }
@@ -3640,6 +3701,68 @@ const docTemplate = `{
                 }
             }
         },
+        "/fileUploadAndDownload/policy": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ExaFileUploadAndDownload"
+                ],
+                "summary": "获取附件上传策略",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/fileUploadAndDownload/release": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "ExaFileUploadAndDownload"
+                ],
+                "summary": "释放临时附件",
+                "parameters": [
+                    {
+                        "description": "文件ID列表",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/example.attachmentIDsRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
         "/fileUploadAndDownload/removeChunk": {
             "post": {
                 "security": [
@@ -3648,7 +3771,7 @@ const docTemplate = `{
                     }
                 ],
                 "consumes": [
-                    "multipart/form-data"
+                    "application/json"
                 ],
                 "produces": [
                     "application/json"
@@ -3656,33 +3779,12 @@ const docTemplate = `{
                 "tags": [
                     "ExaFileUploadAndDownload"
                 ],
-                "summary": "删除切片",
-                "parameters": [
-                    {
-                        "type": "file",
-                        "description": "删除缓存切片",
-                        "name": "file",
-                        "in": "formData",
-                        "required": true
-                    }
-                ],
+                "summary": "删除断点续传分片",
                 "responses": {
                     "200": {
-                        "description": "删除切片",
+                        "description": "OK",
                         "schema": {
-                            "allOf": [
-                                {
-                                    "$ref": "#/definitions/response.Response"
-                                },
-                                {
-                                    "type": "object",
-                                    "properties": {
-                                        "msg": {
-                                            "type": "string"
-                                        }
-                                    }
-                                }
-                            ]
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -3712,6 +3814,30 @@ const docTemplate = `{
                         "name": "file",
                         "in": "formData",
                         "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "image、richtext 或 attachment",
+                        "name": "scene",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "string",
+                        "description": "public 或 private；普通附件默认 private",
+                        "name": "visibility",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "是否为临时文件",
+                        "name": "temporary",
+                        "in": "formData"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "附件分类ID",
+                        "name": "classId",
+                        "in": "formData"
                     }
                 ],
                 "responses": {
@@ -10031,6 +10157,10 @@ const docTemplate = `{
                     "description": "本地文件访问路径",
                     "type": "string"
                 },
+                "private-path": {
+                    "description": "私有附件目录，必须位于公开目录之外",
+                    "type": "string"
+                },
                 "store-path": {
                     "description": "本地文件存储路径",
                     "type": "string"
@@ -10586,6 +10716,9 @@ const docTemplate = `{
                 "tencent-cos": {
                     "$ref": "#/definitions/config.TencentCOS"
                 },
+                "upload": {
+                    "$ref": "#/definitions/config.Upload"
+                },
                 "zap": {
                     "$ref": "#/definitions/config.Zap"
                 }
@@ -10797,6 +10930,34 @@ const docTemplate = `{
                 }
             }
         },
+        "config.Upload": {
+            "type": "object",
+            "properties": {
+                "attachment": {
+                    "$ref": "#/definitions/config.UploadScene"
+                },
+                "image": {
+                    "$ref": "#/definitions/config.UploadScene"
+                },
+                "richtext": {
+                    "$ref": "#/definitions/config.UploadScene"
+                }
+            }
+        },
+        "config.UploadScene": {
+            "type": "object",
+            "properties": {
+                "maxHeight": {
+                    "type": "integer"
+                },
+                "maxSize": {
+                    "type": "integer"
+                },
+                "maxWidth": {
+                    "type": "integer"
+                }
+            }
+        },
         "config.Zap": {
             "type": "object",
             "properties": {
@@ -10928,6 +11089,9 @@ const docTemplate = `{
                         "$ref": "#/definitions/example.ExaFileChunk"
                     }
                 },
+                "fileId": {
+                    "type": "integer"
+                },
                 "fileMd5": {
                     "type": "string"
                 },
@@ -10939,6 +11103,15 @@ const docTemplate = `{
                 },
                 "isFinish": {
                     "type": "boolean"
+                },
+                "ownerId": {
+                    "type": "integer"
+                },
+                "scene": {
+                    "type": "string"
+                },
+                "sessionId": {
+                    "type": "string"
                 },
                 "updatedAt": {
                     "description": "更新时间",
@@ -10963,8 +11136,11 @@ const docTemplate = `{
                 "fileChunkNumber": {
                     "type": "integer"
                 },
-                "fileChunkPath": {
+                "md5": {
                     "type": "string"
+                },
+                "size": {
+                    "type": "integer"
                 },
                 "updatedAt": {
                     "description": "更新时间",
@@ -10987,16 +11163,46 @@ const docTemplate = `{
                     "description": "创建时间",
                     "type": "string"
                 },
+                "expiresAt": {
+                    "type": "string"
+                },
+                "fileId": {
+                    "type": "integer"
+                },
+                "height": {
+                    "type": "integer"
+                },
                 "key": {
                     "description": "编号",
+                    "type": "string"
+                },
+                "mime": {
                     "type": "string"
                 },
                 "name": {
                     "description": "文件名",
                     "type": "string"
                 },
+                "ownerId": {
+                    "type": "integer"
+                },
+                "scene": {
+                    "type": "string"
+                },
+                "size": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "storage": {
+                    "type": "string"
+                },
                 "tag": {
                     "description": "文件标签",
+                    "type": "string"
+                },
+                "thumbnailUrl": {
                     "type": "string"
                 },
                 "updatedAt": {
@@ -11006,6 +11212,28 @@ const docTemplate = `{
                 "url": {
                     "description": "文件地址",
                     "type": "string"
+                },
+                "visibility": {
+                    "type": "string"
+                },
+                "width": {
+                    "type": "integer"
+                }
+            }
+        },
+        "example.attachmentIDsRequest": {
+            "type": "object",
+            "required": [
+                "fileIds"
+            ],
+            "properties": {
+                "fileIds": {
+                    "type": "array",
+                    "maxItems": 100,
+                    "minItems": 1,
+                    "items": {
+                        "type": "integer"
+                    }
                 }
             }
         },
@@ -12314,6 +12542,9 @@ const docTemplate = `{
         "response.FilePathResponse": {
             "type": "object",
             "properties": {
+                "file": {
+                    "$ref": "#/definitions/example.ExaFileUploadAndDownload"
+                },
                 "filePath": {
                     "type": "string"
                 }

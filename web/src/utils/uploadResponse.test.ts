@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { getUploadedFile } from './uploadResponse'
 
 describe('getUploadedFile', () => {
+  it.each([
+    { name: 'photo.png' },
+    { url: 'uploads/file/photo.png' },
+    { name: 12, url: 'uploads/file/photo.png' },
+    { name: 'photo.png', url: 'javascript:alert(1)' }
+  ])('rejects unusable uploaded file data %j', (file) => {
+    expect(getUploadedFile({ code: 0, data: { file } }).ok).toBe(false)
+  })
   it('returns the uploaded file from a successful upload response', () => {
     const result = getUploadedFile({
       code: 0,

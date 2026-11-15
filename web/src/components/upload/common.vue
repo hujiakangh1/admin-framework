@@ -5,22 +5,24 @@
       :before-upload="checkFile"
       :on-error="uploadError"
       :on-success="uploadSuccess"
+      :accept="acceptedExtensions"
       :show-file-list="false"
-      :data="{'classId': props.classId}"
+      :data="uploadData"
       :headers="{'x-token': token}"
       multiple
       class="upload-btn"
     >
-      <el-button type="primary" :icon="Upload">普通上传</el-button>
+      <el-button type="primary" :icon="Upload" :loading="fullscreenLoading">普通上传</el-button>
     </el-upload>
   </div>
 </template>
 
 <script setup lang="ts">
-  import { ref } from 'vue'
+  import { computed, onMounted, ref } from 'vue'
   import { ElMessage } from 'element-plus'
   import type { UploadProps } from 'element-plus'
-  import { isVideoMime, isImageMime } from '@/utils/image'
+  import { chooseMediaScene, fallbackPolicies, validateUpload, validateImageDimensions } from '@/utils/uploadPolicy'
+  import { loadUploadPolicies } from '@/api/fileUploadAndDownload'
   import { getBaseUrl } from '@/utils/format'
   import { Upload } from '@element-plus/icons-vue'
   import { useUserStore } from '@/pinia'
@@ -32,7 +34,13 @@
 
   const userStore = useUserStore()
 
-  const token = userStore.token
+  const token = computed(() => userStore.token)
+  const policies = ref(fallbackPolicies)
+  onMounted(async () => { policies.value = await loadUploadPolicies() })
+  const acceptedExtensions = computed(() => [
+    ...policies.value.image.extensions.filter((extension) => extension !== '.svg'),
+    ...['.mp4', '.webm'].filter((extension) => policies.value.attachment.extensions.includes(extension))
+  ].join(','))
 
   const props = withDefaults(defineProps<{ classId?: number }>(), {
     classId: 0
@@ -41,38 +49,33 @@
   const emit = defineEmits<{ (_event: 'on-success', _url: string): void }>()
 
   const fullscreenLoading = ref(false)
+  const uploadData: UploadProps['data'] = (file) => ({
+    classId: props.classId,
+    scene: chooseMediaScene(file) || 'image',
+    visibility: 'public',
+    temporary: false
+  })
 
-  const checkFile: UploadProps['beforeUpload'] = (file) => {
+  const checkFile: UploadProps['beforeUpload'] = async (file) => {
     fullscreenLoading.value = true
-    const isLt500K = file.size / 1024 / 1024 < 0.5 // 500K, @todo 应支持在项目中设置
-    const isLt5M = file.size / 1024 / 1024 < 5 // 5MB, @todo 应支持项目中设置
-    const isVideo = isVideoMime(file.type)
-    const isImage = isImageMime(file.type)
-    let pass = true
-    if (!isVideo && !isImage) {
-      ElMessage.error(
-        '上传图片只能是 jpg,png,svg,webp 格式, 上传视频只能是 mp4,webm 格式!'
-      )
+    try {
+      const scene = chooseMediaScene(file)
+      if (!scene) throw new Error('普通上传仅支持图片及 MP4、WebM 视频')
+      policies.value = await loadUploadPolicies()
+      const policy = policies.value[scene]
+      const message = validateUpload(file, policy)
+      if (message) throw new Error(message)
+      if (scene === 'image') await validateImageDimensions(file, policy)
+      return true
+    } catch (error) {
+      ElMessage.error(error instanceof Error ? error.message : '媒体文件校验失败')
       fullscreenLoading.value = false
-      pass = false
+      return false
     }
-    if (!isLt5M && isVideo) {
-      ElMessage.error('上传视频大小不能超过 5MB')
-      fullscreenLoading.value = false
-      pass = false
-    }
-    if (!isLt500K && isImage) {
-      ElMessage.error('未压缩的上传图片大小不能超过 500KB，请使用压缩上传')
-      fullscreenLoading.value = false
-      pass = false
-    }
-
-    console.log('upload file check result: ', pass)
-
-    return pass
   }
 
   const uploadSuccess: UploadProps['onSuccess'] = (response) => {
+    fullscreenLoading.value = false
     const result = getUploadedFile(response)
     if (!result.ok) {
       ElMessage.error(`上传失败：${result.message}`)
