@@ -59,6 +59,17 @@ func (s *SiteProfileService) Save(req blogReq.SaveSiteProfileReq) (blogRes.Admin
 
 	var profile blog.SiteProfile
 	err = s.db.Transaction(func(tx *gorm.DB) error {
+		var certificationsJSON []byte
+		if req.Certifications != nil {
+			certifications, err := validateCertifications(tx, *req.Certifications)
+			if err != nil {
+				return err
+			}
+			certificationsJSON, err = json.Marshal(certifications)
+			if err != nil {
+				return err
+			}
+		}
 		if err := validateContactChannels(tx, req.ContactChannels); err != nil {
 			return err
 		}
@@ -83,6 +94,9 @@ func (s *SiteProfileService) Save(req blogReq.SaveSiteProfileReq) (blogRes.Admin
 		entity.ProfessionalFocus = blog.LongText(req.ProfessionalFocus)
 		entity.CollaborationApproach = blog.LongText(req.CollaborationApproach)
 		entity.ContactChannelsJSON = blog.LongText(contactChannelsJSON)
+		if req.Certifications != nil {
+			entity.CertificationsJSON = blog.LongText(certificationsJSON)
+		}
 		if err := tx.Save(entity).Error; err != nil {
 			return err
 		}
@@ -107,6 +121,10 @@ func (s *SiteProfileService) GetPublic() (blogRes.PublicSiteProfile, error) {
 }
 
 func toPublicSiteProfile(profile blog.SiteProfile) (blogRes.PublicSiteProfile, error) {
+	certifications, err := decodeCertifications(profile.CertificationsJSON)
+	if err != nil {
+		return blogRes.PublicSiteProfile{}, err
+	}
 	capabilities := make([]string, 0)
 	if err := json.Unmarshal([]byte(profile.CapabilitiesJSON), &capabilities); err != nil {
 		return blogRes.PublicSiteProfile{}, err
@@ -139,6 +157,7 @@ func toPublicSiteProfile(profile blog.SiteProfile) (blogRes.PublicSiteProfile, e
 		ProfessionalFocus:     string(profile.ProfessionalFocus),
 		CollaborationApproach: string(profile.CollaborationApproach),
 		ContactChannels:       publicChannels,
+		Certifications:        publicCertifications(certifications),
 	}, nil
 }
 
@@ -168,6 +187,10 @@ func (s *SiteProfileService) EnsureSingleton(tx *gorm.DB) (*blog.SiteProfile, er
 }
 
 func toAdminSiteProfile(profile blog.SiteProfile) (blogRes.AdminSiteProfile, error) {
+	certifications, err := decodeCertifications(profile.CertificationsJSON)
+	if err != nil {
+		return blogRes.AdminSiteProfile{}, err
+	}
 	capabilities := make([]string, 0)
 	if err := json.Unmarshal([]byte(profile.CapabilitiesJSON), &capabilities); err != nil {
 		return blogRes.AdminSiteProfile{}, err
@@ -198,9 +221,10 @@ func toAdminSiteProfile(profile blog.SiteProfile) (blogRes.AdminSiteProfile, err
 			CollaborationApproach: string(profile.CollaborationApproach),
 			ContactChannels:       channels,
 		},
-		ID:        profile.ID,
-		CreatedAt: profile.CreatedAt,
-		UpdatedAt: profile.UpdatedAt,
+		ID:             profile.ID,
+		Certifications: certifications,
+		CreatedAt:      profile.CreatedAt,
+		UpdatedAt:      profile.UpdatedAt,
 	}, nil
 }
 

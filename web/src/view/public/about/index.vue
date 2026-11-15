@@ -37,6 +37,12 @@
         <h2>{{ section.title }}</h2>
         <p class="preserve-lines">{{ section.text || '资料正在整理中。' }}</p>
       </section>
+      <section v-if="profile.certifications?.length" class="about-section">
+        <h2>专业认证</h2>
+        <RouterLink to="/certifications" class="text-link"
+          >查看全部认证 ↗</RouterLink
+        >
+      </section>
       <ContactPanel :channels="profile.contactChannels"
     /></template>
   </section>

@@ -21,6 +21,8 @@ describe('public route boundary', () => {
     expect(routeByPath('/articles/bos-plugin').meta.public).toBe(true)
     expect(routeByPath('/cases/warehouse').meta.public).toBe(true)
     expect(routeByPath('/about').meta.public).toBe(true)
+    expect(routeByPath('/certifications').name).toBe('PublicCertifications')
+    expect(routeByPath('/certifications').meta.public).toBe(true)
     expect(routeByPath('/admin').meta.public).not.toBe(true)
   })
 
@@ -44,6 +46,12 @@ describe('public route boundary', () => {
       setupRouter
     })
 
+    await expect(
+      guard(
+        asNavigationLocation('/certifications', router),
+        asNavigationLocation('/', router)
+      )
+    ).resolves.toBe(true)
     await expect(
       guard(
         asNavigationLocation('/articles/bos-plugin', router),

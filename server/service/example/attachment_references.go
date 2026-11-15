@@ -102,7 +102,7 @@ func AttachmentInUse(tx *gorm.DB, file model.ExaFileUploadAndDownload) (bool, er
 	}{
 		{"blog_articles", []string{"cover_image_url", "content_markdown"}},
 		{"blog_case_studies", []string{"cover_image_url", "pain_points", "solution", "technical_implementation", "result_metrics"}},
-		{"blog_site_profiles", []string{"avatar_url", "brand_logo_url", "contact_channels_json", "biography"}},
+		{"blog_site_profiles", []string{"avatar_url", "brand_logo_url", "contact_channels_json", "certifications_json", "biography"}},
 		{"gva_announcements_info", []string{"attachments", "content"}},
 	} {
 		if !tx.Migrator().HasTable(entry.table) {

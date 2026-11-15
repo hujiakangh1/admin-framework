@@ -6,6 +6,7 @@ const assert = require('node:assert/strict')
 const http = require('node:http')
 const fs = require('node:fs')
 const path = require('node:path')
+const { Buffer } = require('node:buffer')
 
 const root = path.resolve(__dirname, '../dist')
 const now = '2026-10-21T12:00:00Z'
@@ -55,6 +56,35 @@ const profile = {
   biography: '合成验收资料。',
   professionalFocus: '系统集成与业务协作。',
   collaborationApproach: '从业务问题开始。',
+  certifications: [
+    ...Array.from({ length: 6 }, (_, index) => ({
+      name: `合成认证 ${index + 1}`,
+      issuer: '合成发证机构',
+      issuedOn: '',
+      expiresOn: index === 2 ? '2000-01-01' : '',
+      imageUrl:
+        index === 0
+          ? 'https://media.example.test/certificate.png'
+          : index === 1
+          ? 'https://media.example.test/missing.png'
+          : '',
+      verificationUrl: 'https://example.test/certificate',
+      sortOrder: 5 - index,
+      isPublic: true,
+      featured: index < 5
+    })),
+    {
+      name: '私有合成认证',
+      issuer: '私有机构',
+      issuedOn: '',
+      expiresOn: '',
+      imageUrl: '',
+      verificationUrl: 'https://private.example.test/certificate',
+      sortOrder: -100,
+      isPublic: false,
+      featured: true
+    }
+  ],
   contactChannels: [
     {
       kind: 'email',
@@ -76,6 +106,8 @@ const articles = [article]
 const cases = [caseStudy]
 const calls = []
 let failArticleFeed = false
+let failProfile = false
+let legacyProfile = false
 const menus = [
   {
     ID: 1,
@@ -113,6 +145,16 @@ async function mock(route) {
   const request = route.request()
   const url = new URL(request.url())
   const endpoint = url.pathname.replace(/^\/api(?=\/)/, '')
+  if (url.hostname === 'media.example.test') {
+    if (url.pathname.includes('missing')) return route.abort('failed')
+    return route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/Z5sAAAAASUVORK5CYII=',
+        'base64'
+      )
+    })
+  }
   if (!/^\/(public|blog|user|menu|base|sysParams)\//.test(endpoint)) {
     if (url.pathname.startsWith('/api/'))
       return route.fulfill({ json: { code: 0, data: {}, msg: '成功' } })
@@ -155,11 +197,22 @@ async function mock(route) {
       captchaLength: 4,
       openCaptcha: false
     })
-  if (endpoint === '/public/site-profile')
+  if (endpoint === '/public/site-profile') {
+    if (failProfile) return route.abort('failed')
     return respond({
       ...profile,
+      certifications: legacyProfile
+        ? undefined
+        : profile.certifications
+            .filter((item) => item.isPublic)
+            .map((item) => {
+              const publicItem = { ...item }
+              delete publicItem.isPublic
+              return publicItem
+            }),
       contactChannels: profile.contactChannels.filter((c) => c.isPublic)
     })
+  }
   if (endpoint === '/blog/site-profile') {
     if (request.method() === 'PUT')
       Object.assign(profile, request.postDataJSON())
@@ -275,6 +328,83 @@ async function main() {
     await page.goto(base)
     await page.getByRole('heading', { name: profile.heroTitle }).waitFor()
     await page.getByRole('heading', { name: caseStudy.title }).waitFor()
+    await page
+      .getByRole('navigation')
+      .getByRole('link', { name: '认证资质', exact: true })
+      .waitFor({ timeout: 5000 })
+    assert.equal(await page.locator('.certification-card').count(), 4)
+    assert.equal(
+      await page.getByText('私有合成认证', { exact: true }).count(),
+      0
+    )
+    assert.deepEqual(
+      await page.locator('.certification-card h3').allTextContents(),
+      ['合成认证 5', '合成认证 4', '合成认证 3', '合成认证 2']
+    )
+    await page
+      .getByRole('navigation')
+      .getByRole('link', { name: '认证资质', exact: true })
+      .click()
+    await page.getByRole('heading', { name: '认证资质', exact: true }).waitFor()
+    await page.locator('.certification-card').nth(5).waitFor()
+    assert.equal(await page.locator('.certification-card').count(), 6)
+    await page.getByText('证书图片暂时无法加载', { exact: true }).waitFor()
+    assert.equal(await page.getByText('已过期', { exact: true }).count(), 1)
+    await page
+      .getByRole('button', { name: '预览合成认证 1证书', exact: true })
+      .click()
+    await page
+      .getByRole('dialog', { name: '合成认证 1证书预览', exact: true })
+      .waitFor()
+    await page.keyboard.press('Escape')
+    await page.getByRole('dialog').waitFor({ state: 'hidden' })
+    assert.equal(
+      await page
+        .getByRole('button', { name: '预览合成认证 1证书', exact: true })
+        .evaluate((el) => el === document.activeElement),
+      true
+    )
+    await page.setViewportSize({ width: 375, height: 812 })
+    assert.equal(
+      await page
+        .locator('.public-portal')
+        .evaluate((el) => el.scrollWidth <= window.innerWidth),
+      true
+    )
+    if (process.env.BLOG_SCREENSHOT_DIR)
+      await page.screenshot({
+        path: path.join(
+          process.env.BLOG_SCREENSHOT_DIR,
+          'certifications-mobile.png'
+        ),
+        fullPage: true
+      })
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    if (process.env.BLOG_SCREENSHOT_DIR)
+      await page.screenshot({
+        path: path.join(
+          process.env.BLOG_SCREENSHOT_DIR,
+          'certifications-desktop.png'
+        ),
+        fullPage: true
+      })
+    await page.goto(base + '/about')
+    await page
+      .locator('main')
+      .getByRole('link', { name: '查看全部认证', exact: false })
+      .waitFor()
+    failProfile = true
+    await page.goto(base + '/certifications')
+    await page.getByRole('button', { name: '重新加载' }).waitFor()
+    failProfile = false
+    await page.getByRole('button', { name: '重新加载' }).click()
+    await page.locator('.certification-card').nth(5).waitFor()
+    legacyProfile = true
+    await page.reload()
+    await page.getByRole('heading', { name: '认证资料正在整理中' }).waitFor()
+    legacyProfile = false
+    await page.goto(base)
+    await page.getByRole('heading', { name: profile.heroTitle }).waitFor()
     assert.equal(
       calls.some(
         (c) =>
@@ -396,12 +526,70 @@ async function main() {
     const preview = page.locator('.blog-contact-preview')
     assert.equal(await preview.getByText('public@example.test').count(), 1)
     assert.equal(await preview.getByText('private@example.test').count(), 0)
+    await page
+      .getByRole('button', { name: '预览公开认证', exact: true })
+      .click()
+    const certPreview = page.locator('.blog-certification-preview')
+    await certPreview.locator('.certification-card').nth(5).waitFor()
+    assert.equal(await certPreview.getByText('私有合成认证').count(), 0)
+    await page.getByRole('button', { name: '添加认证', exact: true }).click()
+    const newCert = page.locator('.certification-editor-item').last()
+    await newCert
+      .getByLabel('认证名称', { exact: true })
+      .fill('合成财务实施认证')
+    await newCert.getByLabel('发证机构', { exact: true }).fill('合成机构')
+    await newCert
+      .getByLabel('验证链接（HTTPS）', { exact: true })
+      .fill('https://example.test/finance-certificate')
+    assert.equal(
+      await newCert
+        .getByRole('checkbox', { name: '允许在公开网站展示', exact: true })
+        .isChecked(),
+      false
+    )
+    await newCert
+      .locator('label.el-checkbox')
+      .filter({ hasText: '首页精选认证' })
+      .click()
+    assert.equal(
+      await certPreview.getByText('合成财务实施认证', { exact: true }).count(),
+      0
+    )
+    await newCert
+      .locator('label.el-checkbox')
+      .filter({ hasText: '允许在公开网站展示' })
+      .click()
+    await certPreview
+      .getByRole('heading', { name: '合成财务实施认证', exact: true })
+      .waitFor()
+    await page
+      .getByRole('button', { name: '保存站点资料', exact: true })
+      .click()
+    await page.getByText('站点资料已保存', { exact: true }).waitFor()
+    await page.reload()
+    await page
+      .locator('.certification-editor-item')
+      .last()
+      .getByLabel('认证名称', { exact: true })
+      .waitFor()
+    assert.equal(
+      await page
+        .locator('.certification-editor-item')
+        .last()
+        .getByLabel('认证名称', { exact: true })
+        .inputValue(),
+      '合成财务实施认证'
+    )
+    await page.goto(base + '/certifications')
+    await page
+      .getByRole('heading', { name: '合成财务实施认证', exact: true })
+      .waitFor()
     await page.goto(base + '/layout/no-such-page')
     await page.getByText('页面被神秘力量吸走了', { exact: true }).waitFor()
     assert.equal(new URL(page.url()).pathname, '/layout/404')
     assert.deepEqual(errors, [])
     console.log(
-      'PASS: public desktop/mobile, no anonymous admin bootstrap, missing/error/retry, safe Markdown, authenticated editor preview/save/publish/offline, case draft, contact privacy.'
+      'PASS: public desktop/mobile, no anonymous admin bootstrap, missing/error/retry, safe Markdown, editors, contact privacy, certification filtering/preview/expiry/legacy/retry/admin save.'
     )
   } catch (error) {
     if (process.env.BLOG_SCREENSHOT_DIR)

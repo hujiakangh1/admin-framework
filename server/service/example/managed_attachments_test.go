@@ -127,6 +127,16 @@ func TestPrivateAttachmentReferenceDoesNotMatchAnotherFileIDPrefix(t *testing.T)
 	require.NoError(t, service.DeleteFileForUser(file.ID, 9))
 }
 
+func TestManagedDeletionProtectsCertificationImages(t *testing.T) {
+	service := setupManagedFiles(t)
+	file, err := service.UploadManagedFile(newTestFileHeader(t, "certificate.png", managedPNG(t)), UploadOptions{OwnerID: 9, Scene: "image", Visibility: "public"})
+	require.NoError(t, err)
+	require.NoError(t, global.GVA_DB.AutoMigrate(&blogModel.SiteProfile{}))
+	profile := blogModel.SiteProfile{CertificationsJSON: blogModel.LongText(`[{"imageUrl":"` + file.Url + `"}]`)}
+	require.NoError(t, global.GVA_DB.Create(&profile).Error)
+	require.ErrorIs(t, service.DeleteFileForUser(file.ID, 9), ErrFileInUse)
+}
+
 func TestManagedUploadCompensatesFailedRegistration(t *testing.T) {
 	service := setupManagedFiles(t)
 	require.NoError(t, global.GVA_DB.Migrator().DropTable(&fileModel.ExaFileUploadAndDownload{}))

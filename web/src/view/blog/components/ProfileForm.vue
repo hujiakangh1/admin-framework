@@ -7,12 +7,16 @@
   import { usePublicProfile } from '@/composables/usePublicProfile'
   import ContactPanel from '@/components/public/ContactPanel.vue'
   import BlogImagePicker from './BlogImagePicker.vue'
+  import CertificationEditor from './CertificationEditor.vue'
+  import CertificationGallery from '@/components/public/CertificationGallery.vue'
+  import { publicCertifications } from '@/utils/certifications'
   const props = defineProps<{ profile: AdminSiteProfile }>()
   const emit = defineEmits<{ saved: [profile: AdminSiteProfile] }>()
   const form = reactive(profilePayload())
   const saving = ref(false)
   const error = ref('')
   const preview = ref(false)
+  const previewCertifications = ref(false)
   const { load: refreshPublic } = usePublicProfile()
   const textFields = [
     { key: 'brandName', label: '品牌名称' },
@@ -26,12 +30,7 @@
   watch(
     () => props.profile,
     (value) => {
-      const keys = Object.keys(profilePayload()) as Array<keyof typeof form>
-      for (const key of keys) Object.assign(form, { [key]: value[key] })
-      form.capabilities = [...value.capabilities]
-      form.contactChannels = value.contactChannels.map((channel) => ({
-        ...channel
-      }))
+      Object.assign(form, profilePayload(value))
     },
     { immediate: true }
   )
@@ -41,11 +40,7 @@
     saving.value = true
     error.value = ''
     try {
-      const response = await updateSiteProfile({
-        ...form,
-        capabilities: [...form.capabilities],
-        contactChannels: form.contactChannels.map((channel) => ({ ...channel }))
-      })
+      const response = await updateSiteProfile(profilePayload(form))
       if (response.code === 0) {
         emit('saved', response.data)
         ElMessage.success('站点资料已保存')
@@ -66,7 +61,7 @@
       type="error"
       :closable="false"
     /><el-alert
-      title="保存后公开资料立即更新。联系方式仅在勾选「允许在公开网站展示」后公开。"
+      title="保存后公开资料立即更新。联系方式和认证仅在勾选「允许在公开网站展示」后公开。"
       type="info"
       :closable="false"
     /><el-form label-position="top" :disabled="saving"
@@ -94,10 +89,10 @@
               field.key === 'brandName'
                 ? 200
                 : ['roleDescription', 'heroTitle'].includes(field.key)
-                  ? 300
-                  : field.key === 'heroSummary'
-                    ? 5000
-                    : 100000
+                ? 300
+                : field.key === 'heroSummary'
+                ? 5000
+                : 100000
             " /></el-form-item
         ><el-form-item label="个人头像"
           ><BlogImagePicker v-model="form.avatarUrl" /></el-form-item
@@ -129,6 +124,7 @@
           >
         </div></el-form-item
       >
+      <CertificationEditor v-model="form.certifications" />
       <h2>联系渠道</h2>
       <p class="blog-editor-note">未勾选的渠道保留在后台，不会返回给访客。</p>
       <div
@@ -177,6 +173,9 @@
         >添加联系渠道</el-button
       >
       <div class="blog-profile-actions">
+        <el-button @click="previewCertifications = !previewCertifications">{{
+          previewCertifications ? '收起认证预览' : '预览公开认证'
+        }}</el-button>
         <el-button @click="preview = !preview">{{
           preview ? '收起公开预览' : '预览公开联系方式'
         }}</el-button
@@ -185,6 +184,21 @@
         >
       </div></el-form
     >
+    <div
+      v-if="previewCertifications"
+      class="public-portal blog-certification-preview"
+    >
+      <h2>公开认证预览</h2>
+      <CertificationGallery
+        :items="publicCertifications(form.certifications)"
+      />
+      <p
+        v-if="!form.certifications.some((item) => item.isPublic)"
+        class="blog-editor-note"
+      >
+        当前没有允许公开的认证。
+      </p>
+    </div>
     <div v-if="preview" class="public-portal blog-contact-preview">
       <ContactPanel :channels="previewProfile.contactChannels" />
       <p

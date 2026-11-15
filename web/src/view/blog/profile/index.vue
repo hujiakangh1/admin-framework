@@ -29,7 +29,7 @@
     <div class="blog-admin-heading">
       <div>
         <h1>站点资料</h1>
-        <p>维护个人介绍、首页内容和明确授权公开的联系渠道。</p>
+        <p>维护个人介绍、首页内容、认证资质和明确授权公开的联系渠道。</p>
       </div>
       <a href="/about" target="_blank" rel="noopener noreferrer"
         >查看关于页面 ↗</a

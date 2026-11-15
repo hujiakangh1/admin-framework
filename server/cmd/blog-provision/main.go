@@ -9,6 +9,7 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	"github.com/flipped-aurora/gin-vue-admin/server/initialize"
 	blog "github.com/flipped-aurora/gin-vue-admin/server/service/blog"
+	driver "github.com/go-sql-driver/mysql"
 	"go.uber.org/zap"
 	"gorm.io/gorm/logger"
 	"io"
@@ -46,7 +47,23 @@ func run(args []string, output io.Writer, execute func(options) error) int {
 		return 2
 	}
 	if err := execute(o); err != nil {
-		fmt.Fprintln(output, "Blog provisioning failed. Check configuration and database readiness; no connection details are printed.")
+		var mysqlError *driver.MySQLError
+		if errors.As(err, &mysqlError) {
+			hint := "check database readiness and schema compatibility"
+			switch mysqlError.Number {
+			case 1101, 1067:
+				hint = "check schema default-value expressions"
+			case 1044, 1142, 1143:
+				hint = "database account lacks required privileges"
+			case 1045:
+				hint = "database authentication failed"
+			case 1049:
+				hint = "configured database does not exist"
+			}
+			fmt.Fprintf(output, "Blog provisioning failed. MySQL error %d: %s; no connection details are printed.\n", mysqlError.Number, hint)
+		} else {
+			fmt.Fprintln(output, "Blog provisioning failed. Check configuration and database readiness; no connection details are printed.")
+		}
 		return 1
 	}
 	fmt.Fprintln(output, "Blog provisioning complete.")
@@ -54,8 +71,12 @@ func run(args []string, output io.Writer, execute func(options) error) int {
 }
 func execute(o options) (err error) {
 	defer func() {
-		if recover() != nil {
-			err = errors.New("bootstrap failed")
+		if cause := recover(); cause != nil {
+			if causeError, ok := cause.(error); ok {
+				err = fmt.Errorf("bootstrap failed: %w", causeError)
+			} else {
+				err = errors.New("bootstrap failed")
+			}
 		}
 	}()
 	global.GVA_LOG = zap.NewNop()

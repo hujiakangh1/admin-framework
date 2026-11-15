@@ -10,7 +10,7 @@
 | `GET /public/articles/:slug` | 文章列表条目加 `contentMarkdown, seoDescription` |
 | `GET /public/cases` | 分页；条目只包含 `title, slug, scenario, resultSummary, coverImageUrl, featured` |
 | `GET /public/cases/:slug` | 案例条目加 `painPoints, solution, technicalImplementation, resultMetrics, technologyStack, publishedAt` |
-| `GET /public/site-profile` | `brandName, roleDescription, heroTitle, heroSummary, avatarUrl, brandLogoUrl, capabilities, biography, professionalFocus, collaborationApproach, contactChannels` |
+| `GET /public/site-profile` | `brandName, roleDescription, heroTitle, heroSummary, avatarUrl, brandLogoUrl, capabilities, biography, professionalFocus, collaborationApproach, contactChannels, certifications` |
 
 公开 DTO 不包含数据库 ID、发布状态、创建/更新时间。联系渠道 `{ kind, label, value, isPublic }` 仅返回明确 `isPublic=true` 的条目；前端再次过滤。资料未初始化时使用统一不存在响应，不由匿名 GET 创建记录；初始化命令或后台资料读取负责建立单例。
 
@@ -46,6 +46,16 @@
 新建和普通保存不改变发布状态。已发布内容保存时会校验完整性并立即更新公开版本；如需私下编辑，先下线。发布时间不是预约任务，发布立即生效。Slug 在文章与案例之间全局唯一，首次发布后不可修改。
 
 ## 前端与媒体
+
+### 认证资料
+
+站点资料增加 `certifications` 数组，最多 50 条。后台每项为 `{ name, issuer, issuedOn, expiresOn, imageUrl, verificationUrl, sortOrder, isPublic, featured }`；公共项仅返回 `isPublic=true` 的记录，并移除 `isPublic` 字段。公开数组按 `sortOrder` 升序排列，相同排序保持录入顺序。无记录返回 `[]`。
+
+名称、发证机构各最多 200 字符，验证链接最多 1024 字符，仅允许 HTTPS 且不含 URL 用户信息；显式端口须在 0–65535 之间。日期可以为空，非空须为真实的 `YYYY-MM-DD`，有效期不得早于获证日期；排序为 -100000 至 100000 的整数。公开项需要名称、机构，以及可信证书图片或验证链接至少之一。非公开项允许暂缺内容，但不跳过已填字段的格式校验。
+
+`PUT /blog/site-profile` 请求省略 `certifications` 或传 `null` 时保留数据库已有值；传 `[]` 才清空。管理响应返回所有认证，公共响应在服务端过滤私有认证。保持原有 JWT/Casbin 和正文审计脱敏规则。
+
+公开 `/certifications` 不依赖后台登录；首页展示最多四条公开精选认证；关于页提供入口。未填写认证时兼容空数组；截止日当天仍有效，次日起按 Asia/Shanghai 日历日显示已过期。此展示不代表站点自动向发证机构核验。
 
 - 类型：`web/src/types/blog.ts`；公开、管理 API 分别位于 `web/src/api/blog/`。
 - 公开路由使用 `meta.public` 并优先通过守卫，不复用 `meta.client`。`/admin` 为受保护入口，动态菜单仍挂在 `/layout`。
