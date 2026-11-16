@@ -76,9 +76,9 @@ func Routers() *gin.Engine {
 			panic(err)
 		}
 	}
-	publicPath := global.GVA_CONFIG.Local.Path
-	if publicPath == "" {
-		publicPath = "uploads/file"
+	publicPath, err := upload.LocalPublicPath()
+	if err != nil {
+		panic(err)
 	}
 	staticGroup := Router.Group("").Use(func(c *gin.Context) {
 		c.Header("X-Content-Type-Options", "nosniff")

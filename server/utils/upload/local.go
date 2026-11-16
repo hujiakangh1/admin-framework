@@ -122,11 +122,15 @@ func LocalObjectPath(key string, private bool) (string, error) {
 	return p, nil
 }
 
-func localURL(key string, private bool) string {
+func localURL(key string, private bool) (string, error) {
 	if private {
-		return ""
+		return "", nil
 	}
-	return strings.TrimRight(global.GVA_CONFIG.Local.Path, "/") + "/" + key
+	prefix, err := LocalPublicPath()
+	if err != nil {
+		return "", err
+	}
+	return prefix + "/" + key, nil
 }
 
 // writeLocalObject writes a hidden exclusive temporary file, closes it, then
@@ -190,6 +194,10 @@ func (l *Local) UploadFile(file *multipart.FileHeader) (string, string, error) {
 		}
 	}
 	key := time.Now().Format("2006/01/") + uuid.NewString() + ext
+	url, err := localURL(key, l.Private)
+	if err != nil {
+		return "", "", err
+	}
 	src, err := file.Open()
 	if err != nil {
 		return "", "", fmt.Errorf("读取上传文件失败: %w", err)
@@ -202,7 +210,7 @@ func (l *Local) UploadFile(file *multipart.FileHeader) (string, string, error) {
 		_ = l.DeleteFile(key)
 		return "", "", fmt.Errorf("关闭上传文件失败: %w", err)
 	}
-	return localURL(key, l.Private), key, nil
+	return url, key, nil
 }
 
 func (l *Local) DeleteFile(key string) error {
