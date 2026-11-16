@@ -159,6 +159,10 @@ pipeline {
                         } else {
                             throw 'every package is excluded from the test gate; refusing to report success'
                         }
+
+                        Write-Output '--- production upload routing startup smoke ---'
+                        & go test ./initialize -run '^TestProductionUploadStartupSmoke$' -count=1
+                        if ($LASTEXITCODE -ne 0) { throw "production upload startup smoke failed: $LASTEXITCODE" }
                     } finally {
                         Pop-Location
                     }

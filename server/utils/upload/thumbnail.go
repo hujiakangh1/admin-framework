@@ -85,8 +85,12 @@ func GenerateThumbnail(key string, private bool) (string, string, error) {
 		return "", "", fmt.Errorf("生成缩略图失败: %w", err)
 	}
 	thumbKey := path.Join(time.Now().Format("2006/01"), uuid.NewString()+"_thumb"+ext)
+	url, err := localURL(thumbKey, private)
+	if err != nil {
+		return "", "", err
+	}
 	if err := writeLocalObject(thumbKey, private, &data); err != nil {
 		return "", "", err
 	}
-	return thumbKey, localURL(thumbKey, private), nil
+	return thumbKey, url, nil
 }

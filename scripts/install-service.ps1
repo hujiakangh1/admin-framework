@@ -82,6 +82,29 @@ if (-not $SkipAcl) {
         $ErrorActionPreference = $prev
         Write-Step "    granted modify on $p"
     }
+
+    # Private attachments live outside every release and the public uploads root.
+    # Grant only the backend service identity; IIS does not serve this directory.
+    if (-not (Test-Path -LiteralPath $script:GvaPrivateUploadsDir)) {
+        New-Item -ItemType Directory -Path $script:GvaPrivateUploadsDir -Force | Out-Null
+        Write-Step "    created private uploads directory: $script:GvaPrivateUploadsDir"
+    }
+    $privateDir = Get-Item -LiteralPath $script:GvaPrivateUploadsDir -Force
+    if (-not $privateDir.PSIsContainer -or ($privateDir.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw 'Private uploads must be a real directory, not a file or reparse point'
+    }
+    $prev = $ErrorActionPreference
+    try {
+        $ErrorActionPreference = 'Continue'
+        & icacls $script:GvaPrivateUploadsDir /grant ("*$sid" + ':(OI)(CI)M') /t /c /q 2>&1 | Out-Null
+        $privateAclCode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $prev
+    }
+    if ($privateAclCode -ne 0) {
+        throw "Private uploads ACL grant failed with exit code $privateAclCode"
+    }
+    Write-Step "    granted service modify on $script:GvaPrivateUploadsDir"
 }
 
 # ---------------------------------------------------------------- verify

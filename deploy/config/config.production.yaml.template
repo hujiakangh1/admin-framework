@@ -59,20 +59,22 @@ jwt:
 
 # Persistent upload storage: outside every release directory.
 #
-# IMPORTANT - these two keys have different roles in the application code:
-#   local.path       filesystem location uploads are written to (utils/upload/local.go:47)
-#   local.store-path URL prefix AND the root passed to gin's StaticFS
-#                    (initialize/router.go:54) and http.Dir (utils/upload/local.go:40,92)
+# IMPORTANT - these keys have different roles:
+#   local.path         URL prefix for public uploads (never a filesystem drive).
+#   local.store-path   public filesystem root, relative to the service working dir.
+#   local.private-path private filesystem root, outside the public root.
 #
-# gin rejects a StaticFS path containing ':' ("URL parameters can not be used when
-# serving a static folder"), so store-path MUST be a URL-safe relative path. It is
-# resolved against the process working directory, and the deploy script creates
+# gin rejects a StaticFS URL prefix containing ':' or '*'. Keep path URL-safe.
+# store-path is resolved against the process working directory; deploy creates
 #   <release>\server\uploads  ->  D:\gva\data\uploads
 # as a directory junction, which makes the relative path land on the persistent data
-# directory. Uploads are then reachable through IIS as /api/uploads/... .
+# directory. Public uploads remain reachable through IIS as /api/uploads/... .
+# Private uploads need an explicit persistent directory: a default sibling of the
+# release junction would otherwise be inside the disposable release directory.
 local:
-  path: D:/gva/data/uploads
+  path: uploads
   store-path: uploads
+  private-path: D:/gva/data/private-uploads
 
 zap:
   level: info

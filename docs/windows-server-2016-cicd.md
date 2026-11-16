@@ -43,6 +43,7 @@ D:\gva\
 ├─ data\
 │  ├─ config\              生产配置（svc-gva 只读）
 │  ├─ uploads\             用户上传（持久化，不随发布切换）
+│  ├─ private-uploads\     私有附件（持久化，位于公开上传目录之外）
 │  ├─ logs\                应用与 MySQL 日志
 │  ├─ mysql\               MySQL 数据目录
 │  └─ backups\
@@ -54,7 +55,7 @@ D:\gva\
 └─ .secrets\               凭据文件（仅 Administrators + SYSTEM；见下）
 ```
 
-**关键约束**：`uploads`、`logs`、`config`、`mysql` 位于 `data\` 下，**不会**因发布切换被覆盖或删除。
+**关键约束**：`uploads`、`private-uploads`、`logs`、`config`、`mysql` 位于 `data\` 下，**不会**因发布切换被覆盖或删除。
 release 包内不含上述任何内容，也不含密码、密钥、`node_modules`、Git 历史。
 
 ---
@@ -64,7 +65,7 @@ release 包内不含上述任何内容，也不含密码、密钥、`node_module
 | 账户 | 用途 | 权限 |
 | --- | --- | --- |
 | `CLOUDSVR\svc-jenkins` | Jenkins 服务运行身份 | 非管理员；releases/artifacts/workspace 修改，app 修改（切换 junction），scripts/service/tools 读取 |
-| `CLOUDSVR\svc-gva` | gva-server 服务运行身份 | 非管理员；releases/app 读取执行，uploads/logs 修改，config 只读 |
+| `CLOUDSVR\svc-gva` | gva-server 服务运行身份 | 非管理员；releases/app 读取执行，uploads/private-uploads/logs 修改，config 只读 |
 | `NT SERVICE\MySQL84` | MySQL 服务运行身份 | 受限虚拟账户；仅数据目录与 MySQL 日志目录 |
 | `gva_app@localhost` | 应用连接数据库 | 仅 `gva_framework_prod.*` 的 DML/DDL，仅本机 |
 | `gva_backup@localhost` | mysqldump 备份 | 仅 `SELECT, LOCK TABLES, SHOW VIEW, EVENT, TRIGGER` + 全局 `SHOW_ROUTINE` |
@@ -107,9 +108,33 @@ release 包内不含上述任何内容，也不含密码、密钥、`node_module
 | `system.use-multipoint` | `false` | 不启用多点登录 |
 | `mysql.path` / `port` | `127.0.0.1` / `3306` | 仅本机 |
 | `mysql.username` | `gva_app` | 不使用 root |
-| `local.path` / `store-path` | `D:/gva/data/uploads` | 持久化，位于 release 之外 |
+| `local.path` | `uploads` | 公开文件 URL 前缀，经 IIS 访问为 `/api/uploads/...`，不能填磁盘路径 |
+| `local.store-path` | `uploads` | 相对服务工作目录，通过 release 内的 uploads junction 指向持久公开目录 |
+| `local.private-path` | `D:/gva/data/private-uploads` | 显式持久私有目录，位于公开 uploads 根目录之外 |
 | `zap.director` | `D:/gva/data/logs/app` | 持久化日志 |
 | `zap.retention-day` | `30` | 日志保留期，避免无限增长 |
+
+旧配置曾把 `local.path` 写成磁盘路径。应用的 `LocalPublicPath` 兼容逻辑仅在
+`local.path` 是盘符路径、且 `local.store-path` 是有效相对 URL 前缀时回退使用后者。
+新配置应直接使用上表中的 `uploads`。URL 前缀需通过校验，不能含盘符、冒号、
+通配符或目录穿越片段；磁盘根目录只配置在 `store-path` / `private-path`。
+
+发布脚本继续创建 `<release>\server\uploads` 到持久公开目录的 junction。
+不要省略 `private-path`：默认同级私有目录会按 release 内的词法路径推导，
+无法保证随公开 junction 一起持久化，旧 release 清理可能删除其中的文件。
+私有目录及其缩略图应独立纳入备份与恢复演练。分片临时目录目前按
+`store-path` 的父目录推导；使用 release 内的相对公开路径时，不保证未完成上传
+能够跨发布续传，不能将其视为已随私有目录持久化。
+
+现有环境升级时，先备份数据库、公开目录及实际使用过的私有目录，在停止写入的
+受控窗口迁移已有私有文件（保留对象键与相对目录），再由运维审核并应用配置和
+`common.ps1` / `install-service.ps1` 的更新。安装脚本的内容 ACL 步骤会创建
+持久私有目录并向后端服务账号 SID 授予 Modify；新授权失败会立即报错。
+`-SkipAcl` 会跳过创建与授权，使用前必须自行完成等效配置。私有目录不应授予
+IIS 应用池读取权限，也不应通过扩大整个 `data` 目录权限解决访问错误；核对继承
+和已有显式 ACL，移除不必要的访问。确认实际服务登录身份与获授权账号一致。
+仓库模板修改不会更新服务器上已有配置；不要重新生成或覆盖包含生产密钥的
+配置文件。脚本与配置仅由运维在受控窗口应用，普通发布不自动迁移私有目录。
 
 ---
 
