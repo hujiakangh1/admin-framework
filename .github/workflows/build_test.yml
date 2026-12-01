@@ -57,6 +57,9 @@ jobs:
         run: pnpm run typecheck
 
       - name: Build
+        # Vite 构建峰值内存较高；私有仓库 runner 默认 Node 堆上限不足会以退出码 134 中止
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
         run: pnpm run build
 
   backend:
