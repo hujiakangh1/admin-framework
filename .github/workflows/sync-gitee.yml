@@ -1,0 +1,33 @@
+name: Sync to Gitee
+
+# 每次 master 有新提交时，把 master 同步到 Gitee 镜像仓库。
+# 需要在 GitHub 仓库 Settings -> Secrets and variables -> Actions 中配置 GITEE_TOKEN（Gitee 私人令牌）。
+# 使用普通 push（非强推）：若 Gitee 上存在 GitHub 没有的提交，同步会失败而不是覆盖。
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: sync-gitee
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Push to Gitee
+        env:
+          GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
+        run: |
+          if [ -z "$GITEE_TOKEN" ]; then
+            echo "::error::GITEE_TOKEN secret is not set"
+            exit 1
+          fi
+          git push "https://hu-jiakang11:${GITEE_TOKEN}@gitee.com/hu-jiakang11/admin-framework.git" HEAD:refs/heads/master
