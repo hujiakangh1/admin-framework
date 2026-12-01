@@ -18,6 +18,7 @@ concurrency:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Check out branch
         uses: actions/checkout@v4
@@ -25,6 +26,7 @@ jobs:
           fetch-depth: 0
 
       - name: Push to Gitee
+        timeout-minutes: 15
         env:
           GITEE_TOKEN: ${{ secrets.GITEE_TOKEN }}
         run: |
@@ -32,4 +34,6 @@ jobs:
             echo "::error::GITEE_TOKEN secret is not set"
             exit 1
           fi
-          git push --force "https://hu-jiakang11:${GITEE_TOKEN}@gitee.com/hu-jiakang11/admin-framework.git" HEAD:refs/heads/master
+          # 显示上传进度；传输速度持续 60 秒低于 1 KB/s 时视为卡死并失败
+          git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=60 \
+            push --force --progress "https://hu-jiakang11:${GITEE_TOKEN}@gitee.com/hu-jiakang11/admin-framework.git" HEAD:refs/heads/master
