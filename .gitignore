@@ -41,3 +41,6 @@ id_ed25519
 deploy/config/config.production.yaml
 deploy/secrets/
 server/config.production.yaml
+
+# --- build artifacts: compiled binaries are produced by CI, never committed ---
+*.exe
