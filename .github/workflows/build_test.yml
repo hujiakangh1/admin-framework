@@ -1,64 +1,97 @@
 name: gin-vue-admin build test
 
+# 与 Jenkinsfile 的构建/测试门禁保持一致：
+#   前端：pnpm install --frozen-lockfile -> lint -> typecheck -> build
+#   后端：go build -> go test（按 deploy/ci/test-exclusions.txt 排除）-> 上传启动冒烟测试
+# 仓库不跟踪 go.sum，因此与 Jenkins 一样使用 GOFLAGS=-mod=mod。
+
 on:
   push:
     branches:
       - "*"
     paths-ignore:
-      - "./db/**"
+      - "db/**"
       - "**.md"
   pull_request:
     branches:
       - "*"
     paths-ignore:
-      - "./db/**"
+      - "db/**"
       - "**.md"
+
+concurrency:
+  group: build-test-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   frontend:
     name: Frontend build
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        node-version: [12.x]
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ./web
     steps:
       - name: Check out branch
         uses: actions/checkout@v5
 
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v1
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
         with:
-          node-version: ${{ matrix.node-version }}
+          version: 10
 
-      - name: Build test
-        run: |
-          npm install
-          npm run build
-        working-directory: ./web
+      - name: Set up Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm run lint
+
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      - name: Build
+        run: pnpm run build
 
   backend:
     name: Backend build
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GOFLAGS: -mod=mod
+    defaults:
+      run:
+        working-directory: ./server
     steps:
-      - name: Set up Go 1.14
-        uses: actions/setup-go@v1
-        with:
-          go-version: 1.14
-        id: go
-
       - name: Check out branch
         uses: actions/checkout@v5
 
-      - name: Download dependencies
-        run: |
-          go get -v -t -d ./...
-          if [ -f Gopkg.toml ]; then
-              curl https://raw.githubusercontent.com/golang/dep/master/install.sh | sh
-              dep ensure
-          fi
-        working-directory: ./server
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: server/go.mod
+          # 仓库不跟踪 go.sum，无法作为缓存键
+          cache: false
 
-      - name: Test and Build
+      - name: Build
+        run: go build ./...
+
+      - name: Test
         run: |
-          go build -v -race
-        working-directory: ./server
+          exclusions=$(grep -v '^[[:space:]]*#' ../deploy/ci/test-exclusions.txt | cut -d'#' -f1 | xargs -n1 || true)
+          packages=$(go list ./...)
+          if [ -n "$exclusions" ]; then
+            echo "--- EXCLUDED FROM THE TEST GATE ---"
+            printf '    %s\n' $exclusions
+            packages=$(printf '%s\n' $packages | grep -v -x -F -f <(printf '%s\n' $exclusions))
+          fi
+          go test $packages
+
+      - name: Upload startup smoke test
+        run: go test ./initialize -run '^TestProductionUploadStartupSmoke$' -count=1
