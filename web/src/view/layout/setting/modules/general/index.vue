@@ -134,14 +134,15 @@
               </p>
               <div class="flex items-center gap-3 text-sm">
                 <button
+                  v-if="apiDocsEnabled"
                   type="button"
                   class="font-medium transition-colors duration-150 hover:underline"
                   :style="{ color: config.primaryColor }"
-                  @click="openDocs"
+                  @click="openApiDocs"
                 >
                   API 文档
                 </button>
-                <span class="text-gray-400 dark:text-gray-500">·</span>
+                <span v-if="apiDocsEnabled" class="text-gray-400 dark:text-gray-500">·</span>
                 <span class="text-gray-500 dark:text-gray-400">Apache License 2.0</span>
               </div>
             </div>
@@ -159,6 +160,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { storeToRefs } from 'pinia'
 import { useAppStore } from '@/pinia'
 import Logo from '@/components/logo/index.vue'
+import { apiDocsEnabled, openApiDocs } from '@/utils/doc'
 
 defineOptions({
   name: 'GeneralSettings'
@@ -170,10 +172,6 @@ const uploadRef = ref<UploadInstance>()
 
 const browserInfo = ref('')
 const screenResolution = ref('')
-
-const openDocs = () => {
-  window.open('/swagger/index.html', '_blank', 'noopener,noreferrer')
-}
 
 onMounted(() => {
   const userAgent = navigator.userAgent

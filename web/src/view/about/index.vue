@@ -13,7 +13,10 @@
               面向企业应用开发的全栈基础框架，提供可扩展的权限、代码生成和系统管理能力。
             </p>
           </div>
-          <el-button type="primary" @click="openDocs">打开 API 文档</el-button>
+          <el-button v-if="apiDocsEnabled" type="primary" @click="openApiDocs">打开 API 文档</el-button>
+          <p v-else class="text-sm text-gray-500 dark:text-gray-300">
+            生产环境未开放 API 文档，请在开发环境查看。
+          </p>
         </div>
       </el-card>
 
@@ -46,14 +49,11 @@
 <script setup lang="ts">
   import packageInfo from '../../../package.json'
   import Logo from '@/components/logo/index.vue'
+  import { apiDocsEnabled, openApiDocs } from '@/utils/doc'
 
   defineOptions({
     name: 'About'
   })
 
   const version = `v${packageInfo.version}`
-
-  const openDocs = () => {
-    window.open('/swagger/index.html', '_blank', 'noopener,noreferrer')
-  }
 </script>
