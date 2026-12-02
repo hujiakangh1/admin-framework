@@ -7,8 +7,8 @@
         <p class="text-lg">
           常见问题为当前此角色无当前路由，如果确定要使用本路由，请到角色管理进行分配
         </p>
-        <p>
-          <a href="/swagger/index.html" target="_blank" class="text-blue-600">打开 API 文档</a>
+        <p v-if="apiDocsEnabled">
+          <a href="/swagger/index.html" target="_blank" rel="noopener noreferrer" class="text-blue-600">打开 API 文档</a>
         </p>
         <el-button @click="toDashboard">返回首页</el-button>
       </div>
@@ -20,6 +20,7 @@
   import { useUserStore } from '@/pinia/modules/user'
   import { useRouter } from 'vue-router'
   import { emitter } from '@/utils/bus'
+  import { apiDocsEnabled } from '@/utils/doc'
 
   defineOptions({
     name: 'Error'

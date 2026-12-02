@@ -127,6 +127,7 @@
   import { reactive, ref, onUnmounted } from 'vue'
   import { ElLoading, ElMessage, ElMessageBox } from 'element-plus'
   import { useRouter } from 'vue-router'
+  import { openApiDocs } from '@/utils/doc'
 
   defineOptions({
     name: 'Init'
@@ -152,7 +153,7 @@
   }
 
   const goDoc = () => {
-    window.open('/swagger/index.html', '_blank')
+    openApiDocs()
   }
 
   const out = ref(false)
@@ -294,7 +295,7 @@
           }
         ).then(() => {
           // 点击确认按钮，打开AI配置文档
-          window.open('/swagger/index.html', '_blank')
+          openApiDocs()
           router.push({ name: 'Login' })
         }).catch(() => {
           // 点击取消按钮或关闭弹窗，直接跳转到登录页

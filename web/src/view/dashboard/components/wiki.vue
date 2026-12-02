@@ -14,6 +14,8 @@
 </template>
 
 <script setup lang="ts">
+  import { apiDocsEnabled, isApiDocsUrl } from '@/utils/doc'
+
   const wikis = [
     {
       title: 'Vue3',
@@ -31,7 +33,7 @@
       title: '项目说明',
       url: '/about'
     }
-  ]
+  ].filter((item) => apiDocsEnabled || !isApiDocsUrl(item.url))
 </script>
 
 <style scoped lang="scss"></style>
