@@ -48,3 +48,18 @@ describe('managed upload policy', () => {
     expect(policies.attachment.maxSize).toBe(20 * 1024 * 1024)
   })
 })
+
+describe('attachment fallback policy', () => {
+  it('accepts CSV reported by Windows browsers as application/vnd.ms-excel', () => {
+    const file = new File(['a,b\n1,2\n'], 'report.csv', { type: 'application/vnd.ms-excel' })
+    expect(validateUpload(file, fallbackPolicies.attachment)).toBeUndefined()
+  })
+
+  it.each([
+    ['report.xls', 'application/vnd.ms-excel'],
+    ['report.doc', 'application/msword'],
+    ['slides.ppt', 'application/vnd.ms-powerpoint']
+  ])('rejects %s because the server does not support legacy Office files', (name, type) => {
+    expect(validateUpload(new File(['x'], name, { type }), fallbackPolicies.attachment)).toBeTruthy()
+  })
+})
