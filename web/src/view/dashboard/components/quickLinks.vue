@@ -24,7 +24,7 @@
       </div>
     </div>
 
-    <div>
+    <div v-if="recentVisits.length">
       <div class="mb-2 text-xs tracking-wide text-black/55 dark:text-white/55">常用外链</div>
       <div class="space-y-2">
         <button
@@ -57,6 +57,7 @@
     Memo
   } from '@element-plus/icons-vue'
   import { useRouter } from 'vue-router'
+  import { apiDocsEnabled, isApiDocsUrl, toDoc } from '@/utils/doc'
   import type { Component } from 'vue'
 
   interface QuickLink {
@@ -72,7 +73,7 @@
   }
 
   const openLink = (item: QuickLink) => {
-    window.open(item.path, '_blank', 'noopener,noreferrer')
+    toDoc(item.path)
   }
 
   const shortcuts = [
@@ -86,7 +87,7 @@
 
   const recentVisits = [
     { icon: Link, title: 'API 文档', path: '/swagger/index.html' }
-  ]
+  ].filter((item) => apiDocsEnabled || !isApiDocsUrl(item.path))
 </script>
 
 <style scoped lang="scss"></style>

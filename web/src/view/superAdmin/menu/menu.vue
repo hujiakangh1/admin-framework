@@ -466,6 +466,7 @@
               effect="light"
             >
               <el-icon
+                v-if="apiDocsEnabled"
                 class="cursor-pointer text-blue-500 hover:text-blue-700"
                 @click="toDoc('/swagger/index.html')"
               >
@@ -566,7 +567,7 @@
   import { ElMessage, ElMessageBox } from 'element-plus'
   import type { FormInstance } from 'element-plus'
   import { QuestionFilled, InfoFilled, Delete } from '@element-plus/icons-vue'
-  import { toDoc } from '@/utils/doc'
+  import { apiDocsEnabled, toDoc } from '@/utils/doc'
   import { toLowerCase } from '@/utils/stringFun'
   import ComponentsCascader from '@/view/superAdmin/menu/components/components-cascader.vue'
 
