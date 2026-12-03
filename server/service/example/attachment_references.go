@@ -29,12 +29,22 @@ func ReplaceAttachmentReferences(tx *gorm.DB, businessType string, businessID ui
 		ordered = append(ordered, id)
 	}
 	sort.Slice(ordered, func(i, j int) bool { return ordered[i] < ordered[j] })
+	// Files already bound to this record may be kept by any editor of it;
+	// only newly attached private files must belong to the current user.
+	var bound []uint
+	if err := tx.Model(&model.ExaAttachmentReference{}).Where("business_type = ? AND business_id = ?", businessType, businessID).Pluck("file_id", &bound).Error; err != nil {
+		return err
+	}
+	alreadyBound := make(map[uint]bool, len(bound))
+	for _, id := range bound {
+		alreadyBound[id] = true
+	}
 	for _, id := range ordered {
 		var file model.ExaFileUploadAndDownload
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&file, id).Error; err != nil {
 			return ErrFileUnavailable
 		}
-		if file.Visibility == "private" && (userID == 0 || file.OwnerID != userID) {
+		if file.Visibility == "private" && !alreadyBound[id] && (userID == 0 || file.OwnerID != userID) {
 			return ErrFileAccessDenied
 		}
 		if file.Status == "temporary" && (userID == 0 || file.OwnerID != userID) {

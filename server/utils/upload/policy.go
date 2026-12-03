@@ -76,8 +76,10 @@ func PolicyFor(scene string) (Policy, error) {
 		policy.MaxHeight = settings.MaxHeight
 	}
 	if scene == "attachment" {
+		// Windows browsers report .csv as application/vnd.ms-excel when Excel is
+		// installed. Validate still checks the content, so .xls stays rejected.
 		policy.Extensions = append(policy.Extensions, ".pdf", ".zip", ".docx", ".xlsx", ".pptx", ".txt", ".csv", ".mp4", ".webm")
-		policy.MimeTypes = append(policy.MimeTypes, "application/pdf", "application/zip", "application/x-zip-compressed", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "text/plain", "text/csv", "video/mp4", "video/webm", "application/octet-stream")
+		policy.MimeTypes = append(policy.MimeTypes, "application/pdf", "application/zip", "application/x-zip-compressed", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/vnd.openxmlformats-officedocument.presentationml.presentation", "text/plain", "text/csv", "application/vnd.ms-excel", "video/mp4", "video/webm", "application/octet-stream")
 	}
 	return policy, nil
 }

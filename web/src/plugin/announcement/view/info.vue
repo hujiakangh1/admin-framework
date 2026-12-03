@@ -217,7 +217,7 @@
           </el-select>
         </el-form-item>
         <el-form-item label="附件:" prop="attachments">
-          <SelectFile v-model="formData.attachments" />
+          <SelectFile v-model="formData.attachments" visibility="public" />
         </el-form-item>
       </el-form>
     </el-drawer>
