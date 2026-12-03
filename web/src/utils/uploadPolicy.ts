@@ -21,20 +21,19 @@ export const fallbackPolicies: UploadPolicies = {
   richtext: { maxSize: 10 * 1024 * 1024, extensions: ['.jpg', '.jpeg', '.png', '.webp', '.gif'], mimeTypes: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], maxWidth: 8192, maxHeight: 8192 },
   attachment: {
     maxSize: 20 * 1024 * 1024,
+    // Must mirror server/utils/upload/policy.go; used only when /policy fails.
     extensions: [
-      '.jpg', '.jpeg', '.png', '.webp', '.gif', '.pdf', '.txt', '.csv',
-      '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.zip', '.mp4', '.webm'
+      '.jpg', '.jpeg', '.png', '.gif', '.webp', '.pdf', '.zip', '.docx',
+      '.xlsx', '.pptx', '.txt', '.csv', '.mp4', '.webm'
     ],
     mimeTypes: [
-      'image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf',
-      'text/plain', 'text/csv', 'application/msword',
+      'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf',
+      'application/zip', 'application/x-zip-compressed',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'application/vnd.ms-excel',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'application/vnd.ms-powerpoint',
       'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-      'application/zip', 'application/x-zip-compressed', 'application/octet-stream',
-      'video/mp4', 'video/webm'
+      'text/plain', 'text/csv', 'application/vnd.ms-excel',
+      'video/mp4', 'video/webm', 'application/octet-stream'
     ]
   }
 }

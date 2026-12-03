@@ -34,7 +34,7 @@
           </el-select>
         </el-form-item>
         <el-form-item label="附件:" prop="attachments">
-          <SelectFile v-model="formData.attachments" />
+          <SelectFile v-model="formData.attachments" visibility="public" />
         </el-form-item>
         <el-form-item>
           <el-button type="primary" @click="save">保存</el-button>

@@ -4,7 +4,7 @@
       v-model:file-list="fileList"
       multiple
       :action="`${getBaseUrl()}/fileUploadAndDownload/upload`"
-      :data="{ scene: 'attachment', visibility: 'private', temporary: true }"
+      :data="{ scene: 'attachment', visibility, temporary: true }"
       :before-upload="beforeUpload"
       :before-remove="beforeRemove"
       :on-error="uploadError"
@@ -20,7 +20,7 @@
     >
       <el-button type="primary">上传文件</el-button>
       <template #tip>
-        <div class="el-upload__tip">私有附件仅上传者可下载，单个文件不超过 {{ (policy.maxSize / 1024 / 1024).toFixed(0) }} MB</div>
+        <div class="el-upload__tip">{{ visibility === 'private' ? '私有附件仅上传者可下载' : '附件对可查看该记录的用户公开' }}，单个文件不超过 {{ (policy.maxSize / 1024 / 1024).toFixed(0) }} MB</div>
       </template>
     </el-upload>
   </div>
@@ -41,7 +41,12 @@
   import { fallbackPolicies, validateUpload } from '@/utils/uploadPolicy'
 
   defineOptions({ name: 'UploadCommon' })
-  withDefaults(defineProps<{ limit?: number; accept?: string }>(), { limit: 3, accept: '' })
+  // Private files can only be downloaded by their uploader; use 'public' for
+  // attachments other users must read (e.g. announcements).
+  withDefaults(
+    defineProps<{ limit?: number; accept?: string; visibility?: 'public' | 'private' }>(),
+    { limit: 3, accept: '', visibility: 'private' }
+  )
   type UploadAjaxError = Parameters<NonNullable<UploadProps['onError']>>[0]
   const emits = defineEmits<{
     'on-success': [response: ApiResponse<UploadFileResult>]

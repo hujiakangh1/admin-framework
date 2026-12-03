@@ -194,6 +194,33 @@ func TestValidateCountsActualBytes(t *testing.T) {
 	}
 }
 
+func TestAttachmentPolicyAcceptsWindowsCSVMimeButNotXLS(t *testing.T) {
+	localConfig(t)
+	policy, err := PolicyFor("attachment")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, mime := range policy.MimeTypes {
+		found = found || mime == "application/vnd.ms-excel"
+	}
+	if !found {
+		t.Fatal("Windows CSV MIME application/vnd.ms-excel is missing from the attachment policy")
+	}
+	for _, extension := range policy.Extensions {
+		if extension == ".xls" || extension == ".doc" || extension == ".ppt" {
+			t.Fatalf("legacy Office extension %s must stay unsupported", extension)
+		}
+	}
+	metadata, err := Validate(uploadHeader(t, "report.csv", []byte("name,amount\nA,1\n")), "attachment")
+	if err != nil || metadata.Mime != "text/csv" {
+		t.Fatalf("csv upload rejected: %v %q", err, metadata.Mime)
+	}
+	if _, err := Validate(uploadHeader(t, "report.xls", []byte("name,amount\n")), "attachment"); err == nil {
+		t.Fatal(".xls accepted")
+	}
+}
+
 func zipData(t *testing.T, entries map[string]string) []byte {
 	t.Helper()
 	var b bytes.Buffer

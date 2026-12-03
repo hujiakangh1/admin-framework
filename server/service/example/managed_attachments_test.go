@@ -157,3 +157,19 @@ func TestManagedUploadCompensatesFailedRegistration(t *testing.T) {
 	}))
 	require.Empty(t, objects)
 }
+
+func TestAttachmentReferencesLetOtherEditorsKeepBoundPrivateFiles(t *testing.T) {
+	service := setupManagedFiles(t)
+	upload := func(name string) fileModel.ExaFileUploadAndDownload {
+		file, err := service.UploadManagedFile(newTestFileHeader(t, name, managedPNG(t)), UploadOptions{OwnerID: 1, Scene: "attachment", Visibility: "private", Temporary: true})
+		require.NoError(t, err)
+		return file
+	}
+	bound, unbound := upload("bound.png"), upload("unbound.png")
+	require.NoError(t, ReplaceAttachmentReferences(global.GVA_DB, "announcement", 7, []uint{bound.ID}, 1))
+	// Another editor saving the record keeps the existing private attachment.
+	require.NoError(t, ReplaceAttachmentReferences(global.GVA_DB, "announcement", 7, []uint{bound.ID}, 2))
+	// But cannot attach someone else's private file that was never bound here.
+	require.ErrorIs(t, ReplaceAttachmentReferences(global.GVA_DB, "announcement", 7, []uint{bound.ID, unbound.ID}, 2), ErrFileAccessDenied)
+	require.ErrorIs(t, ReplaceAttachmentReferences(global.GVA_DB, "announcement", 8, []uint{bound.ID}, 2), ErrFileAccessDenied)
+}

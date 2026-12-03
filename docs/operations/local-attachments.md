@@ -36,10 +36,10 @@ local:
 ## 上传及访问
 
 - `POST /fileUploadAndDownload/upload`，multipart 字段 `file`、`scene`、`visibility`、`temporary`、`classId`。
-- `scene=image` 默认 5 MiB，`richtext` 默认 10 MiB，`attachment` 默认 20 MiB。后端检查实际字节、文件签名和图片尺寸。普通附件默认 private，图片默认 public。
+- `scene=image` 默认 5 MiB，`richtext` 默认 10 MiB，`attachment` 默认 20 MiB。后端检查实际字节、文件签名和图片尺寸。附件 MIME 列表包含 `application/vnd.ms-excel`，用于兼容 Windows 浏览器上报的 `.csv`；`.xls/.doc/.ppt` 仍不支持。普通附件默认 private，图片默认 public。
 - 返回 `data.file` 包含 `ID` / `fileId`、名称、大小、实际 MIME、存储类型、所有者、状态、URL 和可用缩略图。业务集成应保存文件 ID。
 - `GET /fileUploadAndDownload/policy` 返回后端实际策略。前端校验只是提示，不能替代服务端校验。
-- 私有文件通过 `GET /fileUploadAndDownload/download/:id` 下载；`thumbnail=1` 读取缩略图。请求需携带登录凭证，当前权限为仅上传者可访问。没有业务授权的其他公告读者不能下载私有附件。
+- 私有文件通过 `GET /fileUploadAndDownload/download/:id` 下载；`thumbnail=1` 读取缩略图。请求需携带登录凭证，当前权限为仅上传者可访问。没有业务授权的其他公告读者不能下载私有附件。公告附件上传组件（`SelectFile visibility="public"`）因此改为上传公开附件；改动前已上传的私有公告附件仍只有上传者能下载，需要时由上传者重新上传。
 - 新私有文件没有静态访问路径。不要将 private 或分片目录配置为 Nginx alias，也不要把整个 uploads 父目录作为公开静态目录。
 - 本地新文件使用日期 / UUID 路径。旧公开文件仍通过原 URL 访问，升级不会自动把它们改为私有。
 - SVG、HTML、脚本和可执行文件不在普通上传允许列表中。图片压缩不作用于文档原件。缩略图独立于原文件保存。
@@ -48,7 +48,7 @@ local:
 
 所有成功上传均登记数据库，旧参数 `noSave=1` 改为创建临时记录。临时有效期为 24 小时；保留时清空过期时间。
 
-公告在业务事务中关联 `attachments[].fileId` 和正文引用的已登记图片。保存失败则不会提交关联；删除或替换公告附件会解除旧关联。仍被引用的附件不能从媒体库直接删除。文章封面、正文、案例和网站资料中的历史 URL 也会在删除前检查。
+公告在业务事务中关联 `attachments[].fileId` 和正文引用的已登记图片。保存失败则不会提交关联；删除或替换公告附件会解除旧关联。记录已关联的私有附件在其他编辑者保存时会保留；新增他人的私有附件仍会被拒绝。仍被引用的附件不能从媒体库直接删除。文章封面、正文、案例和网站资料中的历史 URL 也会在删除前检查。
 
 其他业务模块接入时，在保存业务记录的同一数据库事务中调用 `ReplaceAttachmentReferences(tx, businessType, businessID, fileIDs, userID)`，删除业务记录时删除对应引用。不要仅在浏览器上传成功后立即把临时文件保留为永久文件。
 
