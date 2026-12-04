@@ -66,12 +66,12 @@ func (e *FileUploadAndDownloadService) UploadManagedFile(header *multipart.FileH
 	} else {
 		backend, err = upload.NewOssWithType(storage)
 		if err != nil {
-			return file, err
+			return file, errors.Join(ErrAttachmentStorage, err)
 		}
 	}
 	url, key, err := backend.UploadFile(header)
 	if err != nil {
-		return file, err
+		return file, errors.Join(ErrAttachmentStorage, err)
 	}
 	file = model.ExaFileUploadAndDownload{
 		Name: filepath.Base(header.Filename), Url: url, Key: key,
@@ -83,7 +83,7 @@ func (e *FileUploadAndDownloadService) UploadManagedFile(header *multipart.FileH
 	if storage == "local" && strings.HasPrefix(file.Mime, "image/") {
 		file.ThumbnailKey, file.ThumbnailURL, err = upload.GenerateThumbnail(key, options.Visibility == "private")
 		if err != nil {
-			return model.ExaFileUploadAndDownload{}, errors.Join(err, backend.DeleteFile(key))
+			return model.ExaFileUploadAndDownload{}, errors.Join(ErrAttachmentStorage, err, backend.DeleteFile(key))
 		}
 	}
 	if options.Temporary {
@@ -95,7 +95,7 @@ func (e *FileUploadAndDownloadService) UploadManagedFile(header *multipart.FileH
 		if file.ThumbnailKey != "" {
 			cleanupErr = errors.Join(cleanupErr, backend.DeleteFile(file.ThumbnailKey))
 		}
-		return model.ExaFileUploadAndDownload{}, errors.Join(errors.New("附件登记失败"), err, cleanupErr)
+		return model.ExaFileUploadAndDownload{}, errors.Join(ErrAttachmentRegistry, err, cleanupErr)
 	}
 	if file.Visibility == "private" {
 		file.Url = fmt.Sprintf("/fileUploadAndDownload/download/%d", file.ID)
@@ -109,7 +109,7 @@ func (e *FileUploadAndDownloadService) UploadManagedFile(header *multipart.FileH
 			if cleanupErr == nil {
 				cleanupErr = global.GVA_DB.Unscoped().Delete(&file).Error
 			}
-			return model.ExaFileUploadAndDownload{}, errors.Join(err, cleanupErr)
+			return model.ExaFileUploadAndDownload{}, errors.Join(ErrAttachmentRegistry, err, cleanupErr)
 		}
 	}
 	file.FileID = file.ID

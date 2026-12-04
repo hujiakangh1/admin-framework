@@ -1,6 +1,7 @@
 package example
 
 import (
+	"errors"
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/common/response"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/example"
@@ -13,6 +14,32 @@ import (
 	"go.uber.org/zap"
 	"strconv"
 )
+
+const schemaOutdatedMessage = "附件数据表结构未升级，请联系管理员执行数据库迁移"
+
+// schemaOutdated reports whether the attachment tables lack columns the current
+// models need. It runs only on the failure path, and logs what is missing.
+func schemaOutdated() bool {
+	missing, err := fileService.MissingManagedFileSchema(global.GVA_DB)
+	if err != nil || len(missing) == 0 {
+		return false
+	}
+	global.GVA_LOG.Error("附件数据表结构未升级，缺少以下表或字段", zap.Strings("missing", missing))
+	return true
+}
+
+func uploadFailureMessage(err error) string {
+	switch {
+	case errors.Is(err, fileService.ErrAttachmentRegistry) && schemaOutdated():
+		return schemaOutdatedMessage
+	case errors.Is(err, fileService.ErrAttachmentRegistry):
+		return "附件登记失败，请稍后重试或联系管理员检查数据库"
+	case errors.Is(err, fileService.ErrAttachmentStorage):
+		return "附件存储失败，请检查存储配置或稍后重试"
+	default:
+		return "上传失败，请稍后重试"
+	}
+}
 
 type FileUploadAndDownloadApi struct{}
 
@@ -84,7 +111,7 @@ func (b *FileUploadAndDownloadApi) UploadFile(c *gin.Context) {
 	file, err := fileUploadAndDownloadService.UploadManagedFile(headers[0], fileService.UploadOptions{OwnerID: ownerID, Scene: scene, Visibility: visibility, Temporary: temporary, ClassID: classID})
 	if err != nil {
 		global.GVA_LOG.Error("上传文件失败!", zap.Error(err))
-		response.FailWithMessage("上传失败，请检查存储配置或稍后重试", c)
+		response.FailWithMessage(uploadFailureMessage(err), c)
 		return
 	}
 	response.OkWithDetailed(exampleRes.ExaFileResponse{File: file}, "上传成功", c)
@@ -149,6 +176,10 @@ func (b *FileUploadAndDownloadApi) GetFileList(c *gin.Context) {
 	list, total, err := fileUploadAndDownloadService.GetFileRecordInfoListForUser(pageInfo, utils.GetUserID(c))
 	if err != nil {
 		global.GVA_LOG.Error("获取失败!", zap.Error(err))
+		if schemaOutdated() {
+			response.FailWithMessage(schemaOutdatedMessage, c)
+			return
+		}
 		response.FailWithMessage("获取失败", c)
 		return
 	}

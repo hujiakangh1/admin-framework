@@ -18,6 +18,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/require"
+	"go.uber.org/zap"
 	"gorm.io/gorm"
 )
 
@@ -99,3 +100,60 @@ func TestUploadAPIRegistersFileAndRejectsSpoofedImage(t *testing.T) {
 	require.NoError(t, db.Model(&model.ExaFileUploadAndDownload{}).Count(&count).Error)
 	require.EqualValues(t, 1, count)
 }
+
+func TestUploadAndListReportOutdatedSchema(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "legacy.db")), &gorm.Config{})
+	require.NoError(t, err)
+	// Table shape before managed attachments: a skipped production migration.
+	require.NoError(t, db.Exec("CREATE TABLE exa_file_upload_and_downloads (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at DATETIME, updated_at DATETIME, deleted_at DATETIME, name TEXT, class_id INTEGER DEFAULT 0, url TEXT, tag TEXT, `key` TEXT)").Error)
+	oldDB, oldConfig, oldLog := global.GVA_DB, global.GVA_CONFIG, global.GVA_LOG
+	global.GVA_DB, global.GVA_LOG = db, zap.NewNop()
+	global.GVA_CONFIG.System.OssType = "local"
+	global.GVA_CONFIG.Local.StorePath = filepath.Join(t.TempDir(), "public")
+	global.GVA_CONFIG.Local.PrivatePath = filepath.Join(t.TempDir(), "private")
+	global.GVA_CONFIG.Local.Path = "uploads/file"
+	t.Cleanup(func() {
+		global.GVA_DB, global.GVA_CONFIG, global.GVA_LOG = oldDB, oldConfig, oldLog
+		raw, _ := db.DB()
+		raw.Close()
+	})
+	router := gin.New()
+	router.Use(func(c *gin.Context) { c.Set("claims", &claims.CustomClaims{BaseClaims: claims.BaseClaims{ID: 7}}) })
+	api := &FileUploadAndDownloadApi{}
+	router.POST("/upload", api.UploadFile)
+	router.POST("/getFileList", api.GetFileList)
+	decode := func(response *httptest.ResponseRecorder) (int, string) {
+		var body struct {
+			Code int    `json:"code"`
+			Msg  string `json:"msg"`
+		}
+		require.NoError(t, json.Unmarshal(response.Body.Bytes(), &body))
+		return body.Code, body.Msg
+	}
+
+	var image bytes.Buffer
+	require.NoError(t, png.Encode(&image, image0()))
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	part, err := writer.CreateFormFile("file", "photo.png")
+	require.NoError(t, err)
+	_, err = part.Write(image.Bytes())
+	require.NoError(t, err)
+	require.NoError(t, writer.WriteField("scene", "image"))
+	require.NoError(t, writer.Close())
+	req := httptest.NewRequest(http.MethodPost, "/upload", &body)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	response := httptest.NewRecorder()
+	router.ServeHTTP(response, req)
+	code, msg := decode(response)
+	require.NotZero(t, code)
+	require.Equal(t, schemaOutdatedMessage, msg)
+
+	response = httptest.NewRecorder()
+	router.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/getFileList", bytes.NewBufferString(`{"page":1,"pageSize":10}`)))
+	code, msg = decode(response)
+	require.NotZero(t, code)
+	require.Equal(t, schemaOutdatedMessage, msg)
+}
+
+func image0() image.Image { return image.NewRGBA(image.Rect(0, 0, 4, 4)) }
