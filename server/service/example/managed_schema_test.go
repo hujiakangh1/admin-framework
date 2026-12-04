@@ -18,6 +18,12 @@ const legacyAttachmentTable = "CREATE TABLE exa_file_upload_and_downloads (id IN
 func TestMissingManagedFileSchemaReportsSkippedMigration(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "legacy.db")), &gorm.Config{})
 	require.NoError(t, err)
+	// Close before t.TempDir cleanup: Windows cannot delete an open SQLite file.
+	t.Cleanup(func() {
+		raw, err := db.DB()
+		require.NoError(t, err)
+		require.NoError(t, raw.Close())
+	})
 	require.NoError(t, db.Exec(legacyAttachmentTable).Error)
 	missing, err := MissingManagedFileSchema(db)
 	require.NoError(t, err)
