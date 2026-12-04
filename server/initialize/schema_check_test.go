@@ -17,6 +17,12 @@ func TestStartupSchemaCheckReportsMissingAttachmentColumns(t *testing.T) {
 	t.Cleanup(func() { global.GVA_DB, global.GVA_LOG = previousDB, previousLog })
 	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "legacy.db")), &gorm.Config{})
 	require.NoError(t, err)
+	// Close before t.TempDir cleanup: Windows cannot delete an open SQLite file.
+	t.Cleanup(func() {
+		raw, err := db.DB()
+		require.NoError(t, err)
+		require.NoError(t, raw.Close())
+	})
 	require.NoError(t, db.Exec("CREATE TABLE exa_file_upload_and_downloads (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at DATETIME, updated_at DATETIME, deleted_at DATETIME, name TEXT, class_id INTEGER DEFAULT 0, url TEXT, tag TEXT, `key` TEXT)").Error)
 	global.GVA_DB, global.GVA_LOG = db, zap.NewNop()
 	require.Contains(t, checkManagedFileSchema(), "exa_file_upload_and_downloads.status")
