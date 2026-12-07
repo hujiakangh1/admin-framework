@@ -1,25 +1,56 @@
 <script setup lang="ts">
+  import { computed, ref } from 'vue'
   import { getPublicArticles } from '@/api/blog/public'
   import { usePublicFeed } from '@/composables/usePublicContent'
   import ArticleCard from '@/components/public/ArticleCard.vue'
   import ContentState from '@/components/public/ContentState.vue'
   const { items, loading, error, hasMore, load } =
     usePublicFeed(getPublicArticles)
+  const query = ref('')
+  const keyword = computed(() => query.value.trim().toLowerCase())
+  const visible = computed(() =>
+    keyword.value
+      ? items.value.filter((article) =>
+          `${article.title} ${article.summary}`
+            .toLowerCase()
+            .includes(keyword.value)
+        )
+      : items.value
+  )
 </script>
 <template>
   <section class="public-page">
     <div class="page-heading">
-      <p class="eyebrow">ENGINEERING NOTES</p>
       <h1>技术文章</h1>
-      <p>从业务问题出发，记录实现细节与工程思考。</p>
+      <p>
+        从业务问题出发，记录实现细节与工程思考。共
+        {{ items.length }} 篇已加载。
+      </p>
     </div>
-    <div v-if="items.length" class="public-card-grid">
+    <label class="search-box">
+      <span class="visually-hidden">搜索文章</span>
+      <input
+        v-model="query"
+        type="search"
+        placeholder="搜索文章标题或摘要"
+        autocomplete="off"
+      />
+      <span class="search-icon" aria-hidden="true">⌕</span>
+    </label>
+    <div v-if="visible.length" class="post-list">
       <ArticleCard
-        v-for="article in items"
+        v-for="article in visible"
         :key="article.slug"
         :article="article"
       />
     </div>
+    <p
+      v-else-if="keyword && items.length && !loading"
+      class="search-empty"
+      role="status"
+    >
+      没有找到与“{{ query.trim() }}”相关的已加载文章。
+    </p>
     <ContentState
       v-if="loading"
       state="loading"

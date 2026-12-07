@@ -9,7 +9,6 @@
 <template>
   <section class="public-page">
     <div class="page-heading">
-      <p class="eyebrow">ABOUT / COLLABORATION</p>
       <h1>关于我</h1>
       <p>在业务与技术之间，寻找可落地的解法。</p>
     </div>
