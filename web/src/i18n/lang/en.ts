@@ -74,9 +74,9 @@ export default {
     captchaLengthError: 'Please enter at least {length} digits',
     fillForm: 'Please fill in the login form correctly',
     dbAlreadyConfigured: 'Database already configured, cannot initialize',
-    systemTitle: 'GVA Framework Admin',
+    systemTitle: 'Admin Console',
     systemSubtitle: 'Full-stack development framework',
-    welcome: 'Welcome to GVA Framework Admin'
+    welcome: 'Welcome to Admin Console'
   },
   dashboard: {
     welcome: 'Welcome back, start today\'s coding',

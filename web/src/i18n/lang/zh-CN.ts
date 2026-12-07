@@ -74,9 +74,9 @@ export default {
     captchaLengthError: '请输入至少{length}位数字验证码',
     fillForm: '请正确填写登录信息',
     dbAlreadyConfigured: '已配置数据库信息，无法初始化',
-    systemTitle: 'GVA Framework Admin',
+    systemTitle: '管理后台',
     systemSubtitle: '全栈开发基础框架',
-    welcome: '欢迎使用 GVA Framework Admin'
+    welcome: '欢迎使用管理后台'
   },
   dashboard: {
     welcome: '欢迎回来，开始今天的Coding节奏',
