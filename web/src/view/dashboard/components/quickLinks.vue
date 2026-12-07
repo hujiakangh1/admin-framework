@@ -1,48 +1,34 @@
 <template>
-  <div class="h-full space-y-5">
-    <div>
-      <div class="mb-2 text-xs tracking-wide text-black/55 dark:text-white/55">常用入口</div>
-      <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <button
-          v-for="(item, index) in shortcuts"
-          :key="index"
-          class="group flex w-full items-center gap-3 rounded-lg border border-black/10 bg-white/70 p-2.5
-            text-left transition-all duration-200 hover:border-[var(--el-color-primary)] hover:shadow-sm
-            dark:border-white/10 dark:bg-white/[0.02]"
-          type="button"
-          @click="toPath(item)"
-        >
-          <span
-            class="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-700
-              transition-colors group-hover:bg-[var(--el-color-primary)] group-hover:text-white
-              dark:bg-slate-800 dark:text-slate-200"
-          >
-            <el-icon><component :is="item.icon" /></el-icon>
-          </span>
-          <span class="min-w-0 text-sm text-black/75 dark:text-white/75">{{ item.title }}</span>
-        </button>
-      </div>
+  <div class="space-y-4">
+    <div class="grid grid-cols-2 gap-2">
+      <button
+        v-for="(item, index) in shortcuts"
+        :key="index"
+        class="gva-quick group"
+        type="button"
+        @click="toPath(item)"
+      >
+        <el-icon :size="16" class="text-[var(--gva-muted)] group-hover:text-[var(--el-color-primary)]">
+          <component :is="item.icon" />
+        </el-icon>
+        <span class="truncate text-sm">{{ item.title }}</span>
+      </button>
     </div>
 
-    <div v-if="recentVisits.length">
-      <div class="mb-2 text-xs tracking-wide text-black/55 dark:text-white/55">常用外链</div>
-      <div class="space-y-2">
-        <button
-          v-for="(item, index) in recentVisits"
-          :key="index"
-          class="flex w-full items-center justify-between rounded-lg border border-black/10 bg-white/70 px-3 py-2
-            text-left transition-all duration-200 hover:border-[var(--el-color-primary)] hover:shadow-sm
-            dark:border-white/10 dark:bg-white/[0.02]"
-          type="button"
-          @click="openLink(item)"
-        >
-          <span class="flex items-center gap-2 text-sm text-black/75 dark:text-white/75">
-            <el-icon><component :is="item.icon" /></el-icon>
-            {{ item.title }}
-          </span>
-          <span class="text-xs text-black/45 dark:text-white/45">打开</span>
-        </button>
-      </div>
+    <div v-if="recentVisits.length" class="border-0 border-t border-solid border-[var(--gva-line)] pt-3">
+      <button
+        v-for="(item, index) in recentVisits"
+        :key="index"
+        class="gva-quick w-full justify-between"
+        type="button"
+        @click="openLink(item)"
+      >
+        <span class="flex items-center gap-2 text-sm">
+          <el-icon :size="16"><component :is="item.icon" /></el-icon>
+          {{ item.title }}
+        </span>
+        <span class="text-xs text-[var(--gva-muted)]">新窗口打开</span>
+      </button>
     </div>
   </div>
 </template>
@@ -90,4 +76,26 @@
   ].filter((item) => apiDocsEnabled || !isApiDocsUrl(item.path))
 </script>
 
-<style scoped lang="scss"></style>
+<style scoped lang="scss">
+  .gva-quick {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 10px;
+    text-align: left;
+    cursor: pointer;
+    color: var(--gva-ink);
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    transition: background-color 0.15s ease;
+    &:hover,
+    &:focus-visible {
+      background: var(--gva-hover);
+      outline: none;
+    }
+    &:focus-visible {
+      box-shadow: 0 0 0 2px var(--el-color-primary-light-7);
+    }
+  }
+</style>

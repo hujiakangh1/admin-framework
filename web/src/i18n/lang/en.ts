@@ -74,9 +74,9 @@ export default {
     captchaLengthError: 'Please enter at least {length} digits',
     fillForm: 'Please fill in the login form correctly',
     dbAlreadyConfigured: 'Database already configured, cannot initialize',
-    systemTitle: 'ERP工程手记',
-    systemSubtitle: 'Turning business problems into engineering answers',
-    welcome: 'Welcome to ERP工程手记'
+    systemTitle: 'GVA Framework Admin',
+    systemSubtitle: 'Full-stack development framework',
+    welcome: 'Welcome to GVA Framework Admin'
   },
   dashboard: {
     welcome: 'Welcome back, start today\'s coding',
