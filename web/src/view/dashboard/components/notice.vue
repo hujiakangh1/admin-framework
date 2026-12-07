@@ -1,34 +1,22 @@
 <template>
-  <div class="space-y-3">
-    <el-scrollbar max-height="320px">
-      <div class="space-y-2 pr-1">
-        <div
-          v-for="(item, index) in notices"
-          :key="index"
-          class="group rounded-lg border border-black/10 bg-white/70 p-3 transition-all duration-200
-            hover:-translate-y-0.5 hover:border-black/20 hover:shadow-sm dark:border-white/10
-            dark:bg-white/[0.02] dark:hover:border-white/20"
-        >
-          <div class="flex items-start gap-3">
-            <span class="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" :class="item.dotClass" />
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center justify-between gap-2">
-                <span class="rounded-md px-2 py-0.5 text-[11px] font-semibold leading-4" :class="item.tagClass">
-                  {{ item.typeTitle }}
-                </span>
-                <span class="shrink-0 text-[11px] text-black/45 dark:text-white/45">{{ item.time }}</span>
-              </div>
-              <el-tooltip effect="light" :content="item.title" placement="top">
-                <p class="mt-1.5 line-clamp-2 text-sm text-black/75 dark:text-white/75">
-                  {{ item.title }}
-                </p>
-              </el-tooltip>
-            </div>
-          </div>
+  <ul class="m-0 list-none p-0">
+    <li
+      v-for="(item, index) in notices"
+      :key="index"
+      class="flex gap-3 py-3 first:pt-0 last:pb-0 [&:not(:last-child)]:border-0 [&:not(:last-child)]:border-b [&:not(:last-child)]:border-solid [&:not(:last-child)]:border-[var(--gva-line)]"
+    >
+      <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full" :class="item.dotClass" />
+      <div class="min-w-0 flex-1">
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <span class="font-medium" :class="item.textClass">{{ item.typeTitle }}</span>
+          <span class="shrink-0 text-[var(--gva-muted)]">{{ item.time }}</span>
         </div>
+        <p class="m-0 mt-1 text-sm leading-relaxed text-[var(--gva-ink)]">
+          {{ item.title }}
+        </p>
       </div>
-    </el-scrollbar>
-  </div>
+    </li>
+  </ul>
 </template>
 
 <script setup lang="ts">
@@ -39,28 +27,28 @@
       time: '今天',
       title: '欢迎使用 GVA Framework Admin，祝你开发顺利！',
       dotClass: 'bg-cyan-500',
-      tagClass: 'bg-cyan-100 text-cyan-700 dark:bg-cyan-900/40 dark:text-cyan-200'
+      textClass: 'text-cyan-700 dark:text-cyan-300'
     },
     {
       typeTitle: '更新',
       time: '2天前',
       title: '系统已更新至最新版本，修复了已知问题并优化了性能。',
       dotClass: 'bg-emerald-500',
-      tagClass: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-200'
+      textClass: 'text-emerald-700 dark:text-emerald-300'
     },
     {
       typeTitle: '安全',
       time: '3天前',
       title: '请定期更新系统以获取最新安全补丁和功能增强。',
       dotClass: 'bg-amber-500',
-      tagClass: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-200'
+      textClass: 'text-amber-700 dark:text-amber-300'
     },
     {
       typeTitle: '提示',
       time: '5天前',
       title: '建议定期备份数据库，确保数据安全可靠。',
       dotClass: 'bg-violet-500',
-      tagClass: 'bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-200'
+      textClass: 'text-violet-700 dark:text-violet-300'
     }
   ]
 </script>

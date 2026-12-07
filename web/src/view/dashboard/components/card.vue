@@ -1,24 +1,21 @@
-﻿<template>
-  <div
-    class="rounded-lg border border-black/10 bg-white text-black/80
-      dark:text-slate-400 dark:bg-slate-900 dark:text-white/80"
-    :class="[customClass || '', withoutPadding ? 'p-0' : 'p-4']"
+<template>
+  <section
+    class="gva-dash-card rounded-xl"
+    :class="[customClass || '', withoutPadding ? 'p-0' : 'p-5']"
   >
-    <div v-if="title" class="flex justify-between items-center">
-      <div class="text-sm font-semibold tracking-tight text-black dark:text-white">
-        {{ title }}
+    <header v-if="title" class="mb-4 flex items-baseline justify-between gap-3">
+      <div>
+        <h2 class="m-0 text-[15px] font-semibold text-[var(--gva-ink)]">
+          {{ title }}
+        </h2>
+        <p v-if="description" class="m-0 mt-1 text-xs text-[var(--gva-muted)]">
+          {{ description }}
+        </p>
       </div>
-      <div
-        v-if="showAction"
-        class="text-xs text-black/60 dark:text-white/60 hover:text-active cursor-pointer"
-      >
-        更多
-      </div>
-    </div>
-    <div :class="title ? 'mt-3' : ''">
-      <slot />
-    </div>
-  </div>
+      <slot name="action" />
+    </header>
+    <slot />
+  </section>
 </template>
 
 <script setup lang="ts">
@@ -27,9 +24,9 @@
       type: String,
       default: ''
     },
-    showAction: {
-      type: Boolean,
-      default: false
+    description: {
+      type: String,
+      default: ''
     },
     customClass: {
       type: String,
@@ -42,5 +39,10 @@
   })
 </script>
 
-<style scoped lang="scss"></style>
-
+<style scoped lang="scss">
+  .gva-dash-card {
+    background: var(--gva-surface);
+    border: 1px solid var(--gva-line);
+    color: var(--gva-ink);
+  }
+</style>
