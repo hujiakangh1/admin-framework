@@ -6,7 +6,10 @@ export interface IconLogEntry {
 }
 
 export interface AdminConfig {
+  /** 管理后台名称：用于后台页头、登录页与后台页面标题 */
   appName: string
+  /** 个人品牌站名称：仅用于公开博客页面标题 */
+  blogName: string
   showViteLogo: boolean
   keepAliveTabs: boolean
   logs: IconLogEntry[]
@@ -15,7 +18,8 @@ export interface AdminConfig {
 const greenText = (text: string) => `[32m${text}[0m`
 
 export const config: AdminConfig = {
-  appName: 'ERP工程手记',
+  appName: '管理后台',
+  blogName: 'ERP工程手记',
   showViteLogo: true,
   keepAliveTabs: false,
   logs: []

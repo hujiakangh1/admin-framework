@@ -1,7 +1,7 @@
 <template>
   <div
-    class="relative h-full bg-white text-slate-700 dark:text-slate-300 dark:bg-slate-900 shadow dark:shadow-gray-700"
-    :class="isCollapse ? '' : '  px-2'"
+    class="gva-aside relative h-full bg-white text-slate-700 dark:text-slate-300 dark:bg-slate-900"
+    :class="isCollapse ? 'px-1' : 'px-3 pt-2'"
     :style="{
       width: layoutSideWidth + 'px'
     }"
@@ -25,9 +25,13 @@
       </el-menu>
     </el-scrollbar>
     <div
-      class="absolute bottom-8 right-2 w-8 h-8 bg-gray-50 dark:bg-slate-800 flex items-center justify-center rounded cursor-pointer"
+      class="gva-aside-toggle absolute bottom-6 w-8 h-8 flex items-center justify-center rounded-lg cursor-pointer text-slate-500 dark:text-slate-400"
       :class="isCollapse ? 'right-0 left-0 mx-auto' : 'right-2'"
+      role="button"
+      tabindex="0"
+      :aria-label="isCollapse ? '展开侧边栏' : '收起侧边栏'"
       @click="toggleCollapse"
+      @keydown.enter.prevent="toggleCollapse"
     >
       <el-icon v-if="!isCollapse">
         <DArrowLeft />
@@ -114,4 +118,16 @@
   }
 </script>
 
-<style lang="scss"></style>
+<style lang="scss">
+  .gva-aside {
+    border-right: 1px solid var(--gva-line);
+  }
+  .gva-aside-toggle {
+    border: 1px solid var(--gva-line);
+    transition: background-color 0.15s ease, color 0.15s ease;
+    &:hover {
+      background: var(--gva-hover);
+      color: var(--el-color-primary);
+    }
+  }
+</style>

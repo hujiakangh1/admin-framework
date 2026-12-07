@@ -1,10 +1,34 @@
 @use '@/style/main.scss';
 @use '@/style/reset';
 
+// 后台外壳设计令牌：画布、分隔线与悬停色。
+// 主色继续沿用 --el-color-primary，保证“系统配置”里的主题色仍然生效。
+:root {
+  --gva-canvas: #f3f5f8;
+  --gva-surface: #ffffff;
+  --gva-line: #e4e8ee;
+  --gva-hover: #f1f4f8;
+  --gva-ink: #18222d;
+  --gva-muted: #667383;
+}
+
+html.dark {
+  --gva-canvas: rgb(15, 23, 42);
+  --gva-surface: rgb(22, 31, 50);
+  --gva-line: rgba(148, 163, 184, 0.16);
+  --gva-hover: rgba(148, 163, 184, 0.1);
+  --gva-ink: #e5e9f0;
+  --gva-muted: #94a3b8;
+}
+
+.gva-canvas {
+  background: var(--gva-canvas);
+}
+
 
 .el-button {
   font-weight: 400;
-  border-radius: 2px;
+  border-radius: 6px;
 }
 
 .gva-pagination {
@@ -89,17 +113,47 @@
 .el-menu {
   background-color: transparent !important;
   li {
-    @apply my-1;
+    margin: 2px 0;
   }
 }
 .el-menu--vertical {
-  .el-menu-item {
-    border-radius: 2px;
-    &.is-active {
-      background-color: var(--el-color-primary) !important;
-      color: #fff !important;
+  .el-menu-item,
+  .el-sub-menu__title {
+    border-radius: 8px;
+    color: var(--gva-muted);
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+    &:hover {
+      background-color: var(--gva-hover) !important;
+      color: var(--gva-ink);
     }
   }
+  .el-menu-item {
+    position: relative;
+    &.is-active {
+      background-color: var(--el-color-primary-light-9) !important;
+      color: var(--el-color-primary) !important;
+      font-weight: 600;
+      &::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 10px;
+        bottom: 10px;
+        width: 3px;
+        border-radius: 0 3px 3px 0;
+        background: var(--el-color-primary);
+      }
+    }
+  }
+}
+html.dark .el-menu--vertical .el-menu-item.is-active {
+  background-color: color-mix(
+    in srgb,
+    var(--el-color-primary) 16%,
+    transparent
+  ) !important;
 }
 
 .el-sub-menu.el-sub-menu__hide-arrow {

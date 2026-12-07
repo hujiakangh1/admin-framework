@@ -1,17 +1,17 @@
 <template>
   <div
-    class="flex justify-between fixed top-0 left-0 right-0 z-10 h-16 bg-white text-slate-700 dark:text-slate-300 dark:bg-slate-900 shadow dark:shadow-gray-700 items-center px-2"
+    class="gva-header flex justify-between fixed top-0 left-0 right-0 z-10 h-16 bg-white text-slate-700 dark:text-slate-300 dark:bg-slate-900 items-center px-3"
   >
     <div class="flex items-center cursor-pointer flex-1">
       <div
-        class="flex items-center justify-center cursor-pointer"
+        class="flex items-center gap-2.5 cursor-pointer pl-1"
         :class="isMobile ? '' : 'min-w-48'"
         @click="router.push({ name: 'AdminEntry' })"
       >
-        <Logo />
+        <Logo :size="1.75" />
         <div
           v-if="!isMobile"
-          class="inline-flex font-bold text-2xl ml-2"
+          class="inline-flex text-[15px] font-semibold tracking-tight text-slate-900 dark:text-slate-100"
           :class="
             (config.side_mode === 'head' ||
               config.side_mode === 'combination') &&
@@ -25,7 +25,7 @@
       <el-breadcrumb
         v-show="!isMobile"
         v-if="config.side_mode !== 'head' && config.side_mode !== 'combination'"
-        class="ml-4"
+        class="gva-header-breadcrumb ml-4 pl-4"
       >
         <el-breadcrumb-item
           v-for="item in matched.slice(1, matched.length)"
@@ -50,10 +50,10 @@
       <el-dropdown>
         <div class="flex justify-center items-center h-full w-full">
           <span
-            class="cursor-pointer flex justify-center items-center text-black dark:text-gray-100"
+            class="gva-header-user cursor-pointer flex justify-center items-center gap-1 rounded-lg py-1 pl-1 pr-2 text-slate-800 dark:text-gray-100"
           >
             <CustomPic />
-            <span v-show="!isMobile" class="w-16">{{
+            <span v-show="!isMobile" class="ml-2 max-w-32 truncate text-sm">{{
               userStore.userInfo.nickName
             }}</span>
             <el-icon>
@@ -134,4 +134,18 @@
   }
 </script>
 
-<style scoped lang="scss"></style>
+<style scoped lang="scss">
+  .gva-header {
+    border-bottom: 1px solid var(--gva-line);
+  }
+  .gva-header-breadcrumb {
+    border-left: 1px solid var(--gva-line);
+    line-height: 20px;
+  }
+  .gva-header-user {
+    transition: background-color 0.15s ease;
+    &:hover {
+      background: var(--gva-hover);
+    }
+  }
+</style>

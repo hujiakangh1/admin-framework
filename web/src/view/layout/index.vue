@@ -1,6 +1,6 @@
 <template>
   <div
-    class="bg-gray-50 text-slate-700 dark:text-slate-500 dark:bg-slate-800 w-screen h-screen"
+    class="gva-canvas text-slate-700 dark:text-slate-500 w-screen h-screen"
   >
     <el-watermark
       v-if="config.show_watermark"
@@ -27,13 +27,13 @@
       <div class="flex-1 w-0 h-full">
         <gva-tabs v-if="config.showTabs" />
         <div
-          class="overflow-auto px-2"
+          class="overflow-auto px-3"
           :class="config.showTabs ? 'gva-container2' : 'gva-container pt-1'"
         >
           <router-view v-if="reloadFlag" v-slot="{ Component, route }">
             <div
               id="gva-base-load-dom"
-              class="gva-body-h bg-gray-50 dark:bg-slate-800"
+              class="gva-body-h"
             >
               <transition
                 mode="out-in"

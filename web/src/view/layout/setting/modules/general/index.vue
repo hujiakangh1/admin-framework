@@ -128,9 +128,9 @@
               <Logo />
             </div>
             <div class="flex-1">
-              <h4 class="text-xl font-semibold gva-theme-text-main mb-3">ERP工程手记</h4>
+              <h4 class="text-xl font-semibold gva-theme-text-main mb-3">管理后台</h4>
               <p class="text-sm gva-theme-text-sub mb-5 leading-relaxed">
-                ERP工程手记内容管理后台，用于维护技术文章、项目案例与站点资料
+                基于 Vue3 + Gin 的全栈开发基础平台，提供完整的后台管理解决方案
               </p>
               <div class="flex items-center gap-3 text-sm">
                 <button
