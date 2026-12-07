@@ -10,3 +10,4 @@
 | 2026-10-20 | 完成金蝶与领星真实连接认证和安全配置 | `2026-10-20-real-integration-connections.md` |
 | 2026-10-21 | 建设金蝶云星空 ERP 工程师个人品牌博客，展示项目成果与技术经验 | `2026-10-21-kingdee-erp-engineer-blog.md` |
 
+| 2026-12-07 | 参照 swyx.io 风格改版公开个人博客：窄栏极简排版、渐变精选卡片、深色模式与文章过滤 | `2026-12-07-blog-swyx-style-redesign.md` |

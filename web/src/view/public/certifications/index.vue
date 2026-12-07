@@ -9,7 +9,6 @@
 <template>
   <section class="public-page">
     <div class="page-heading">
-      <p class="eyebrow">PROFESSIONAL CERTIFICATIONS</p>
       <h1>认证资质</h1>
       <p>以持续学习，积累业务与技术能力。</p>
     </div>
