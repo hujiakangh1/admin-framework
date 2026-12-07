@@ -4,7 +4,7 @@
       v-model="activeValue"
       :closable="!(historys.length === 1 && $route.name === defaultRouter)"
       type="card"
-      class="bg-white text-slate-700 dark:text-slate-500 dark:bg-slate-900 pt-1"
+      class="gva-tabs-bar bg-white text-slate-700 dark:text-slate-500 dark:bg-slate-900"
       @contextmenu.prevent="openContextMenu($event)"
       @tab-click="changeTab"
       @tab-remove="removeTab"
@@ -442,22 +442,26 @@
     ::v-deep(.el-tabs__header) {
       border-bottom: 0;
     }
+    ::v-deep(.gva-tabs-bar) {
+      border-bottom: 1px solid var(--gva-line);
+    }
     ::v-deep(.el-tabs__item) {
       box-sizing: border-box;
-      border: 1px solid var(--el-border-color-darker);
-      border-radius: 2px;
-      margin-right: 5px;
-      margin-left: 2px;
-      transition: padding 0.3s cubic-bezier(0.645, 0.045, 0.355, 1) !important;
-      height: 34px;
-      &.is-active {
-        border: 1px solid var(--el-color-primary);
+      border: 1px solid transparent !important;
+      border-radius: 6px;
+      margin: 0 2px;
+      height: 30px;
+      font-size: 13px;
+      transition:
+        background-color 0.15s ease,
+        padding 0.3s cubic-bezier(0.645, 0.045, 0.355, 1) !important;
+      &:hover {
+        background: var(--gva-hover);
       }
-    }
-    ::v-deep(.el-tabs__item):first-child {
-      border: 1px solid var(--el-border-color-darker);
       &.is-active {
-        border: 1px solid var(--el-color-primary);
+        background: var(--el-color-primary-light-9);
+        border-color: var(--el-color-primary-light-7) !important;
+        font-weight: 500;
       }
     }
   }
