@@ -6,9 +6,11 @@ export default function getPageTitle(
   pageTitle: string | undefined,
   route: RouteLocationNormalizedLoaded
 ): string {
+  // 公开博客页面使用个人品牌站名称，后台页面使用管理后台名称
+  const siteName = route.meta.public ? config.blogName : config.appName
   if (pageTitle) {
     const title = fmtTitle(pageTitle, route)
-    return `${title} - ${config.appName}`
+    return `${title} - ${siteName}`
   }
-  return `${config.appName}`
+  return siteName
 }

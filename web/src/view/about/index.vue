@@ -3,14 +3,14 @@
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <el-card>
         <template #header>
-          <el-divider>ERP工程手记</el-divider>
+          <el-divider>GVA Framework Admin</el-divider>
         </template>
         <div class="flex flex-col items-center gap-5 text-center">
           <Logo :size="7" />
           <div>
-            <h2 class="text-2xl font-semibold">ERP工程手记</h2>
+            <h2 class="text-2xl font-semibold">GVA Framework Admin</h2>
             <p class="mt-2 text-gray-500 dark:text-gray-300">
-              记录金蝶云星空 ERP 二次开发、系统集成与流程优化中的工程思考，将业务问题，写成工程答案。
+              面向企业应用开发的全栈基础框架，提供可扩展的权限、代码生成和系统管理能力。
             </p>
           </div>
           <el-button v-if="apiDocsEnabled" type="primary" @click="openApiDocs">打开 API 文档</el-button>
