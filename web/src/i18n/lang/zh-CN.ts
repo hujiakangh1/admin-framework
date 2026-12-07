@@ -75,7 +75,7 @@ export default {
     fillForm: '请正确填写登录信息',
     dbAlreadyConfigured: '已配置数据库信息，无法初始化',
     systemTitle: 'ERP工程手记',
-    systemSubtitle: '全栈开发基础框架',
+    systemSubtitle: '将业务问题，写成工程答案',
     welcome: '欢迎使用 ERP工程手记'
   },
   dashboard: {

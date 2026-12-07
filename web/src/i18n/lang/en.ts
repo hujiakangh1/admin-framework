@@ -75,7 +75,7 @@ export default {
     fillForm: 'Please fill in the login form correctly',
     dbAlreadyConfigured: 'Database already configured, cannot initialize',
     systemTitle: 'ERP工程手记',
-    systemSubtitle: 'Full-stack development framework',
+    systemSubtitle: 'Turning business problems into engineering answers',
     welcome: 'Welcome to ERP工程手记'
   },
   dashboard: {
