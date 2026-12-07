@@ -11,7 +11,7 @@ export default {
   install: (app: App) => {
     register(app)
     console.log(`
-       Welcome to GVA Framework Admin
+       Welcome to ERP工程手记
        Version:v${packageInfo.version}
        API docs:http://127.0.0.1:${import.meta.env.VITE_SERVER_PORT}/swagger/index.html
        Frontend:http://127.0.0.1:${import.meta.env.VITE_CLI_PORT}
