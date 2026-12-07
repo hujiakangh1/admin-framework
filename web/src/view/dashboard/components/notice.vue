@@ -25,7 +25,7 @@
     {
       typeTitle: '通知',
       time: '今天',
-      title: '欢迎使用 GVA Framework Admin，祝你开发顺利！',
+      title: '欢迎使用管理后台，祝你工作顺利！',
       dotClass: 'bg-cyan-500',
       textClass: 'text-cyan-700 dark:text-cyan-300'
     },
