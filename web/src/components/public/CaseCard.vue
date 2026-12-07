@@ -1,17 +1,20 @@
 <script setup lang="ts">
+  import ContentCover from './ContentCover.vue'
   import type { PublicCaseSummary } from '@/types/blog'
   defineProps<{ item: PublicCaseSummary }>()
 </script>
 <template>
-  <article class="post-row">
-    <RouterLink :to="`/cases/${item.slug}`">
-      <div class="post-row-heading">
+  <article class="public-card">
+    <RouterLink :to="`/cases/${item.slug}`"
+      ><ContentCover :url="item.coverImageUrl" :label="item.title" />
+      <div class="card-body">
+        <p class="eyebrow">{{ item.scenario || '项目实践' }}</p>
         <h3>{{ item.title }}</h3>
-        <span v-if="item.scenario" class="post-row-tag">{{
-          item.scenario
-        }}</span>
-      </div>
-      <p class="post-row-summary">{{ item.resultSummary }}</p>
-    </RouterLink>
+        <p class="card-description">{{ item.resultSummary }}</p>
+        <span class="text-link"
+          >了解项目 <span aria-hidden="true">↗</span></span
+        >
+      </div></RouterLink
+    >
   </article>
 </template>
