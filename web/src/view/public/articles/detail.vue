@@ -29,16 +29,16 @@
     @retry="load"
   /><PublicNotFound v-else-if="missing" embedded />
   <article v-else-if="item" class="public-detail">
-    <RouterLink to="/articles" class="text-link">← 全部文章</RouterLink>
+    <RouterLink to="/articles" class="text-link">← 返回技术文章</RouterLink>
     <header class="detail-heading">
-      <h1>{{ item.title }}</h1>
-      <p class="detail-meta">
-        <time v-if="item.publishedAt" :datetime="item.publishedAt">{{
+      <p class="eyebrow">
+        ENGINEERING NOTES
+        <time v-if="item.publishedAt">{{
           new Date(item.publishedAt).toLocaleDateString('zh-CN')
         }}</time>
-        <span>技术文章</span>
       </p>
-      <p class="detail-summary">{{ item.summary }}</p>
+      <h1>{{ item.title }}</h1>
+      <p>{{ item.summary }}</p>
     </header>
     <div class="article-layout">
       <MarkdownArticle :markdown="item.contentMarkdown" />

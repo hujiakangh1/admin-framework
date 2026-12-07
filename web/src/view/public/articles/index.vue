@@ -21,23 +21,21 @@
 <template>
   <section class="public-page">
     <div class="page-heading">
+      <p class="eyebrow">ENGINEERING NOTES</p>
       <h1>技术文章</h1>
-      <p>
-        从业务问题出发，记录实现细节与工程思考。共
-        {{ items.length }} 篇已加载。
-      </p>
+      <p>从业务问题出发，记录实现细节与工程思考。</p>
     </div>
-    <label class="search-box">
+    <label v-if="items.length" class="search-box">
       <span class="visually-hidden">搜索文章</span>
+      <span class="search-icon" aria-hidden="true">⌕</span>
       <input
         v-model="query"
         type="search"
-        placeholder="搜索文章标题或摘要"
+        placeholder="搜索已加载文章的标题或摘要"
         autocomplete="off"
       />
-      <span class="search-icon" aria-hidden="true">⌕</span>
     </label>
-    <div v-if="visible.length" class="post-list">
+    <div v-if="visible.length" class="public-card-grid">
       <ArticleCard
         v-for="article in visible"
         :key="article.slug"

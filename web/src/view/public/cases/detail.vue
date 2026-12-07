@@ -23,15 +23,12 @@
     @retry="load"
   /><PublicNotFound v-else-if="missing" embedded />
   <article v-else-if="item" class="public-detail case-detail">
-    <RouterLink to="/cases" class="text-link">← 全部案例</RouterLink>
+    <RouterLink to="/cases" class="text-link">← 返回项目案例</RouterLink>
     <header class="detail-heading">
+      <p class="eyebrow">CASE STUDY / {{ item.scenario }}</p>
       <h1>{{ item.title }}</h1>
-      <p class="detail-meta">
-        <span>项目案例</span
-        ><span v-if="item.scenario">{{ item.scenario }}</span>
-      </p>
-      <p class="detail-summary">{{ item.resultSummary }}</p>
-      <div class="tag-list">
+      <p>{{ item.resultSummary }}</p>
+      <div class="technology-stack">
         <span v-for="technology in item.technologyStack" :key="technology">{{
           technology
         }}</span>
@@ -47,7 +44,7 @@
       :key="section.title"
       class="case-section"
     >
-      <span class="case-index">0{{ index + 1 }}</span>
+      <p class="eyebrow">0{{ index + 1 }}</p>
       <div>
         <h2>{{ section.title }}</h2>
         <p class="preserve-lines">{{ section.text || '暂无补充说明。' }}</p>

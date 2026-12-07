@@ -8,10 +8,11 @@
 <template>
   <section class="public-page">
     <div class="page-heading">
+      <p class="eyebrow">SELECTED WORK</p>
       <h1>项目案例</h1>
       <p>从背景与痛点，到解决方案与落地成果。</p>
     </div>
-    <div v-if="items.length" class="post-list">
+    <div v-if="items.length" class="public-card-grid">
       <CaseCard v-for="item in items" :key="item.slug" :item="item" />
     </div>
     <ContentState
