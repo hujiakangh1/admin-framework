@@ -3,12 +3,12 @@
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-2">
       <el-card>
         <template #header>
-          <el-divider>GVA Framework Admin</el-divider>
+          <el-divider>ERP工程手记</el-divider>
         </template>
         <div class="flex flex-col items-center gap-5 text-center">
           <Logo :size="7" />
           <div>
-            <h2 class="text-2xl font-semibold">GVA Framework Admin</h2>
+            <h2 class="text-2xl font-semibold">ERP工程手记</h2>
             <p class="mt-2 text-gray-500 dark:text-gray-300">
               面向企业应用开发的全栈基础框架，提供可扩展的权限、代码生成和系统管理能力。
             </p>
