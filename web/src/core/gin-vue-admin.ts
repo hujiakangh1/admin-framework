@@ -1,5 +1,5 @@
 /*
- * GVA Framework Admin web framework bootstrap
+ * ERP工程手记 web framework bootstrap
  *
  * */
 // 加载网站配置文件夹
