@@ -15,7 +15,7 @@ export interface AdminConfig {
 const greenText = (text: string) => `[32m${text}[0m`
 
 export const config: AdminConfig = {
-  appName: 'GVA Framework Admin',
+  appName: 'ERP工程手记',
   showViteLogo: true,
   keepAliveTabs: false,
   logs: []
