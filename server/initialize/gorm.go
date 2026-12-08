@@ -38,6 +38,7 @@ func RegisterTables() {
 	if global.GVA_CONFIG.System.DisableAutoMigrate {
 		global.GVA_LOG.Info("auto-migrate is disabled, skipping table registration")
 		checkManagedFileSchema()
+		checkBlogSchema()
 		return
 	}
 
