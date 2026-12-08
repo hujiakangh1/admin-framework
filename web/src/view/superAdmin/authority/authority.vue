@@ -8,6 +8,7 @@
         >
       </div>
       <el-table
+        v-loading="tableLoading"
         :data="tableData"
         :tree-props="{ children: 'children', hasChildren: 'hasChildren' }"
         row-key="authorityId"
@@ -79,7 +80,10 @@
           <span class="text-lg">{{ authorityTitleForm }}</span>
           <div>
             <el-button @click="closeAuthorityForm">取 消</el-button>
-            <el-button type="primary" @click="submitAuthorityForm"
+            <el-button
+              type="primary"
+              :loading="formSubmitting"
+              @click="submitAuthorityForm"
               >确 定</el-button
             >
           </div>
@@ -116,7 +120,7 @@
             maxlength="15"
           />
         </el-form-item>
-        <el-form-item label="角色姓名" prop="authorityName">
+        <el-form-item label="角色名称" prop="authorityName">
           <el-input v-model="form.authorityName" autocomplete="off" />
         </el-form-item>
       </el-form>
@@ -126,9 +130,14 @@
       v-if="drawer"
       v-model="drawer"
       :size="appStore.drawerSize"
-      title="角色配置"
+      :title="`角色配置 - ${activeRow.authorityName}`"
+      :before-close="beforeDrawerClose"
     >
-      <el-tabs :before-leave="autoEnter" type="border-card">
+      <el-tabs
+        v-model="activeTab"
+        :before-leave="beforeTabLeave"
+        type="border-card"
+      >
         <el-tab-pane label="角色菜单">
           <Menus ref="menus" :row="activeRow" @changeRow="changeRow" />
         </el-tab-pane>
@@ -337,12 +346,19 @@
   })
 
   const tableData = ref<AuthorityRecord[]>([])
+  const tableLoading = ref(false)
+  const formSubmitting = ref(false)
 
   // 查询
   const getTableData = async () => {
-    const table = await getAuthorityList()
-    if (table.code === 0) {
-      tableData.value = table.data
+    tableLoading.value = true
+    try {
+      const table = await getAuthorityList()
+      if (table.code === 0) {
+        tableData.value = table.data
+      }
+    } finally {
+      tableLoading.value = false
     }
   }
 
@@ -354,21 +370,45 @@
   const menus = ref<AuthorityPanel>()
   const apis = ref<AuthorityPanel>()
   const datas = ref<AuthorityPanel>()
-  const autoEnter = (
+  const activeTab = ref('0')
+  const panes = () => [menus.value, apis.value, datas.value]
+
+  // 当前标签页有未保存的修改时询问：保存 / 放弃修改 / 留在当前页
+  const confirmLeavePane = async (pane?: AuthorityPanel): Promise<boolean> => {
+    if (!pane?.needConfirm) return true
+    try {
+      await ElMessageBox.confirm(
+        '当前标签页有未保存的修改，是否保存？',
+        '未保存的修改',
+        {
+          confirmButtonText: '保存',
+          cancelButtonText: '放弃修改',
+          distinguishCancelAndClose: true,
+          type: 'warning'
+        }
+      )
+    } catch (action) {
+      if (action === 'cancel') {
+        pane.reset()
+        return true
+      }
+      return false
+    }
+    return pane.save()
+  }
+
+  const beforeTabLeave = (
     _activeName: string | number,
     oldActiveName: string | number
-  ) => {
-    const oldPane = [menus.value, apis.value, datas.value][
-      Number(oldActiveName)
-    ]
-    if (oldPane?.needConfirm) {
-      oldPane.enterAndNext()
-      oldPane.needConfirm = false
+  ) => confirmLeavePane(panes()[Number(oldActiveName)])
+
+  const beforeDrawerClose = async (done: () => void) => {
+    if (await confirmLeavePane(panes()[Number(activeTab.value)])) {
+      done()
     }
   }
   // 拷贝角色
   const copyAuthorityFunc = (row: AuthorityRecord) => {
-    setOptions()
     authorityTitleForm.value = '拷贝角色'
     dialogType.value = 'copy'
     form.value = {
@@ -377,36 +417,40 @@
       parentId: Number(row.parentId)
     }
     copyForm.value = row
+    setOptions()
+    authorityForm.value?.clearValidate()
     authorityFormVisible.value = true
   }
   const openDrawer = (row: AuthorityRecord) => {
-    drawer.value = true
+    activeTab.value = '0'
     activeRow.value = row
+    drawer.value = true
   }
   // 删除角色
-  const deleteAuth = (row: AuthorityRecord) => {
-    ElMessageBox.confirm('此操作将永久删除该角色, 是否继续?', '提示', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning'
-    })
-      .then(async () => {
-        const res = await deleteAuthority({ authorityId: row.authorityId })
-        if (res.code === 0) {
-          ElMessage({
-            type: 'success',
-            message: '删除成功!'
-          })
-
-          getTableData()
+  const deleteAuth = async (row: AuthorityRecord) => {
+    try {
+      await ElMessageBox.confirm(
+        `确定删除角色「${row.authorityName}」吗？删除后无法恢复。`,
+        '删除角色',
+        {
+          confirmButtonText: '删除',
+          cancelButtonText: '取消',
+          type: 'warning'
         }
-      })
-      .catch(() => {
-        ElMessage({
-          type: 'info',
-          message: '已取消删除'
-        })
-      })
+      )
+    } catch {
+      return
+    }
+    // 失败原因由请求拦截器统一提示
+    try {
+      const res = await deleteAuthority({ authorityId: row.authorityId })
+      if (res.code === 0) {
+        ElMessage({ type: 'success', message: '删除成功!' })
+        getTableData()
+      }
+    } catch {
+      // 网络等异常已由请求拦截器提示
+    }
   }
   // 初始化表单
   const authorityForm = ref<FormInstance>()
@@ -424,68 +468,47 @@
   }
   // 确定弹窗
 
-  const submitAuthorityForm = () => {
-    authorityForm.value?.validate(async (valid: boolean) => {
-      if (valid) {
-        form.value.authorityId = Number(form.value.authorityId)
-        switch (dialogType.value) {
-          case 'add':
-            {
-              const res = await createAuthority(form.value)
-              if (res.code === 0) {
-                ElMessage({
-                  type: 'success',
-                  message: '添加成功!'
-                })
-                getTableData()
-                closeAuthorityForm()
-              }
-            }
-            break
-          case 'edit':
-            {
-              const res = await updateAuthority(form.value)
-              if (res.code === 0) {
-                ElMessage({
-                  type: 'success',
-                  message: '添加成功!'
-                })
-                getTableData()
-                closeAuthorityForm()
-              }
-            }
-            break
-          case 'copy': {
-            const data: CopyAuthorityPayload = {
-              authority: {
-                authorityId: 0,
-                authorityName: '',
-                dataAuthorityId: [],
-                parentId: 0
-              },
-              oldAuthorityId: 0
-            }
-            data.authority.authorityId = form.value.authorityId
-            data.authority.authorityName = form.value.authorityName
-            data.authority.parentId = form.value.parentId
-            data.authority.dataAuthorityId =
-              copyForm.value.dataAuthorityId ?? []
-            data.oldAuthorityId = Number(copyForm.value.authorityId)
-            const res = await copyAuthority(data)
-            if (res.code === 0) {
-              ElMessage({
-                type: 'success',
-                message: '复制成功！'
-              })
-              getTableData()
-            }
-          }
-        }
+  const saveAuthorityForm = async () => {
+    form.value.authorityId = Number(form.value.authorityId)
+    if (dialogType.value === 'add') {
+      const res = await createAuthority(form.value)
+      return res.code === 0 ? '添加成功!' : ''
+    }
+    if (dialogType.value === 'edit') {
+      const res = await updateAuthority(form.value)
+      return res.code === 0 ? '编辑成功!' : ''
+    }
+    const data: CopyAuthorityPayload = {
+      authority: {
+        authorityId: form.value.authorityId,
+        authorityName: form.value.authorityName,
+        parentId: form.value.parentId,
+        dataAuthorityId: copyForm.value.dataAuthorityId ?? []
+      },
+      oldAuthorityId: Number(copyForm.value.authorityId)
+    }
+    const res = await copyAuthority(data)
+    return res.code === 0 ? '复制成功!' : ''
+  }
 
-        initForm()
-        authorityFormVisible.value = false
+  // 失败时保留表单内容，方便修改后重试；失败原因由请求拦截器统一提示
+  const submitAuthorityForm = async () => {
+    if (formSubmitting.value || !authorityForm.value) return
+    const valid = await authorityForm.value.validate().catch(() => false)
+    if (!valid) return
+    formSubmitting.value = true
+    try {
+      const message = await saveAuthorityForm()
+      if (message) {
+        ElMessage({ type: 'success', message })
+        getTableData()
+        closeAuthorityForm()
       }
-    })
+    } catch {
+      // 网络等异常已由请求拦截器提示
+    } finally {
+      formSubmitting.value = false
+    }
   }
   const setOptions = () => {
     authorityOptions.value = [

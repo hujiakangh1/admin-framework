@@ -3,7 +3,9 @@
     <div class="sticky top-0.5 z-10 pb-2">
       <div class="flex gap-2 items-center mb-2">
         <el-input v-model="filterText" class="flex-1" placeholder="筛选" />
-        <el-button type="primary" @click="relation">确 定</el-button>
+        <el-button type="primary" :loading="saving" @click="relation"
+          >确 定</el-button
+        >
       </div>
       <div class="flex items-center gap-2">
         <span class="whitespace-nowrap">默认首页：</span>
@@ -117,7 +119,7 @@
     children?: MenuNode[]
   }
   interface MenuTree {
-    getCheckedKeys(): number[]
+    getCheckedKeys(_leafOnly?: boolean): number[]
     getCheckedNodes(
       _leafOnly?: boolean,
       _includeHalfChecked?: boolean
@@ -133,6 +135,7 @@
   const menuTreeData = ref<MenuNode[]>([])
   const menuTreeIds = ref<number[]>([])
   const needConfirm = ref(false)
+  const saving = ref(false)
   const menuTree = ref<MenuTree>()
   const menuDefaultProps = ref({
     children: 'children',
@@ -264,28 +267,39 @@
     needConfirm.value = true
     refreshDefaultRouterOptions()
   }
-  // 暴露给外层使用的切换拦截统一方法
-  const enterAndNext = () => {
-    relation()
+  // 放弃未保存的勾选，恢复到上次保存的状态
+  const reset = () => {
+    menuTree.value?.setCheckedKeys(menuTreeIds.value)
+    needConfirm.value = false
+    refreshDefaultRouterOptions()
   }
   // 关联树 确认方法
-  const relation = async () => {
+  const relation = async (): Promise<boolean> => {
+    if (saving.value) return false
     const checkArr = menuTree.value?.getCheckedNodes(false, true) ?? []
-    const res = await addMenuAuthority({
-      menus: checkArr,
-      authorityId: props.row.authorityId
-    })
-    if (res.code === 0) {
+    saving.value = true
+    try {
+      const res = await addMenuAuthority({
+        menus: checkArr,
+        authorityId: props.row.authorityId
+      })
+      if (res.code !== 0) return false
+      menuTreeIds.value = menuTree.value?.getCheckedKeys(true) ?? []
+      needConfirm.value = false
       ElMessage({
         type: 'success',
         message: '菜单设置成功!'
       })
-
       refreshDefaultRouterOptions()
+      return true
+    } catch {
+      return false
+    } finally {
+      saving.value = false
     }
   }
 
-  defineExpose({ enterAndNext, needConfirm })
+  defineExpose({ save: relation, reset, needConfirm })
 
   const btnVisible = ref(false)
 

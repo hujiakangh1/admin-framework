@@ -11,7 +11,11 @@
       <el-button class="float-left" type="primary" @click="selfAndChildren"
         >本角色及子角色</el-button
       >
-      <el-button class="float-right" type="primary" @click="authDataEnter"
+      <el-button
+        class="float-right"
+        type="primary"
+        :loading="saving"
+        @click="authDataEnter"
         >确 定</el-button
       >
     </div>
@@ -20,7 +24,7 @@
         <el-checkbox
           v-for="(item, key) in authoritys"
           :key="key"
-          :label="item"
+          :value="item"
           >{{ item.authorityName }}</el-checkbox
         >
       </el-checkbox-group>
@@ -55,6 +59,9 @@
 
   const authoritys = ref<AuthorityOption[]>([])
   const needConfirm = ref(false)
+  const saving = ref(false)
+  // 上次保存的资源权限，用于放弃修改时恢复
+  const savedDataAuthorityId = ref<AuthorityOption[]>([])
   //   平铺角色
   const roundAuthority = (authorityData: AuthorityTreeNode[]) => {
     authorityData.forEach((item) => {
@@ -81,13 +88,16 @@
           dataAuthorityId.value.push(authority)
         }
       })
+    savedDataAuthorityId.value = [...dataAuthorityId.value]
   }
 
   init()
 
-  // 暴露给外层使用的切换拦截统一方法
-  const enterAndNext = () => {
-    authDataEnter()
+  // 放弃未保存的修改，恢复到上次保存的状态
+  const reset = () => {
+    dataAuthorityId.value = [...savedDataAuthorityId.value]
+    emit('changeRow', 'dataAuthorityId', dataAuthorityId.value)
+    needConfirm.value = false
   }
 
   const emit = defineEmits<{
@@ -125,10 +135,20 @@
       })
   }
   // 提交
-  const authDataEnter = async () => {
-    const res = await setDataAuthority(props.row)
-    if (res.code === 0) {
+  const authDataEnter = async (): Promise<boolean> => {
+    if (saving.value) return false
+    saving.value = true
+    try {
+      const res = await setDataAuthority(props.row)
+      if (res.code !== 0) return false
+      savedDataAuthorityId.value = [...dataAuthorityId.value]
+      needConfirm.value = false
       ElMessage({ type: 'success', message: '资源设置成功' })
+      return true
+    } catch {
+      return false
+    } finally {
+      saving.value = false
     }
   }
 
@@ -140,7 +160,8 @@
   }
 
   defineExpose({
-    enterAndNext,
+    save: authDataEnter,
+    reset,
     needConfirm
   })
 </script>
