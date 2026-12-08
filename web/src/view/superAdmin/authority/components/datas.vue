@@ -58,14 +58,14 @@
   //   平铺角色
   const roundAuthority = (authorityData: AuthorityTreeNode[]) => {
     authorityData.forEach((item) => {
-        const obj: AuthorityOption = {
-          authorityId: item.authorityId,
-          authorityName: item.authorityName
-        }
-        authoritys.value.push(obj)
-        if (item.children && item.children.length) {
-          roundAuthority(item.children)
-        }
+      const obj: AuthorityOption = {
+        authorityId: item.authorityId,
+        authorityName: item.authorityName
+      }
+      authoritys.value.push(obj)
+      if (item.children && item.children.length) {
+        roundAuthority(item.children)
+      }
     })
   }
 
@@ -114,7 +114,10 @@
     emit('changeRow', 'dataAuthorityId', dataAuthorityId.value)
     needConfirm.value = true
   }
-  const getChildrenId = (row: AuthorityTreeNode, ids: Array<number | string>) => {
+  const getChildrenId = (
+    row: AuthorityTreeNode,
+    ids: Array<number | string>
+  ) => {
     ids.push(row.authorityId)
     row.children &&
       row.children.forEach((item) => {

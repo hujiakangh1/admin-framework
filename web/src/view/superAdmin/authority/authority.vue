@@ -69,7 +69,11 @@
       </el-table>
     </div>
     <!-- 新增角色弹窗 -->
-    <el-drawer v-model="authorityFormVisible" :size="appStore.drawerSize" :show-close="false">
+    <el-drawer
+      v-model="authorityFormVisible"
+      :size="appStore.drawerSize"
+      :show-close="false"
+    >
       <template #header>
         <div class="flex justify-between items-center">
           <span class="text-lg">{{ authorityTitleForm }}</span>
@@ -154,21 +158,36 @@
           <span class="text-lg">分配用户 - {{ assignRow.authorityName }}</span>
           <div>
             <el-button @click="assignDrawerVisible = false">取 消</el-button>
-            <el-button type="primary" :loading="assignSubmitting" @click="confirmAssign">确 定</el-button>
+            <el-button
+              type="primary"
+              :loading="assignSubmitting"
+              @click="confirmAssign"
+              >确 定</el-button
+            >
           </div>
         </div>
       </template>
-      <warning-bar title="注：保存时将全量覆盖该角色的用户关联关系；若用户仅剩此一个角色，移除后其主角色保持不变" />
+      <warning-bar
+        title="注：保存时将全量覆盖该角色的用户关联关系；若用户仅剩此一个角色，移除后其主角色保持不变"
+      />
       <div class="gva-search-box">
         <el-form :inline="true" :model="userSearchInfo">
           <el-form-item label="用户名">
-            <el-input v-model="userSearchInfo.username" placeholder="请输入用户名" />
+            <el-input
+              v-model="userSearchInfo.username"
+              placeholder="请输入用户名"
+            />
           </el-form-item>
           <el-form-item label="昵称">
-            <el-input v-model="userSearchInfo.nickName" placeholder="请输入昵称" />
+            <el-input
+              v-model="userSearchInfo.nickName"
+              placeholder="请输入昵称"
+            />
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" icon="search" @click="searchUserData">查 询</el-button>
+            <el-button type="primary" icon="search" @click="searchUserData"
+              >查 询</el-button
+            >
             <el-button icon="refresh" @click="resetUserSearch">重 置</el-button>
           </el-form-item>
         </el-form>
@@ -335,8 +354,13 @@
   const menus = ref<AuthorityPanel>()
   const apis = ref<AuthorityPanel>()
   const datas = ref<AuthorityPanel>()
-  const autoEnter = (_activeName: string | number, oldActiveName: string | number) => {
-    const oldPane = [menus.value, apis.value, datas.value][Number(oldActiveName)]
+  const autoEnter = (
+    _activeName: string | number,
+    oldActiveName: string | number
+  ) => {
+    const oldPane = [menus.value, apis.value, datas.value][
+      Number(oldActiveName)
+    ]
     if (oldPane?.needConfirm) {
       oldPane.enterAndNext()
       oldPane.needConfirm = false
@@ -444,7 +468,8 @@
             data.authority.authorityId = form.value.authorityId
             data.authority.authorityName = form.value.authorityName
             data.authority.parentId = form.value.parentId
-            data.authority.dataAuthorityId = copyForm.value.dataAuthorityId ?? []
+            data.authority.dataAuthorityId =
+              copyForm.value.dataAuthorityId ?? []
             data.oldAuthorityId = Number(copyForm.value.authorityId)
             const res = await copyAuthority(data)
             if (res.code === 0) {
@@ -477,28 +502,28 @@
     disabled: boolean
   ) => {
     authorityData.forEach((item) => {
-        if (item.children && item.children.length) {
-          const option = {
-            authorityId: item.authorityId,
-            authorityName: item.authorityName,
-            disabled: disabled || item.authorityId === form.value.authorityId,
-            children: []
-          }
-          setAuthorityOptions(
-            item.children,
-            option.children,
-            disabled || item.authorityId === form.value.authorityId
-          )
-          optionsData.push(option)
-        } else {
-          const option = {
-            authorityId: item.authorityId,
-            authorityName: item.authorityName,
-            disabled: disabled || item.authorityId === form.value.authorityId
-          }
-          optionsData.push(option)
+      if (item.children && item.children.length) {
+        const option = {
+          authorityId: item.authorityId,
+          authorityName: item.authorityName,
+          disabled: disabled || item.authorityId === form.value.authorityId,
+          children: []
         }
-      })
+        setAuthorityOptions(
+          item.children,
+          option.children,
+          disabled || item.authorityId === form.value.authorityId
+        )
+        optionsData.push(option)
+      } else {
+        const option = {
+          authorityId: item.authorityId,
+          authorityName: item.authorityName,
+          disabled: disabled || item.authorityId === form.value.authorityId
+        }
+        optionsData.push(option)
+      }
+    })
   }
   // 增加角色
   const addAuthority = (parentId: number) => {
@@ -563,7 +588,11 @@
       userTotal.value = res.data.total
       await nextTick()
       userTableData.value.forEach((user) => {
-        userTableRef.value && userTableRef.value.toggleRowSelection(user, selectedUserIds.value.has(user.ID))
+        userTableRef.value &&
+          userTableRef.value.toggleRowSelection(
+            user,
+            selectedUserIds.value.has(user.ID)
+          )
       })
     }
     assignLoading.value = false

@@ -124,12 +124,12 @@
   const buildApiTree = (apis: ApiItem[]) => {
     const apiObj: Record<string, ApiItem[]> = {}
     apis.forEach((item) => {
-        item.onlyId = 'p:' + item.path + 'm:' + item.method
-        if (Object.prototype.hasOwnProperty.call(apiObj, item.apiGroup)) {
-          apiObj[item.apiGroup].push(item)
-        } else {
-          Object.assign(apiObj, { [item.apiGroup]: [item] })
-        }
+      item.onlyId = 'p:' + item.path + 'm:' + item.method
+      if (Object.prototype.hasOwnProperty.call(apiObj, item.apiGroup)) {
+        apiObj[item.apiGroup].push(item)
+      } else {
+        Object.assign(apiObj, { [item.apiGroup]: [item] })
+      }
     })
     const apiTree: ApiGroup[] = []
     for (const key in apiObj) {
@@ -149,11 +149,11 @@
     const checkArr = apiTree.value?.getCheckedNodes(true) ?? []
     const casbinInfos: Array<{ path: string; method: string }> = []
     checkArr.forEach((item) => {
-        const casbinInfo = {
-          path: item.path,
-          method: item.method
-        }
-        casbinInfos.push(casbinInfo)
+      const casbinInfo = {
+        path: item.path,
+        method: item.method
+      }
+      casbinInfos.push(casbinInfo)
     })
     const res = (await UpdateCasbin({
       authorityId: activeUserId.value,
