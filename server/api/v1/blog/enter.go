@@ -61,5 +61,22 @@ func failPrivateError(err error, c *gin.Context) {
 		return
 	}
 	global.GVA_LOG.Error("Blog 私有接口处理失败", zap.Error(err))
+	if blogSchemaOutdated() {
+		commonRes.FailWithMessage(blogSchemaOutdatedMessage, c)
+		return
+	}
 	commonRes.FailWithMessage("操作失败", c)
+}
+
+const blogSchemaOutdatedMessage = "博客数据表结构未升级，请联系管理员执行数据库迁移"
+
+// blogSchemaOutdated reports whether the blog tables lack columns the current
+// models need. It runs only on the failure path, and logs what is missing.
+func blogSchemaOutdated() bool {
+	missing, err := blogService.MissingBlogSchema(global.GVA_DB)
+	if err != nil || len(missing) == 0 {
+		return false
+	}
+	global.GVA_LOG.Error("博客数据表结构未升级，缺少以下表或字段", zap.Strings("missing", missing))
+	return true
 }

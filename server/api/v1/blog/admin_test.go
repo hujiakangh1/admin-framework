@@ -213,3 +213,23 @@ func TestPrivateBlogInvalidWritesDoNotCreateContent(t *testing.T) {
 	require.Zero(t, articles)
 	require.Zero(t, cases)
 }
+
+func TestPrivateBlogMissingColumnReportsOutdatedSchema(t *testing.T) {
+	engine, db := newAuditBlogTestEngine(t)
+	observedCore, logs := observer.New(zap.ErrorLevel)
+	previousLog := global.GVA_LOG
+	global.GVA_LOG = zap.New(observedCore)
+	t.Cleanup(func() { global.GVA_LOG = previousLog })
+
+	// A release added certifications_json, but production skipped the migration.
+	require.NoError(t, db.Exec("ALTER TABLE blog_site_profiles DROP COLUMN certifications_json").Error)
+
+	response := requestJSON(t, engine, http.MethodPut, "/blog/site-profile", []byte(`{"brandName":"brand","capabilities":[],"contactChannels":[]}`))
+	require.JSONEq(t, "7", string(response["code"]))
+	require.JSONEq(t, `"博客数据表结构未升级，请联系管理员执行数据库迁移"`, string(response["msg"]))
+	require.NotContains(t, string(response["msg"]), "certifications_json")
+
+	entries := logs.FilterMessage("博客数据表结构未升级，缺少以下表或字段").All()
+	require.Len(t, entries, 1)
+	require.Contains(t, entries[0].ContextMap()["missing"], "blog_site_profiles.certifications_json")
+}
