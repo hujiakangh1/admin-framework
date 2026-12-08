@@ -1,6 +1,8 @@
 definitions:
   blog.Certification:
     properties:
+      certificateNumber:
+        type: string
       expiresOn:
         type: string
       featured:
@@ -1905,6 +1907,8 @@ definitions:
     type: object
   response.PublicCertification:
     properties:
+      certificateNumber:
+        type: string
       expiresOn:
         type: string
       featured:

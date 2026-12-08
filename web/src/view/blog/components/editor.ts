@@ -46,6 +46,7 @@ export function certificationPayload(
   return {
     name: value.name || '',
     issuer: value.issuer || '',
+    certificateNumber: value.certificateNumber || '',
     issuedOn: value.issuedOn || '',
     expiresOn: value.expiresOn || '',
     imageUrl: value.imageUrl || '',

@@ -56,14 +56,15 @@ type PublicSiteProfile struct {
 }
 
 type PublicCertification struct {
-	Name            string `json:"name"`
-	Issuer          string `json:"issuer"`
-	IssuedOn        string `json:"issuedOn"`
-	ExpiresOn       string `json:"expiresOn"`
-	ImageURL        string `json:"imageUrl"`
-	VerificationURL string `json:"verificationUrl"`
-	SortOrder       int    `json:"sortOrder"`
-	Featured        bool   `json:"featured"`
+	Name              string `json:"name"`
+	Issuer            string `json:"issuer"`
+	CertificateNumber string `json:"certificateNumber"`
+	IssuedOn          string `json:"issuedOn"`
+	ExpiresOn         string `json:"expiresOn"`
+	ImageURL          string `json:"imageUrl"`
+	VerificationURL   string `json:"verificationUrl"`
+	SortOrder         int    `json:"sortOrder"`
+	Featured          bool   `json:"featured"`
 }
 
 type AdminArticle struct {

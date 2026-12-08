@@ -9878,6 +9878,9 @@
         "blog.Certification": {
             "type": "object",
             "properties": {
+                "certificateNumber": {
+                    "type": "string"
+                },
                 "expiresOn": {
                     "type": "string"
                 },
@@ -12623,6 +12626,9 @@
         "response.PublicCertification": {
             "type": "object",
             "properties": {
+                "certificateNumber": {
+                    "type": "string"
+                },
                 "expiresOn": {
                     "type": "string"
                 },

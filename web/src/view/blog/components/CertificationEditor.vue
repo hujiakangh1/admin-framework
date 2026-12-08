@@ -31,6 +31,13 @@
             v-model="item.issuer"
             maxlength="200"
         /></el-form-item>
+        <el-form-item label="证书编号" :for="`${prefix}-${index}-number`"
+          ><el-input
+            :id="`${prefix}-${index}-number`"
+            v-model="item.certificateNumber"
+            maxlength="100"
+            placeholder="可留空，便于访客核验"
+        /></el-form-item>
         <el-form-item label="获证日期" :for="`${prefix}-${index}-issued`"
           ><el-date-picker
             :id="`${prefix}-${index}-issued`"

@@ -21,6 +21,7 @@ func validateCertifications(db *gorm.DB, items []blog.Certification) ([]blog.Cer
 	for _, item := range items {
 		item.Name = strings.TrimSpace(item.Name)
 		item.Issuer = strings.TrimSpace(item.Issuer)
+		item.CertificateNumber = strings.TrimSpace(item.CertificateNumber)
 		item.IssuedOn = strings.TrimSpace(item.IssuedOn)
 		item.ExpiresOn = strings.TrimSpace(item.ExpiresOn)
 		item.ImageURL = strings.TrimSpace(item.ImageURL)
@@ -29,12 +30,15 @@ func validateCertifications(db *gorm.DB, items []blog.Certification) ([]blog.Cer
 			value, label string
 			max          int
 		}{
-			{item.Name, "认证名称", 200}, {item.Issuer, "发证机构", 200},
+			{item.Name, "认证名称", 200}, {item.Issuer, "发证机构", 200}, {item.CertificateNumber, "证书编号", 100},
 			{item.ImageURL, "证书图片地址", 1024}, {item.VerificationURL, "认证验证链接", 1024},
 		} {
 			if err := bounded(field.value, field.max, field.label); err != nil {
 				return nil, err
 			}
+		}
+		if strings.ContainsAny(item.CertificateNumber, "\r\n\t") {
+			return nil, invalid("证书编号须为单行文本")
 		}
 		if item.SortOrder < -100000 || item.SortOrder > 100000 {
 			return nil, invalid("认证排序须在 -100000 至 100000 之间")
@@ -96,7 +100,7 @@ func publicCertifications(items []blog.Certification) []blogRes.PublicCertificat
 			continue
 		}
 		result = append(result, blogRes.PublicCertification{
-			Name: item.Name, Issuer: item.Issuer, IssuedOn: item.IssuedOn,
+			Name: item.Name, Issuer: item.Issuer, CertificateNumber: item.CertificateNumber, IssuedOn: item.IssuedOn,
 			ExpiresOn: item.ExpiresOn, ImageURL: item.ImageURL, VerificationURL: item.VerificationURL,
 			SortOrder: item.SortOrder, Featured: item.Featured,
 		})
