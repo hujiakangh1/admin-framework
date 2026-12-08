@@ -11,9 +11,14 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/model/system"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/system/response"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
-var ErrRoleExistence = errors.New("存在相同角色id")
+var (
+	ErrRoleExistence       = errors.New("存在相同角色id")
+	ErrAuthorityCycle      = errors.New("父角色不能是当前角色或其子角色")
+	ErrInvalidParentAuthID = errors.New("您提交的父角色ID不合法")
+)
 
 //@author: [piexlmax](https://github.com/piexlmax)
 //@function: CreateAuthority
@@ -25,7 +30,13 @@ type AuthorityService struct{}
 
 var AuthorityServiceApp = new(AuthorityService)
 
-func (authorityService *AuthorityService) CreateAuthority(auth system.SysAuthority) (authority system.SysAuthority, err error) {
+func (authorityService *AuthorityService) CreateAuthority(adminAuthorityID uint, auth system.SysAuthority) (authority system.SysAuthority, err error) {
+	if auth.ParentId == nil {
+		return auth, ErrInvalidParentAuthID
+	}
+	if err = authorityService.CheckParentAuthorityAuth(adminAuthorityID, *auth.ParentId); err != nil {
+		return auth, err
+	}
 
 	if err = global.GVA_DB.Where("authority_id = ?", auth.AuthorityId).First(&system.SysAuthority{}).Error; !errors.Is(err, gorm.ErrRecordNotFound) {
 		return auth, ErrRoleExistence
@@ -60,49 +71,68 @@ func (authorityService *AuthorityService) CreateAuthority(auth system.SysAuthori
 //@return: authority system.SysAuthority, err error
 
 func (authorityService *AuthorityService) CopyAuthority(adminAuthorityID uint, copyInfo response.SysAuthorityCopyResponse) (authority system.SysAuthority, err error) {
-	var authorityBox system.SysAuthority
-	if !errors.Is(global.GVA_DB.Where("authority_id = ?", copyInfo.Authority.AuthorityId).First(&authorityBox).Error, gorm.ErrRecordNotFound) {
+	newAuthority := copyInfo.Authority
+	if newAuthority.ParentId == nil {
+		return authority, ErrInvalidParentAuthID
+	}
+	if err = authorityService.CheckAuthorityIDAuth(adminAuthorityID, copyInfo.OldAuthorityId); err != nil {
+		return authority, err
+	}
+	if err = authorityService.CheckParentAuthorityAuth(adminAuthorityID, *newAuthority.ParentId); err != nil {
+		return authority, err
+	}
+	for _, dataAuthority := range newAuthority.DataAuthorityId {
+		if dataAuthority == nil {
+			continue
+		}
+		if err = authorityService.CheckAuthorityIDAuth(adminAuthorityID, dataAuthority.AuthorityId); err != nil {
+			return authority, err
+		}
+	}
+	if !errors.Is(global.GVA_DB.Where("authority_id = ?", newAuthority.AuthorityId).First(&system.SysAuthority{}).Error, gorm.ErrRecordNotFound) {
 		return authority, ErrRoleExistence
 	}
-	copyInfo.Authority.Children = []system.SysAuthority{}
+
 	menus, err := MenuServiceApp.GetMenuAuthority(&request.GetAuthorityId{AuthorityId: copyInfo.OldAuthorityId})
 	if err != nil {
-		return
+		return authority, err
 	}
 	var baseMenu []system.SysBaseMenu
 	for _, v := range menus {
-		intNum := v.MenuId
-		v.SysBaseMenu.ID = uint(intNum)
+		v.SysBaseMenu.ID = uint(v.MenuId)
 		baseMenu = append(baseMenu, v.SysBaseMenu)
 	}
-	copyInfo.Authority.SysBaseMenus = baseMenu
-	err = global.GVA_DB.Create(&copyInfo.Authority).Error
-	if err != nil {
-		return
-	}
+	newAuthority.Children = []system.SysAuthority{}
+	newAuthority.SysBaseMenus = baseMenu
 
-	var btns []system.SysAuthorityBtn
-
-	err = global.GVA_DB.Find(&btns, "authority_id = ?", copyInfo.OldAuthorityId).Error
-	if err != nil {
-		return
-	}
-	if len(btns) > 0 {
-		for i := range btns {
-			btns[i].AuthorityId = copyInfo.Authority.AuthorityId
-		}
-		err = global.GVA_DB.Create(&btns).Error
-
-		if err != nil {
-			return
-		}
-	}
 	paths := CasbinServiceApp.GetPolicyPathByAuthorityId(copyInfo.OldAuthorityId)
-	err = CasbinServiceApp.UpdateCasbin(adminAuthorityID, copyInfo.Authority.AuthorityId, paths)
-	if err != nil {
-		_ = authorityService.DeleteAuthority(&copyInfo.Authority)
+	if err = CasbinServiceApp.CheckApisWithinAdmin(adminAuthorityID, paths); err != nil {
+		return authority, err
 	}
-	return copyInfo.Authority, err
+
+	// 角色、菜单、按钮与 API 权限在同一事务中写入，任何一步失败都不会留下半成品角色
+	err = global.GVA_DB.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(&newAuthority).Error; err != nil {
+			return err
+		}
+		var btns []system.SysAuthorityBtn
+		if err := tx.Find(&btns, "authority_id = ?", copyInfo.OldAuthorityId).Error; err != nil {
+			return err
+		}
+		if len(btns) > 0 {
+			for i := range btns {
+				btns[i].AuthorityId = newAuthority.AuthorityId
+			}
+			if err := tx.Create(&btns).Error; err != nil {
+				return err
+			}
+		}
+		return CasbinServiceApp.ReplaceAuthorityPolicies(tx, newAuthority.AuthorityId, paths)
+	})
+	if err != nil {
+		return authority, err
+	}
+	return newAuthority, nil
 }
 
 //@author: [piexlmax](https://github.com/piexlmax)
@@ -111,15 +141,39 @@ func (authorityService *AuthorityService) CopyAuthority(adminAuthorityID uint, c
 //@param: auth model.SysAuthority
 //@return: authority system.SysAuthority, err error
 
-func (authorityService *AuthorityService) UpdateAuthority(auth system.SysAuthority) (authority system.SysAuthority, err error) {
+func (authorityService *AuthorityService) UpdateAuthority(adminAuthorityID uint, auth system.SysAuthority) (authority system.SysAuthority, err error) {
 	var oldAuthority system.SysAuthority
 	err = global.GVA_DB.Where("authority_id = ?", auth.AuthorityId).First(&oldAuthority).Error
 	if err != nil {
 		global.GVA_LOG.Debug(err.Error())
 		return system.SysAuthority{}, errors.New("查询角色数据失败")
 	}
-	err = global.GVA_DB.Model(&oldAuthority).Updates(&auth).Error
-	return auth, err
+	if err = authorityService.CheckAuthorityIDAuth(adminAuthorityID, auth.AuthorityId); err != nil {
+		return system.SysAuthority{}, err
+	}
+
+	updates := map[string]interface{}{"authority_name": auth.AuthorityName}
+	if auth.DefaultRouter != "" {
+		updates["default_router"] = auth.DefaultRouter
+	}
+	if auth.ParentId != nil && (oldAuthority.ParentId == nil || *auth.ParentId != *oldAuthority.ParentId) {
+		newParentID := *auth.ParentId
+		if err = authorityService.checkNoCycle(auth.AuthorityId, newParentID); err != nil {
+			return system.SysAuthority{}, err
+		}
+		if err = authorityService.CheckParentAuthorityAuth(adminAuthorityID, newParentID); err != nil {
+			return system.SysAuthority{}, err
+		}
+		updates["parent_id"] = newParentID
+	}
+
+	// 只更新角色自身字段；菜单、资源权限等关联必须走各自带权限校验的接口
+	err = global.GVA_DB.Model(&oldAuthority).Omit(clause.Associations).Updates(updates).Error
+	if err != nil {
+		return system.SysAuthority{}, err
+	}
+	err = global.GVA_DB.Where("authority_id = ?", auth.AuthorityId).First(&authority).Error
+	return authority, err
 }
 
 //@author: [piexlmax](https://github.com/piexlmax)
@@ -129,7 +183,7 @@ func (authorityService *AuthorityService) UpdateAuthority(auth system.SysAuthori
 //@return: err error
 
 func (authorityService *AuthorityService) DeleteAuthority(auth *system.SysAuthority) error {
-	if errors.Is(global.GVA_DB.Debug().Preload("Users").First(&auth).Error, gorm.ErrRecordNotFound) {
+	if errors.Is(global.GVA_DB.Preload("Users").First(&auth).Error, gorm.ErrRecordNotFound) {
 		return errors.New("该角色不存在")
 	}
 	if len(auth.Users) != 0 {
@@ -198,7 +252,7 @@ func (authorityService *AuthorityService) GetAuthorityInfoList(authorityID uint)
 			err = db.Preload("DataAuthorityId").Where("authority_id = ?", authorityID).Find(&authorities).Error
 		} else {
 			// 非顶级角色只能修改以下权限
-			err = db.Debug().Preload("DataAuthorityId").Where("parent_id = ?", authorityID).Find(&authorities).Error
+			err = db.Preload("DataAuthorityId").Where("parent_id = ?", authorityID).Find(&authorities).Error
 		}
 	} else {
 		err = db.Preload("DataAuthorityId").Where("parent_id = ?", "0").Find(&authorities).Error
@@ -218,7 +272,9 @@ func (authorityService *AuthorityService) GetAuthorityInfoList(authorityID uint)
 
 func (authorityService *AuthorityService) GetStructAuthorityList(authorityID uint) (list []uint, err error) {
 	var auth system.SysAuthority
-	_ = global.GVA_DB.First(&auth, "authority_id = ?", authorityID).Error
+	if err = global.GVA_DB.First(&auth, "authority_id = ?", authorityID).Error; err != nil {
+		return nil, err
+	}
 	var authorities []system.SysAuthority
 	err = global.GVA_DB.Preload("DataAuthorityId").Where("parent_id = ?", authorityID).Find(&authorities).Error
 	if len(authorities) > 0 {
@@ -230,7 +286,7 @@ func (authorityService *AuthorityService) GetStructAuthorityList(authorityID uin
 			}
 		}
 	}
-	if *auth.ParentId == 0 {
+	if auth.ParentId == nil || *auth.ParentId == 0 {
 		list = append(list, authorityID)
 	}
 	return list, err
@@ -253,6 +309,55 @@ func (authorityService *AuthorityService) CheckAuthorityIDAuth(authorityID, targ
 	}
 	if !hasAuth {
 		return errors.New("您提交的角色ID不合法")
+	}
+	return nil
+}
+
+// CheckParentAuthorityAuth 严格模式下，新的父角色只能是当前角色本身或其可管理的角色
+func (authorityService *AuthorityService) CheckParentAuthorityAuth(adminAuthorityID, parentID uint) error {
+	if !global.GVA_CONFIG.System.UseStrictAuth {
+		return nil
+	}
+	if parentID == adminAuthorityID {
+		return nil
+	}
+	authIDs, err := authorityService.GetStructAuthorityList(adminAuthorityID)
+	if err != nil {
+		return err
+	}
+	for _, id := range authIDs {
+		if id == parentID {
+			return nil
+		}
+	}
+	return ErrInvalidParentAuthID
+}
+
+// checkNoCycle 确保把 authorityID 挂到 parentID 下不会形成环
+func (authorityService *AuthorityService) checkNoCycle(authorityID, parentID uint) error {
+	if parentID == 0 {
+		return nil
+	}
+	if parentID == authorityID {
+		return ErrAuthorityCycle
+	}
+	var rows []system.SysAuthority
+	if err := global.GVA_DB.Select("authority_id", "parent_id").Find(&rows).Error; err != nil {
+		return err
+	}
+	parents := make(map[uint]uint, len(rows))
+	for _, row := range rows {
+		if row.ParentId != nil {
+			parents[row.AuthorityId] = *row.ParentId
+		}
+	}
+	// 从新父角色沿父链向上走，若经过当前角色则说明新父角色是它的后代
+	visited := map[uint]bool{}
+	for current := parentID; current != 0 && !visited[current]; current = parents[current] {
+		if current == authorityID {
+			return ErrAuthorityCycle
+		}
+		visited[current] = true
 	}
 	return nil
 }
@@ -289,9 +394,10 @@ func (authorityService *AuthorityService) SetDataAuthority(adminAuthorityID uint
 	}
 
 	var s system.SysAuthority
-	global.GVA_DB.Preload("DataAuthorityId").First(&s, "authority_id = ?", auth.AuthorityId)
-	err := global.GVA_DB.Model(&s).Association("DataAuthorityId").Replace(&auth.DataAuthorityId)
-	return err
+	if err := global.GVA_DB.Preload("DataAuthorityId").First(&s, "authority_id = ?", auth.AuthorityId).Error; err != nil {
+		return err
+	}
+	return global.GVA_DB.Model(&s).Association("DataAuthorityId").Replace(&auth.DataAuthorityId)
 }
 
 //@author: [piexlmax](https://github.com/piexlmax)
@@ -302,9 +408,10 @@ func (authorityService *AuthorityService) SetDataAuthority(adminAuthorityID uint
 
 func (authorityService *AuthorityService) SetMenuAuthority(auth *system.SysAuthority) error {
 	var s system.SysAuthority
-	global.GVA_DB.Preload("SysBaseMenus").First(&s, "authority_id = ?", auth.AuthorityId)
-	err := global.GVA_DB.Model(&s).Association("SysBaseMenus").Replace(&auth.SysBaseMenus)
-	return err
+	if err := global.GVA_DB.Preload("SysBaseMenus").First(&s, "authority_id = ?", auth.AuthorityId).Error; err != nil {
+		return err
+	}
+	return global.GVA_DB.Model(&s).Association("SysBaseMenus").Replace(&auth.SysBaseMenus)
 }
 
 //@author: [piexlmax](https://github.com/piexlmax)

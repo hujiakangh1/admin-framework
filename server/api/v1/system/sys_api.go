@@ -370,7 +370,24 @@ func (s *SystemApiApi) SetApiRoles(c *gin.Context) {
 		response.FailWithMessage("API路径和请求方法不能为空", c)
 		return
 	}
-	if err := casbinService.SetApiAuthorities(req.Path, req.Method, req.AuthorityIds); err != nil {
+	// 严格模式下只能在自己可管理的角色范围内调整，且只能分配自己可见的 API
+	var scope []uint
+	if global.GVA_CONFIG.System.UseStrictAuth {
+		adminAuthorityID := utils.GetUserAuthorityId(c)
+		var err error
+		if scope, err = authorityService.GetStructAuthorityList(adminAuthorityID); err != nil {
+			response.FailWithMessage("设置失败"+err.Error(), c)
+			return
+		}
+		if scope == nil {
+			scope = []uint{}
+		}
+		if err = casbinService.CheckApisWithinAdmin(adminAuthorityID, []systemReq.CasbinInfo{{Path: req.Path, Method: req.Method}}); err != nil {
+			response.FailWithMessage("设置失败"+err.Error(), c)
+			return
+		}
+	}
+	if err := casbinService.SetApiAuthorities(req.Path, req.Method, req.AuthorityIds, scope); err != nil {
 		global.GVA_LOG.Error("设置失败!", zap.Error(err))
 		response.FailWithMessage("设置失败"+err.Error(), c)
 		return

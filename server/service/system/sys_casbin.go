@@ -29,48 +29,61 @@ func (casbinService *CasbinService) UpdateCasbin(adminAuthorityID, AuthorityID u
 	if err != nil {
 		return err
 	}
-
-	if global.GVA_CONFIG.System.UseStrictAuth {
-		apis, e := ApiServiceApp.GetAllApis(adminAuthorityID)
-		if e != nil {
-			return e
-		}
-
-		for i := range casbinInfos {
-			hasApi := false
-			for j := range apis {
-				if apis[j].Path == casbinInfos[i].Path && apis[j].Method == casbinInfos[i].Method {
-					hasApi = true
-					break
-				}
-			}
-			if !hasApi {
-				return errors.New("存在api不在权限列表中")
-			}
-		}
+	if err = casbinService.CheckApisWithinAdmin(adminAuthorityID, casbinInfos); err != nil {
+		return err
 	}
 
+	// 先删后增放在同一事务里：写入失败时回滚，角色不会丢掉原有的 API 权限
+	err = global.GVA_DB.Transaction(func(tx *gorm.DB) error {
+		return casbinService.ReplaceAuthorityPolicies(tx, AuthorityID, casbinInfos)
+	})
+	if err != nil {
+		return err
+	}
+	return casbinService.FreshCasbin()
+}
+
+// CheckApisWithinAdmin 严格模式下，只能分配当前角色自己可见的 API
+func (casbinService *CasbinService) CheckApisWithinAdmin(adminAuthorityID uint, casbinInfos []request.CasbinInfo) error {
+	if !global.GVA_CONFIG.System.UseStrictAuth || len(casbinInfos) == 0 {
+		return nil
+	}
+	apis, err := ApiServiceApp.GetAllApis(adminAuthorityID)
+	if err != nil {
+		return err
+	}
+	allowed := make(map[string]struct{}, len(apis))
+	for i := range apis {
+		allowed[apis[i].Path+" "+apis[i].Method] = struct{}{}
+	}
+	for i := range casbinInfos {
+		if _, ok := allowed[casbinInfos[i].Path+" "+casbinInfos[i].Method]; !ok {
+			return errors.New("存在api不在权限列表中")
+		}
+	}
+	return nil
+}
+
+// ReplaceAuthorityPolicies 在给定事务内用 casbinInfos 全量替换角色的 API 策略（自动去重）
+// 调用方需在事务提交后调用 FreshCasbin 使策略生效
+func (casbinService *CasbinService) ReplaceAuthorityPolicies(tx *gorm.DB, AuthorityID uint, casbinInfos []request.CasbinInfo) error {
 	authorityId := strconv.Itoa(int(AuthorityID))
-	casbinService.ClearCasbin(0, authorityId)
 	rules := [][]string{}
-	//做权限去重处理
 	deduplicateMap := make(map[string]bool)
 	for _, v := range casbinInfos {
-		key := authorityId + v.Path + v.Method
-		if _, ok := deduplicateMap[key]; !ok {
+		key := v.Path + " " + v.Method
+		if !deduplicateMap[key] {
 			deduplicateMap[key] = true
 			rules = append(rules, []string{authorityId, v.Path, v.Method})
 		}
 	}
+	if err := casbinService.RemoveFilteredPolicy(tx, authorityId); err != nil {
+		return err
+	}
 	if len(rules) == 0 {
 		return nil
-	} // 设置空权限无需调用 AddPolicies 方法
-	e := utils.GetCasbin()
-	success, _ := e.AddPolicies(rules)
-	if !success {
-		return errors.New("存在相同api,添加失败,请联系管理员")
 	}
-	return nil
+	return casbinService.AddPolicies(tx, rules)
 }
 
 //@author: [piexlmax](https://github.com/piexlmax)
@@ -189,27 +202,51 @@ func (casbinService *CasbinService) GetAuthoritiesByApi(path, method string) (au
 }
 
 // SetApiAuthorities 全量覆盖某API关联的角色列表
-func (casbinService *CasbinService) SetApiAuthorities(path, method string, authorityIds []uint) error {
+// scope 为 nil 时覆盖全部角色；否则只在 scope 内的角色中增删，scope 外角色的该 API 权限保持不变
+func (casbinService *CasbinService) SetApiAuthorities(path, method string, authorityIds []uint, scope []uint) error {
+	var scopeKeys []string
+	if scope != nil {
+		inScope := make(map[uint]struct{}, len(scope))
+		for _, id := range scope {
+			inScope[id] = struct{}{}
+			scopeKeys = append(scopeKeys, strconv.Itoa(int(id)))
+		}
+		for _, id := range authorityIds {
+			if _, ok := inScope[id]; !ok {
+				return errors.New("您提交的角色ID不合法")
+			}
+		}
+	}
 	return global.GVA_DB.Transaction(func(tx *gorm.DB) error {
-		// 1. 删除该API所有已有的角色关联
-		if err := tx.Where("ptype = 'p' AND v1 = ? AND v2 = ?", path, method).Delete(&gormadapter.CasbinRule{}).Error; err != nil {
+		// 1. 删除该API已有的角色关联（限定范围时只删范围内的）
+		del := tx.Where("ptype = 'p' AND v1 = ? AND v2 = ?", path, method)
+		if scope != nil {
+			if len(scopeKeys) == 0 {
+				return nil
+			}
+			del = del.Where("v0 IN ?", scopeKeys)
+		}
+		if err := del.Delete(&gormadapter.CasbinRule{}).Error; err != nil {
 			return err
 		}
-		// 2. 批量插入新的关联记录
-		if len(authorityIds) > 0 {
-			newRules := make([]gormadapter.CasbinRule, 0, len(authorityIds))
-			for _, authorityId := range authorityIds {
-				newRules = append(newRules, gormadapter.CasbinRule{
-					Ptype: "p",
-					V0:    strconv.Itoa(int(authorityId)),
-					V1:    path,
-					V2:    method,
-				})
+		// 2. 批量插入新的关联记录（去重）
+		seen := make(map[uint]bool, len(authorityIds))
+		newRules := make([]gormadapter.CasbinRule, 0, len(authorityIds))
+		for _, authorityId := range authorityIds {
+			if seen[authorityId] {
+				continue
 			}
-			if err := tx.Create(&newRules).Error; err != nil {
-				return err
-			}
+			seen[authorityId] = true
+			newRules = append(newRules, gormadapter.CasbinRule{
+				Ptype: "p",
+				V0:    strconv.Itoa(int(authorityId)),
+				V1:    path,
+				V2:    method,
+			})
 		}
-		return nil
+		if len(newRules) == 0 {
+			return nil
+		}
+		return tx.Create(&newRules).Error
 	})
 }
