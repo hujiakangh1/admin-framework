@@ -11,7 +11,11 @@
         class="flex-1"
         placeholder="筛选路径"
       />
-      <el-button class="float-right" type="primary" @click="authApiEnter"
+      <el-button
+        class="float-right"
+        type="primary"
+        :loading="saving"
+        @click="authApiEnter"
         >确 定</el-button
       >
     </div>
@@ -79,6 +83,7 @@
 
   interface ApiTree {
     getCheckedNodes(_leafOnly?: boolean): ApiItem[]
+    setCheckedKeys(_keys: string[]): void
     filter(_value: string): void
   }
 
@@ -112,24 +117,26 @@
   init()
 
   const needConfirm = ref(false)
+  const saving = ref(false)
   const nodeChange = () => {
     needConfirm.value = true
   }
-  // 暴露给外层使用的切换拦截统一方法
-  const enterAndNext = () => {
-    authApiEnter()
+  // 放弃未保存的勾选，恢复到上次保存的状态
+  const reset = () => {
+    apiTree.value?.setCheckedKeys(apiTreeIds.value)
+    needConfirm.value = false
   }
 
   // 创建api树方法
   const buildApiTree = (apis: ApiItem[]) => {
     const apiObj: Record<string, ApiItem[]> = {}
     apis.forEach((item) => {
-        item.onlyId = 'p:' + item.path + 'm:' + item.method
-        if (Object.prototype.hasOwnProperty.call(apiObj, item.apiGroup)) {
-          apiObj[item.apiGroup].push(item)
-        } else {
-          Object.assign(apiObj, { [item.apiGroup]: [item] })
-        }
+      item.onlyId = 'p:' + item.path + 'm:' + item.method
+      if (Object.prototype.hasOwnProperty.call(apiObj, item.apiGroup)) {
+        apiObj[item.apiGroup].push(item)
+      } else {
+        Object.assign(apiObj, { [item.apiGroup]: [item] })
+      }
     })
     const apiTree: ApiGroup[] = []
     for (const key in apiObj) {
@@ -145,28 +152,35 @@
 
   // 关联关系确定
   const apiTree = ref<ApiTree>()
-  const authApiEnter = async () => {
+  const authApiEnter = async (): Promise<boolean> => {
+    if (saving.value) return false
     const checkArr = apiTree.value?.getCheckedNodes(true) ?? []
-    const casbinInfos: Array<{ path: string; method: string }> = []
-    checkArr.forEach((item) => {
-        const casbinInfo = {
-          path: item.path,
-          method: item.method
-        }
-        casbinInfos.push(casbinInfo)
-    })
-    const res = (await UpdateCasbin({
-      authorityId: activeUserId.value,
-      casbinInfos
-    })) as unknown as ApiResponse
-    if (res.code === 0) {
+    const casbinInfos = checkArr.map((item) => ({
+      path: item.path,
+      method: item.method
+    }))
+    saving.value = true
+    try {
+      const res = (await UpdateCasbin({
+        authorityId: activeUserId.value,
+        casbinInfos
+      })) as unknown as ApiResponse
+      if (res.code !== 0) return false
+      apiTreeIds.value = checkArr.map((item) => item.onlyId ?? '')
+      needConfirm.value = false
       ElMessage({ type: 'success', message: 'api设置成功' })
+      return true
+    } catch {
+      return false
+    } finally {
+      saving.value = false
     }
   }
 
   defineExpose({
     needConfirm,
-    enterAndNext
+    save: authApiEnter,
+    reset
   })
 
   const filterNode = (value: string, data: ApiItem | ApiGroup) => {
