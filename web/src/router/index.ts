@@ -3,6 +3,7 @@ import {
   createWebHistory,
   type RouteRecordRaw
 } from 'vue-router'
+import { legacyHashUrl } from '@/utils/legacyHashUrl'
 
 export const staticRoutes: RouteRecordRaw[] = [
   {
@@ -98,6 +99,12 @@ export const staticRoutes: RouteRecordRaw[] = [
     component: () => import('@/view/public/not-found.vue')
   }
 ]
+
+// createWebHistory reads the address as it is created, so clean up old
+// `/#/...` links first; replaceState keeps the history length unchanged.
+const legacyPath = legacyHashUrl(window.location)
+if (legacyPath)
+  window.history.replaceState(window.history.state, '', legacyPath)
 
 const router = createRouter({
   history: createWebHistory(),

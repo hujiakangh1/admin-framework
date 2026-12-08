@@ -61,6 +61,7 @@
 
 - 类型：`web/src/types/blog.ts`；公开、管理 API 分别位于 `web/src/api/blog/`。
 - 公开路由使用 `meta.public` 并优先通过守卫，不复用 `meta.client`。`/admin` 为受保护入口，动态菜单仍挂在 `/layout`。
+- 路由使用 history 模式（无 `#`），依赖服务器把非文件请求回退到 `index.html`（IIS 见 `deploy/iis/web.config`，nginx 见 `try_files`）。旧的 hash 链接（如 `/#/login`）在路由创建前由 `web/src/utils/legacyHashUrl.ts` 用 `replaceState` 改写为 `/login`，不新增历史记录；仅处理根路径上以 `#/` 开头的 hash，普通锚点和指向其他站点的路径不改写。
 - 初始化动态菜单后按路径重新解析深层链接，避免旧的 fallback 名称导致刷新卡住。未知后台路径进入受保护 `/layout/404`。
 - 公开 API 使用请求工具的 `publicRequest` 模式：不附加管理令牌，不触发后台加载遮罩或后台错误弹窗。
 - 图片只能由管理员通过已有受保护媒体库上传/选择；保存时核验媒体库记录和图片扩展名。公开页仅消费持久化受控 URL，无上传入口。
