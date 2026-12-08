@@ -9886,6 +9886,9 @@ const docTemplate = `{
         "blog.Certification": {
             "type": "object",
             "properties": {
+                "certificateNumber": {
+                    "type": "string"
+                },
                 "expiresOn": {
                     "type": "string"
                 },
@@ -12631,6 +12634,9 @@ const docTemplate = `{
         "response.PublicCertification": {
             "type": "object",
             "properties": {
+                "certificateNumber": {
+                    "type": "string"
+                },
                 "expiresOn": {
                     "type": "string"
                 },

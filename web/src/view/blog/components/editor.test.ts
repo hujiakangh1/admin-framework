@@ -26,6 +26,20 @@ describe('editor payload and publishing rules', () => {
     expect(value.capabilities).toEqual(['ERP'])
     expect(profilePayload().certifications).toEqual([])
   })
+  it('keeps the certificate number and defaults it to empty', () => {
+    expect(certificationPayload().certificateNumber).toBe('')
+    expect(
+      certificationPayload({ certificateNumber: 'CERT-2026-000001' })
+        .certificateNumber
+    ).toBe('CERT-2026-000001')
+    expect(
+      profilePayload({
+        certifications: [
+          certificationPayload({ certificateNumber: 'CERT-2026-000001' })
+        ]
+      }).certifications[0].certificateNumber
+    ).toBe('CERT-2026-000001')
+  })
   it('save never sends a publication state and strips server-controlled fields', () => {
     const draft = articlePayload({
       id: 1,

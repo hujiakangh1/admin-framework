@@ -42,6 +42,7 @@ export interface ContactChannel {
 export interface PublicCertification {
   name: string
   issuer: string
+  certificateNumber: string
   issuedOn: string
   expiresOn: string
   imageUrl: string

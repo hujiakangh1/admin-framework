@@ -67,6 +67,26 @@ func TestCertificationRoundtripAndPublicPrivacy(t *testing.T) {
 	require.NotContains(t, string(raw), "secret-certificate")
 }
 
+func TestCertificationNumberIsTrimmedAndPublishedOnlyForPublicItems(t *testing.T) {
+	service := svc.NewSiteProfileService(newBlogTestDB(t))
+	shown, hidden := certificationFixture(), certificationFixture()
+	shown["certificateNumber"] = " CERT-2026-000001 "
+	hidden["name"], hidden["isPublic"], hidden["certificateNumber"] = "Private certification", false, "PRIVATE-NO-0001"
+	admin, err := service.Save(certificationRequest(t, map[string]any{"certifications": []any{shown, hidden}}))
+	require.NoError(t, err)
+	adminCerts := jsonObject(t, admin)["certifications"].([]any)
+	require.Equal(t, "CERT-2026-000001", adminCerts[0].(map[string]any)["certificateNumber"])
+	require.Equal(t, "PRIVATE-NO-0001", adminCerts[1].(map[string]any)["certificateNumber"])
+	public, err := service.GetPublic()
+	require.NoError(t, err)
+	certs := jsonObject(t, public)["certifications"].([]any)
+	require.Len(t, certs, 1)
+	require.Equal(t, "CERT-2026-000001", certs[0].(map[string]any)["certificateNumber"])
+	raw, err := json.Marshal(public)
+	require.NoError(t, err)
+	require.NotContains(t, string(raw), "PRIVATE-NO-0001")
+}
+
 func TestCertificationOmittedOrNullPreservesButEmptyClears(t *testing.T) {
 	service := svc.NewSiteProfileService(newBlogTestDB(t))
 	_, err := service.Save(certificationRequest(t, map[string]any{"certifications": []any{certificationFixture()}}))
@@ -98,6 +118,7 @@ func TestCertificationValidationDoesNotOverwriteStoredData(t *testing.T) {
 		{"verificationUrl", "https://example.test:99999/cert"},
 		{"verificationUrl", "https://example.test:65536/cert"},
 		{"sortOrder", 100001}, {"sortOrder", -100001},
+		{"certificateNumber", strings.Repeat("号", 101)}, {"certificateNumber", "CERT-2026\n-000001"},
 	} {
 		t.Run(fmt.Sprintf("%s/%d", test.field, index), func(t *testing.T) {
 			service := svc.NewSiteProfileService(newBlogTestDB(t))
