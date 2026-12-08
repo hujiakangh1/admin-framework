@@ -37,11 +37,15 @@ func (a *AuthorityApi) CreateAuthority(c *gin.Context) {
 		return
 	}
 
+	adminAuthorityID := utils.GetUserAuthorityId(c)
+	if authority.ParentId == nil {
+		authority.ParentId = utils.Pointer(uint(0))
+	}
 	if *authority.ParentId == 0 && global.GVA_CONFIG.System.UseStrictAuth {
-		authority.ParentId = utils.Pointer(utils.GetUserAuthorityId(c))
+		authority.ParentId = utils.Pointer(adminAuthorityID)
 	}
 
-	if authBack, err = authorityService.CreateAuthority(authority); err != nil {
+	if authBack, err = authorityService.CreateAuthority(adminAuthorityID, authority); err != nil {
 		global.GVA_LOG.Error("创建失败!", zap.Error(err))
 		response.FailWithMessage("创建失败"+err.Error(), c)
 		return
@@ -82,10 +86,21 @@ func (a *AuthorityApi) CopyAuthority(c *gin.Context) {
 		return
 	}
 	adminAuthorityID := utils.GetUserAuthorityId(c)
+	if copyInfo.Authority.ParentId == nil {
+		copyInfo.Authority.ParentId = utils.Pointer(uint(0))
+	}
+	if *copyInfo.Authority.ParentId == 0 && global.GVA_CONFIG.System.UseStrictAuth {
+		copyInfo.Authority.ParentId = utils.Pointer(adminAuthorityID)
+	}
 	authBack, err := authorityService.CopyAuthority(adminAuthorityID, copyInfo)
 	if err != nil {
 		global.GVA_LOG.Error("拷贝失败!", zap.Error(err))
 		response.FailWithMessage("拷贝失败"+err.Error(), c)
+		return
+	}
+	if err = casbinService.FreshCasbin(); err != nil {
+		global.GVA_LOG.Error("拷贝成功，权限刷新失败。", zap.Error(err))
+		response.FailWithMessage("拷贝成功，权限刷新失败。"+err.Error(), c)
 		return
 	}
 	response.OkWithDetailed(systemRes.SysAuthorityResponse{Authority: authBack}, "拷贝成功", c)
@@ -109,6 +124,10 @@ func (a *AuthorityApi) DeleteAuthority(c *gin.Context) {
 	}
 	if err = utils.Verify(authority, utils.AuthorityIdVerify); err != nil {
 		response.FailWithMessage(err.Error(), c)
+		return
+	}
+	if err = authorityService.CheckAuthorityIDAuth(utils.GetUserAuthorityId(c), authority.AuthorityId); err != nil {
+		response.FailWithMessage("删除失败"+err.Error(), c)
 		return
 	}
 	// 删除角色之前需要判断是否有用户正在使用此角色
@@ -142,7 +161,7 @@ func (a *AuthorityApi) UpdateAuthority(c *gin.Context) {
 		response.FailWithMessage(err.Error(), c)
 		return
 	}
-	authority, err := authorityService.UpdateAuthority(auth)
+	authority, err := authorityService.UpdateAuthority(utils.GetUserAuthorityId(c), auth)
 	if err != nil {
 		global.GVA_LOG.Error("更新失败!", zap.Error(err))
 		response.FailWithMessage("更新失败"+err.Error(), c)
@@ -246,6 +265,10 @@ func (a *AuthorityApi) SetRoleUsers(c *gin.Context) {
 	}
 	if req.AuthorityId == 0 {
 		response.FailWithMessage("角色ID不能为空", c)
+		return
+	}
+	if err := authorityService.CheckAuthorityIDAuth(utils.GetUserAuthorityId(c), req.AuthorityId); err != nil {
+		response.FailWithMessage("设置失败"+err.Error(), c)
 		return
 	}
 	if err := authorityService.SetRoleUsers(req.AuthorityId, req.UserIds); err != nil {

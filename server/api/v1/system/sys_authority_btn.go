@@ -4,6 +4,7 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/common/response"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/system/request"
+	"github.com/flipped-aurora/gin-vue-admin/server/utils"
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 )
@@ -49,6 +50,10 @@ func (a *AuthorityBtnApi) SetAuthorityBtn(c *gin.Context) {
 	err := c.ShouldBindJSON(&req)
 	if err != nil {
 		response.FailWithMessage(err.Error(), c)
+		return
+	}
+	if err = authorityService.CheckAuthorityIDAuth(utils.GetUserAuthorityId(c), req.AuthorityId); err != nil {
+		response.FailWithMessage("分配失败"+err.Error(), c)
 		return
 	}
 	err = authorityBtnService.SetAuthorityBtn(req)
