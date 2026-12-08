@@ -8,6 +8,7 @@ import {
 const certificate = (name: string, sortOrder = 0, isPublic = true) => ({
   name,
   issuer: '示例机构',
+  certificateNumber: '',
   issuedOn: '',
   expiresOn: '',
   imageUrl: '',
@@ -55,6 +56,16 @@ describe('certification display rules', () => {
     expect(publicCertifications([item]).map((entry) => entry.name)).toEqual([
       'public DTO'
     ])
+  })
+
+  it('keeps the certificate number on public records', () => {
+    const [item] = publicCertifications([
+      {
+        ...certificate('numbered'),
+        certificateNumber: 'CERT-2026-000001'
+      }
+    ])
+    expect(item.certificateNumber).toBe('CERT-2026-000001')
   })
 
   it('treats the Shanghai expiry day as valid until local midnight', () => {

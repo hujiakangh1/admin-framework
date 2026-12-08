@@ -28,13 +28,14 @@ type ContactChannel struct {
 }
 
 type Certification struct {
-	Name            string `json:"name"`
-	Issuer          string `json:"issuer"`
-	IssuedOn        string `json:"issuedOn"`
-	ExpiresOn       string `json:"expiresOn"`
-	ImageURL        string `json:"imageUrl"`
-	VerificationURL string `json:"verificationUrl"`
-	SortOrder       int    `json:"sortOrder"`
-	IsPublic        bool   `json:"isPublic"`
-	Featured        bool   `json:"featured"`
+	Name              string `json:"name"`
+	Issuer            string `json:"issuer"`
+	CertificateNumber string `json:"certificateNumber"`
+	IssuedOn          string `json:"issuedOn"`
+	ExpiresOn         string `json:"expiresOn"`
+	ImageURL          string `json:"imageUrl"`
+	VerificationURL   string `json:"verificationUrl"`
+	SortOrder         int    `json:"sortOrder"`
+	IsPublic          bool   `json:"isPublic"`
+	Featured          bool   `json:"featured"`
 }

@@ -51,6 +51,9 @@
     <div class="certification-copy">
       <p class="eyebrow">{{ item.issuer }}</p>
       <h3>{{ item.name }}</h3>
+      <p v-if="item.certificateNumber" class="certification-date">
+        证书编号 {{ item.certificateNumber }}
+      </p>
       <p v-if="item.issuedOn" class="certification-date">
         获证日期 {{ item.issuedOn }}
       </p>

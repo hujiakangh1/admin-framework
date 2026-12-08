@@ -49,7 +49,9 @@
 
 ### 认证资料
 
-站点资料增加 `certifications` 数组，最多 50 条。后台每项为 `{ name, issuer, issuedOn, expiresOn, imageUrl, verificationUrl, sortOrder, isPublic, featured }`；公共项仅返回 `isPublic=true` 的记录，并移除 `isPublic` 字段。公开数组按 `sortOrder` 升序排列，相同排序保持录入顺序。无记录返回 `[]`。
+站点资料增加 `certifications` 数组，最多 50 条。后台每项为 `{ name, issuer, certificateNumber, issuedOn, expiresOn, imageUrl, verificationUrl, sortOrder, isPublic, featured }`；公共项仅返回 `isPublic=true` 的记录，并移除 `isPublic` 字段。公开数组按 `sortOrder` 升序排列，相同排序保持录入顺序。无记录返回 `[]`。
+
+证书编号 `certificateNumber` 可选，保存时去除首尾空白，最多 100 字符，须为单行文本（不含换行或制表符）；旧数据缺少该字段时按空字符串处理，无需迁移。公开卡片仅在编号非空时展示。编号会随公开认证对匿名访客可见，不得填写身份证号等个人敏感信息。
 
 名称、发证机构各最多 200 字符，验证链接最多 1024 字符，仅允许 HTTPS 且不含 URL 用户信息；显式端口须在 0–65535 之间。日期可以为空，非空须为真实的 `YYYY-MM-DD`，有效期不得早于获证日期；排序为 -100000 至 100000 的整数。公开项需要名称、机构，以及可信证书图片或验证链接至少之一。非公开项允许暂缺内容，但不跳过已填字段的格式校验。
 

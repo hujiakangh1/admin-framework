@@ -14,6 +14,7 @@ export function publicCertifications(
       const {
         name,
         issuer,
+        certificateNumber,
         issuedOn,
         expiresOn,
         imageUrl,
@@ -24,6 +25,8 @@ export function publicCertifications(
       return {
         name,
         issuer,
+        // Records saved before this field existed have no number.
+        certificateNumber: certificateNumber || '',
         issuedOn,
         expiresOn,
         imageUrl,
