@@ -3,7 +3,9 @@
     <div class="sticky top-0.5 z-10 pb-2">
       <div class="flex gap-2 items-center mb-2">
         <el-input v-model="filterText" class="flex-1" placeholder="筛选" />
-        <el-button type="primary" @click="relation">确 定</el-button>
+        <el-button type="primary" :loading="saving" @click="relation"
+          >确 定</el-button
+        >
       </div>
       <div class="flex items-center gap-2">
         <span class="whitespace-nowrap">默认首页：</span>
@@ -40,9 +42,17 @@
           <template #default="{ node, data }">
             <div class="flex items-center gap-2">
               <span>{{ node.label }}</span>
-                <SvgIcon v-if="row.defaultRouter === data.name" icon="ant-design:home-filled" class="inline text-lg text-active" />
+              <SvgIcon
+                v-if="row.defaultRouter === data.name"
+                icon="ant-design:home-filled"
+                class="inline text-lg text-active"
+              />
               <span v-if="data.menuBtn.length">
-                <el-button type="primary" link @click.stop="() => OpenBtn(data)">
+                <el-button
+                  type="primary"
+                  link
+                  @click.stop="() => OpenBtn(data)"
+                >
                   分配按钮
                 </el-button>
               </span>
@@ -88,10 +98,35 @@
     name: 'Menus'
   })
 
-  interface AuthorityRow { authorityId: number | string; authorityName?: string; parentId?: number | string; defaultRouter?: string }
-  interface MenuButton { ID: number | string; name: string; desc: string }
-  interface MenuNode { ID: number | string; menuId?: number | string; parentId?: number | string; name?: string; meta: { title?: string }; menuBtn: MenuButton[]; children?: MenuNode[] }
-  interface MenuTree { getCheckedKeys(): number[]; getCheckedNodes(_leafOnly?: boolean, _includeHalfChecked?: boolean): MenuNode[]; setCheckedKeys(_keys: number[]): void; filter(_value: string): void }
+  interface AuthorityRow {
+    authorityId: number | string
+    authorityName?: string
+    parentId?: number | string
+    defaultRouter?: string
+  }
+  interface MenuButton {
+    ID: number | string
+    name: string
+    desc: string
+  }
+  interface MenuNode {
+    ID: number | string
+    menuId?: number | string
+    parentId?: number | string
+    name?: string
+    meta: { title?: string }
+    menuBtn: MenuButton[]
+    children?: MenuNode[]
+  }
+  interface MenuTree {
+    getCheckedKeys(_leafOnly?: boolean): number[]
+    getCheckedNodes(
+      _leafOnly?: boolean,
+      _includeHalfChecked?: boolean
+    ): MenuNode[]
+    setCheckedKeys(_keys: number[]): void
+    filter(_value: string): void
+  }
 
   const props = defineProps<{ row: AuthorityRow }>()
 
@@ -100,6 +135,7 @@
   const menuTreeData = ref<MenuNode[]>([])
   const menuTreeIds = ref<number[]>([])
   const needConfirm = ref(false)
+  const saving = ref(false)
   const menuTree = ref<MenuTree>()
   const menuDefaultProps = ref({
     children: 'children',
@@ -109,7 +145,8 @@
     disabled: function (data: MenuNode) {
       if (props.row.defaultRouter !== data.name) return false
       // 只在该节点已勾选时禁用，避免出现“默认首页未勾选却无法勾选”的死锁状态
-      const checkedKeys = menuTree.value?.getCheckedKeys?.() || menuTreeIds.value
+      const checkedKeys =
+        menuTree.value?.getCheckedKeys?.() || menuTreeIds.value
       return checkedKeys.includes(Number(data.ID))
     }
   })
@@ -121,7 +158,10 @@
     return name.startsWith('http://') || name.startsWith('https://')
   }
 
-  const findMenuByName = (menus: MenuNode[], name: string): MenuNode | undefined => {
+  const findMenuByName = (
+    menus: MenuNode[],
+    name: string
+  ): MenuNode | undefined => {
     for (const item of menus || []) {
       if (item?.name === name) return item
       if (item?.children?.length) {
@@ -137,14 +177,20 @@
       ? menuTree.value.getCheckedNodes(false, true)
       : []
     const options = checkedLeafMenus
-      .filter((item): item is MenuNode & { name: string } => Boolean(item.name) && !isExternalRoute(item.name))
+      .filter(
+        (item): item is MenuNode & { name: string } =>
+          Boolean(item.name) && !isExternalRoute(item.name)
+      )
       .map((item) => ({
         label: item.meta.title || item.name,
         value: item.name
       }))
 
     // 确保当前默认首页能正常显示（即使历史数据不一致）
-    if (props.row.defaultRouter && !options.some(o => o.value === props.row.defaultRouter)) {
+    if (
+      props.row.defaultRouter &&
+      !options.some((o) => o.value === props.row.defaultRouter)
+    ) {
       const found = findMenuByName(menuTreeData.value, props.row.defaultRouter)
       if (found?.name && !isExternalRoute(found.name)) {
         options.push({
@@ -221,28 +267,39 @@
     needConfirm.value = true
     refreshDefaultRouterOptions()
   }
-  // 暴露给外层使用的切换拦截统一方法
-  const enterAndNext = () => {
-    relation()
+  // 放弃未保存的勾选，恢复到上次保存的状态
+  const reset = () => {
+    menuTree.value?.setCheckedKeys(menuTreeIds.value)
+    needConfirm.value = false
+    refreshDefaultRouterOptions()
   }
   // 关联树 确认方法
-  const relation = async () => {
+  const relation = async (): Promise<boolean> => {
+    if (saving.value) return false
     const checkArr = menuTree.value?.getCheckedNodes(false, true) ?? []
-    const res = await addMenuAuthority({
-      menus: checkArr,
-      authorityId: props.row.authorityId
-    })
-    if (res.code === 0) {
+    saving.value = true
+    try {
+      const res = await addMenuAuthority({
+        menus: checkArr,
+        authorityId: props.row.authorityId
+      })
+      if (res.code !== 0) return false
+      menuTreeIds.value = menuTree.value?.getCheckedKeys(true) ?? []
+      needConfirm.value = false
       ElMessage({
         type: 'success',
         message: '菜单设置成功!'
       })
-
       refreshDefaultRouterOptions()
+      return true
+    } catch {
+      return false
+    } finally {
+      saving.value = false
     }
   }
 
-  defineExpose({ enterAndNext, needConfirm })
+  defineExpose({ save: relation, reset, needConfirm })
 
   const btnVisible = ref(false)
 
