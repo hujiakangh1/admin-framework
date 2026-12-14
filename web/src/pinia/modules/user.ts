@@ -1,6 +1,7 @@
 import { login, getUserInfo } from '@/api/user'
 import { jsonInBlacklist } from '@/api/jwt'
 import router from '@/router/index'
+import axios from 'axios'
 import { ElLoading, ElMessage } from 'element-plus'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
@@ -9,7 +10,7 @@ import { useStorage } from '@vueuse/core'
 import { useRouterStore } from './router'
 import { useAppStore } from '@/pinia'
 import type { ApiResponse } from '@/types/api'
-import type { LoginPayload, UserInfo } from '@/types/user'
+import type { LoginOutcome, LoginPayload, UserInfo } from '@/types/user'
 
 const initialUserInfo: UserInfo = {
   uuid: '',
@@ -71,17 +72,32 @@ export const useUserStore = defineStore('user', () => {
     return response
   }
 
-  const LoginIn = async (loginInfo: LoginPayload): Promise<boolean> => {
+  const describeLoginError = (error: unknown): LoginOutcome => {
+    if (axios.isAxiosError(error)) {
+      if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
+        return { ok: false, reason: 'timeout' }
+      }
+      if (!error.response) {
+        return { ok: false, reason: 'network' }
+      }
+      const data = error.response.data as Partial<ApiResponse> | undefined
+      return { ok: false, reason: 'rejected', message: data?.msg }
+    }
+    return { ok: false, reason: 'unknown' }
+  }
+
+  const LoginIn = async (loginInfo: LoginPayload): Promise<LoginOutcome> => {
     try {
+      const response = await login(loginInfo)
+      if (response.code !== 0) {
+        return { ok: false, reason: 'rejected', message: response.msg }
+      }
+
+      // 凭证校验阶段由登录按钮展示加载态；校验通过后再用遮罩覆盖路由加载与跳转。
       loadingInstance.value = ElLoading.service({
         fullscreen: true,
         text: 'Login in progress...'
       })
-
-      const response = await login(loginInfo)
-      if (response.code !== 0) {
-        return false
-      }
 
       setUserInfo(response.data.user)
       setToken(response.data.token)
@@ -95,7 +111,7 @@ export const useUserStore = defineStore('user', () => {
       const redirect = router.currentRoute.value.query.redirect
       if (typeof redirect === 'string') {
         await router.replace(redirect)
-        return true
+        return { ok: true }
       }
 
       const defaultRouter = userInfo.value.authority.defaultRouter
@@ -108,10 +124,10 @@ export const useUserStore = defineStore('user', () => {
       const isWindows = /windows/i.test(navigator.userAgent)
       window.localStorage.setItem('osType', isWindows ? 'WIN' : 'MAC')
 
-      return true
+      return { ok: true }
     } catch (error) {
       console.error('LoginIn error:', error)
-      return false
+      return describeLoginError(error)
     } finally {
       loadingInstance.value?.close()
     }
