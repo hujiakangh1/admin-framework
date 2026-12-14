@@ -22,20 +22,9 @@ func (t *savedConnectionTester) TestConnection(ctx context.Context, config integ
 	if _, err := transport.ParseOptions(config.SystemType, config.ExtraConfigJSON); err != nil {
 		return err
 	}
-	var credentials transport.Credentials
-	for _, field := range []struct {
-		encrypted string
-		plain     *string
-	}{
-		{config.AppSecretEncrypted, &credentials.AppSecret},
-		{config.UsernameEncrypted, &credentials.Username},
-		{config.PasswordEncrypted, &credentials.Password},
-	} {
-		value, err := t.codec.Decrypt(field.encrypted)
-		if err != nil {
-			return errors.New("credential decryption failed; restore the matching deployment key or re-enter all saved credentials")
-		}
-		*field.plain = value
+	credentials, err := decryptCredentials(t.codec, config)
+	if err != nil {
+		return err
 	}
 	switch config.SystemType {
 	case integrationModel.SystemTypeKingdee:
@@ -45,4 +34,24 @@ func (t *savedConnectionTester) TestConnection(ctx context.Context, config integ
 	default:
 		return errors.New("configuration_error: unsupported systemType")
 	}
+}
+
+// decryptCredentials never includes ciphertext or plaintext in its error.
+func decryptCredentials(codec *SecretCodec, config integrationModel.KingdeeLingxingConfig) (transport.Credentials, error) {
+	var credentials transport.Credentials
+	for _, field := range []struct {
+		encrypted string
+		plain     *string
+	}{
+		{config.AppSecretEncrypted, &credentials.AppSecret},
+		{config.UsernameEncrypted, &credentials.Username},
+		{config.PasswordEncrypted, &credentials.Password},
+	} {
+		value, err := codec.Decrypt(field.encrypted)
+		if err != nil {
+			return transport.Credentials{}, errors.New("credential decryption failed; restore the matching deployment key or re-enter all saved credentials")
+		}
+		*field.plain = value
+	}
+	return credentials, nil
 }
