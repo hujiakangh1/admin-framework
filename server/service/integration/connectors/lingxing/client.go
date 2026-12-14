@@ -74,13 +74,13 @@ func (c *HTTPClient) TestConnection(ctx context.Context) error {
 }
 
 func (c *HTTPClient) ListShippedOrCompletedSalesOrders(ctx context.Context, updatedAfter *time.Time, startTime *time.Time, endTime *time.Time) ([]SalesOrder, error) {
-	return nil, errors.New("lingxing sales order API is not configured")
+	return nil, fmt.Errorf("%w: lingxing sales order list API is not implemented", transport.ErrNotImplemented)
 }
 
 func (c *HTTPClient) UpsertWarehouse(ctx context.Context, warehouse WarehousePayload) (WarehouseResult, error) {
-	return WarehouseResult{}, errors.New("lingxing warehouse API is not configured")
+	return WarehouseResult{}, fmt.Errorf("%w: lingxing warehouse upsert API is not implemented", transport.ErrNotImplemented)
 }
 
 func (c *HTTPClient) UpsertProductSKU(ctx context.Context, product ProductSKUPayload) (ProductSKUResult, error) {
-	return ProductSKUResult{}, errors.New("lingxing product SKU API is not configured")
+	return ProductSKUResult{}, fmt.Errorf("%w: lingxing product SKU upsert API is not implemented", transport.ErrNotImplemented)
 }

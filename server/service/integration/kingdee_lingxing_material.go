@@ -83,6 +83,7 @@ func (s *KingdeeLingxingMaterialService) RunMaterialSync(ctx context.Context, op
 	total, success, failed, skipped := len(materials), 0, 0, 0
 	var maxUpdatedAt *time.Time
 	var operationErr error
+	holdCursor := false
 	for _, material := range materials {
 		if maxUpdatedAt == nil || material.UpdatedAt.After(*maxUpdatedAt) {
 			t := material.UpdatedAt
@@ -100,6 +101,9 @@ func (s *KingdeeLingxingMaterialService) RunMaterialSync(ctx context.Context, op
 		}
 		if err = s.state.MarkRecordProcessing(record.ID, run.RunID); err != nil {
 			if errors.Is(err, ErrStateTransitionConflict) {
+				// The record is still owned by a retry window or another run;
+				// keep the cursor behind it so a later pull sees it again.
+				holdCursor = true
 				skipped++
 				continue
 			}
@@ -141,7 +145,7 @@ func (s *KingdeeLingxingMaterialService) RunMaterialSync(ctx context.Context, op
 		}
 		success++
 	}
-	if maxUpdatedAt != nil && failed == 0 {
+	if maxUpdatedAt != nil && failed == 0 && !holdCursor {
 		if err := s.state.AdvanceCursor(integrationModel.SyncTypeMaterialKingdeeToLingxing, options.ProfileID, *maxUpdatedAt, options.Now); err != nil {
 			failed++
 			operationErr = errors.Join(operationErr, err)
