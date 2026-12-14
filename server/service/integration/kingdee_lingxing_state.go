@@ -140,6 +140,18 @@ func (s *KingdeeLingxingStateService) MarkRecordFailed(id uint, errorCode, error
 	})
 }
 
+// MarkRecordsDue makes failed or retrying records eligible for the next run
+// without resetting their retry count.
+func (s *KingdeeLingxingStateService) MarkRecordsDue(ids []uint, now time.Time) (int64, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	result := s.db.Model(&integrationModel.KingdeeLingxingRecord{}).
+		Where("id IN ? AND status IN ?", ids, []string{integrationModel.SyncStatusFailed, integrationModel.SyncStatusRetrying}).
+		Update("next_retry_at", now)
+	return result.RowsAffected, result.Error
+}
+
 func NextRetryAt(now time.Time, retryCount int) time.Time {
 	intervals := []time.Duration{5 * time.Minute, 15 * time.Minute, 30 * time.Minute, time.Hour, 2 * time.Hour}
 	if retryCount <= 0 {
