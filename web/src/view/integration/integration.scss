@@ -1,0 +1,142 @@
+.integration-page {
+  .integration-heading {
+    margin-bottom: 16px;
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: 20px;
+      font-weight: 600;
+    }
+
+    p {
+      margin: 0;
+      max-width: 760px;
+      color: var(--el-text-color-secondary);
+      font-size: 13px;
+      line-height: 1.6;
+    }
+  }
+
+  .integration-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .integration-toolbar__actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .integration-alert {
+    margin-bottom: 12px;
+  }
+
+  .integration-tag {
+    margin-left: 6px;
+  }
+
+  .integration-ok {
+    color: var(--el-color-success);
+  }
+}
+
+.integration-hint {
+  margin-left: 8px;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.integration-hint--warn {
+  margin-left: 0;
+  color: var(--el-color-warning);
+}
+
+.integration-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.integration-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 8px;
+  background: var(--el-bg-color);
+
+  .el-button {
+    align-self: flex-start;
+  }
+}
+
+.integration-card__head {
+  h2 {
+    margin: 0 0 4px;
+    font-size: 16px;
+    font-weight: 600;
+  }
+
+  span {
+    font-size: 12px;
+  }
+}
+
+.integration-card__options {
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+
+  .el-date-editor {
+    width: 100%;
+  }
+}
+
+.integration-card__result {
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+  word-break: break-all;
+}
+
+.integration-card__result--ok {
+  background: var(--el-color-success-light-9);
+}
+
+.integration-card__result--bad {
+  background: var(--el-color-danger-light-9);
+}
+
+.integration-drawer-actions {
+  margin-top: 16px;
+}
+
+.integration-mono {
+  font-family: var(--el-font-family-mono, ui-monospace, monospace);
+  font-size: 12px;
+}
+
+.integration-muted {
+  color: var(--el-text-color-secondary);
+}
+
+.integration-error {
+  color: var(--el-color-danger);
+}
+
+.integration-block {
+  display: block;
+}
+
+.integration-drawer .el-descriptions__label {
+  width: 110px;
+  white-space: nowrap;
+}
