@@ -15,11 +15,7 @@ func TestHTTPClientUnimplementedMethodsReturnNotImplemented(t *testing.T) {
 	ctx := context.Background()
 	kd := kingdee.NewHTTPClient(integrationModel.KingdeeLingxingConfig{}, nil)
 
-	_, err := kd.ListEnabledOrdinaryWarehouses(ctx, nil)
-	require.True(t, errors.Is(err, transport.ErrNotImplemented), err)
-	_, err = kd.ListSellableOrdinaryMaterials(ctx, nil)
-	require.True(t, errors.Is(err, transport.ErrNotImplemented), err)
-	_, err = kd.FindSalesOrderByExternalNo(ctx, "SO-1")
+	_, err := kd.FindSalesOrderByExternalNo(ctx, "SO-1")
 	require.True(t, errors.Is(err, transport.ErrNotImplemented), err)
 	_, err = kd.CreateSalesOrder(ctx, kingdee.SalesOrderPayload{})
 	require.True(t, errors.Is(err, transport.ErrNotImplemented), err)

@@ -102,11 +102,17 @@ func Do(ctx context.Context, client *http.Client, r Request) (Response, error) {
 
 // Post is the authentication-check form of Do kept for existing callers.
 func Post(ctx context.Context, client *http.Client, baseURL, endpoint, contentType string, body io.Reader) ([]byte, error) {
+	resp, err := Login(ctx, client, baseURL, endpoint, contentType, body)
+	return resp.Body, err
+}
+
+// Login posts an authentication request and also returns the session cookies.
+func Login(ctx context.Context, client *http.Client, baseURL, endpoint, contentType string, body io.Reader) (Response, error) {
 	resp, err := Do(ctx, client, Request{Method: http.MethodPost, BaseURL: baseURL, Endpoint: endpoint, ContentType: contentType, Body: body, Operation: "authentication"})
 	if err != nil {
-		return nil, authWording(err)
+		return Response{}, authWording(err)
 	}
-	return resp.Body, nil
+	return resp, nil
 }
 
 // authWording keeps the long-standing authentication error texts.
