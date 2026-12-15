@@ -2,7 +2,6 @@ package lingxing
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"time"
 
@@ -19,6 +18,7 @@ type HTTPClient struct {
 	// Session state lives for one client, which the runtime builds per sync run.
 	accessToken  string
 	refreshToken string
+	warehouses   []lxWarehouse // nil until first loaded
 }
 
 func NewHTTPClient(config integrationModel.KingdeeLingxingConfig, httpClient *http.Client, credentials ...transport.Credentials) *HTTPClient {
@@ -34,12 +34,4 @@ func NewHTTPClient(config integrationModel.KingdeeLingxingConfig, httpClient *ht
 
 func (c *HTTPClient) TestConnection(ctx context.Context) error {
 	return c.fetchToken(ctx)
-}
-
-func (c *HTTPClient) UpsertWarehouse(ctx context.Context, warehouse WarehousePayload) (WarehouseResult, error) {
-	return WarehouseResult{}, fmt.Errorf("%w: lingxing warehouse upsert API is not implemented", transport.ErrNotImplemented)
-}
-
-func (c *HTTPClient) UpsertProductSKU(ctx context.Context, product ProductSKUPayload) (ProductSKUResult, error) {
-	return ProductSKUResult{}, fmt.Errorf("%w: lingxing product SKU upsert API is not implemented", transport.ErrNotImplemented)
 }
