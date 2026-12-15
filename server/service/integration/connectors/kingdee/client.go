@@ -80,17 +80,17 @@ func (c *HTTPClient) TestConnection(ctx context.Context) error {
 }
 
 func (c *HTTPClient) ListEnabledOrdinaryWarehouses(ctx context.Context, updatedAfter *time.Time) ([]Warehouse, error) {
-	return nil, errors.New("kingdee warehouse API is not configured")
+	return nil, fmt.Errorf("%w: kingdee warehouse list API is not implemented", transport.ErrNotImplemented)
 }
 
 func (c *HTTPClient) ListSellableOrdinaryMaterials(ctx context.Context, updatedAfter *time.Time) ([]Material, error) {
-	return nil, errors.New("kingdee material API is not configured")
+	return nil, fmt.Errorf("%w: kingdee material list API is not implemented", transport.ErrNotImplemented)
 }
 
 func (c *HTTPClient) FindSalesOrderByExternalNo(ctx context.Context, externalNo string) (*SalesOrderResult, error) {
-	return nil, errors.New("kingdee sales order lookup API is not configured")
+	return nil, fmt.Errorf("%w: kingdee sales order lookup API is not implemented", transport.ErrNotImplemented)
 }
 
 func (c *HTTPClient) CreateSalesOrder(ctx context.Context, payload SalesOrderPayload) (SalesOrderResult, error) {
-	return SalesOrderResult{}, errors.New("kingdee sales order create API is not configured")
+	return SalesOrderResult{}, fmt.Errorf("%w: kingdee sales order create API is not implemented", transport.ErrNotImplemented)
 }

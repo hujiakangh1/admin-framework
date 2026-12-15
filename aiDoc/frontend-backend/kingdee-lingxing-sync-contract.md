@@ -27,13 +27,25 @@ Paginated endpoints return `data` using the existing GVA pagination shape:
 - `POST /config/testConnection`: authenticate the saved Kingdee or Lingxing configuration against its real endpoint. Check `data.ok`, not only the envelope code. A successful check does not assert business API permissions.
 - `POST /mapping`: create or update master-data mapping.
 - `GET /mappingList`: paginated mapping list.
-- `POST /sync/salesOrder/run`: manually trigger sales-order sync. First milestone returns a placeholder run response until runtime clients are wired from saved default configurations.
-- `POST /sync/warehouse/run`: manually trigger warehouse sync. First milestone returns a placeholder run response until runtime clients are wired from saved default configurations.
-- `POST /sync/material/run`: manually trigger material sync. First milestone returns a placeholder run response until runtime clients are wired from saved default configurations.
-- `POST /sync/retry`: trigger retry handling for due failed records. First milestone route binds the request and returns trigger success; full dispatch wiring is deferred.
-- `GET /sync/logList`: paginated run logs. First milestone returns an empty placeholder page.
-- `GET /sync/recordList`: paginated sync records. First milestone returns an empty placeholder page.
-- `GET /sync/record`: sync record detail. First milestone returns an empty placeholder object.
+- `POST /sync/salesOrder/run`, `POST /sync/warehouse/run`, `POST /sync/material/run`: run one sync synchronously with the active default Kingdee and Lingxing connections. Body `{ startTime?, endTime?, fullSync? }`: `startTime`/`endTime` are RFC3339 and only accepted for sales orders; `fullSync` (ignore cursor) only for warehouse and material.
+- `POST /sync/retry`: body `{ recordId? , runId? }`. `recordId` retries one failed/retrying record; `runId` retries every failed/retrying record of that run; neither retries every due failed record. Records are made due now (retry count unchanged) and their sync types are rerun with trigger type `retry`. Response `data.runs` is a list of run results.
+- `GET /sync/logList`: paginated run logs, filters `syncType`, `triggerType`, `status`, newest first.
+- `GET /sync/recordList`: paginated sync records, filters `syncType`, `status`, `lastErrorCode`, `runId` (exact) and `sourceBizNo`, `targetBizNo` (case-insensitive contains), newest first.
+- `GET /sync/record?id=`: one sync record; unknown id fails with `同步记录不存在`.
+
+## Sync run response
+
+`SyncRunResponse` = `{ runId, syncType, triggerType, status, totalCount, successCount, failedCount, skippedCount, summary }`.
+
+- `code=0`, `msg=同步完成`: run status `success`.
+- Non-zero `code` with `data`: the run happened but did not fully succeed (`partial_failed`/`failed`). `msg` explains why; `连接器未就绪：…` means a connector business API is not implemented yet (`transport.ErrNotImplemented`) and the run is recorded as failed.
+- Non-zero `code` without `data`: no run was started. Causes: invalid parameters (`同步参数错误：…`), no active default connection for one of the systems, a run of the same type already in progress in this process (`同类同步正在运行`), deployment key missing, or nothing to retry (`没有可重试的失败记录`).
+
+Frontend request helpers already toast non-zero codes; pages render `data` when present.
+
+## Cursor rule
+
+A batch advances its cursor only when it had no failures and no record that was skipped because it is still failed/retrying or claimed by another run. Failed records therefore stay behind the cursor and are pulled again by the next run or retry.
 
 ## Sensitive fields
 
@@ -81,9 +93,9 @@ Run statuses:
 - `partial_failed`
 - `failed`
 
-## First milestone notes for frontend work
+## Frontend
 
-- Backend management routes exist under the private router stack.
-- Connection configuration and mapping endpoints are the first endpoints suitable for a frontend page.
-- Manual sync, retry, run-log, and record-list routes are backend contract placeholders until runtime connector construction and query APIs are fully wired.
-- Use the route prefix and response shapes above when adding frontend API wrappers.
+- API client: `web/src/api/integration.ts`; types: `web/src/types/integration.ts`; code labels: `web/src/view/integration/labels.ts` (unknown codes are shown as-is).
+- Pages: `view/integration/connections/index.vue` (连接配置), `view/integration/mappings/index.vue` (基础资料映射), `view/integration/sync/index.vue` (同步中心).
+- Connection edits default to `preserveSecrets: true` when the record holds credentials; changing `baseUrl` forces re-entry of all saved credentials (`connectionForm.ts`).
+- Routes are under JWT/Casbin. Fresh installs seed APIs, menus and authority 888 policies; existing deployments run `go run ./cmd/integration-provision --provision --authority=888 --apply` from `server/` and restart the API.

@@ -81,5 +81,6 @@ type SyncRecordListReq struct {
 	SourceBizNo   string `json:"sourceBizNo" form:"sourceBizNo"`
 	TargetBizNo   string `json:"targetBizNo" form:"targetBizNo"`
 	LastErrorCode string `json:"lastErrorCode" form:"lastErrorCode"`
+	RunID         string `json:"runId" form:"runId"`
 	commonReq.PageInfo
 }

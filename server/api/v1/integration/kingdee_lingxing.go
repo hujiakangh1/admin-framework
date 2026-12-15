@@ -1,15 +1,17 @@
 package integration
 
 import (
-	"context"
+	"errors"
 	"time"
 
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	commonReq "github.com/flipped-aurora/gin-vue-admin/server/model/common/request"
 	commonRes "github.com/flipped-aurora/gin-vue-admin/server/model/common/response"
+	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
 	integrationReq "github.com/flipped-aurora/gin-vue-admin/server/model/integration/request"
 	integrationRes "github.com/flipped-aurora/gin-vue-admin/server/model/integration/response"
 	integrationService "github.com/flipped-aurora/gin-vue-admin/server/service/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 )
@@ -32,16 +34,13 @@ func (a *KingdeeLingxingApi) mappingService() *integrationService.KingdeeLingxin
 }
 
 func defaultPageResult(list interface{}, total int64, page, pageSize int) commonRes.PageResult {
-	if page <= 0 {
-		page = 1
-	}
-	switch {
-	case pageSize > 100:
-		pageSize = 100
-	case pageSize <= 0:
-		pageSize = 10
-	}
+	page, pageSize = integrationService.NormalizePage(page, pageSize)
 	return commonRes.PageResult{List: list, Total: total, Page: page, PageSize: pageSize}
+}
+
+// runtimeProvider is replaceable so handlers stay free of construction details.
+var runtimeProvider = func() (*integrationService.KingdeeLingxingRuntime, error) {
+	return integrationService.NewDefaultRuntime(global.GVA_DB)
 }
 
 // GetConfigList
@@ -175,7 +174,7 @@ func (a *KingdeeLingxingApi) SaveMapping(c *gin.Context) {
 		return
 	}
 	if global.GVA_DB == nil {
-		commonRes.OkWithMessage("保存成功", c)
+		commonRes.FailWithMessage("数据库未初始化", c)
 		return
 	}
 	resp, err := a.mappingService().SaveMapping(req)
@@ -202,7 +201,7 @@ func (a *KingdeeLingxingApi) GetMappingList(c *gin.Context) {
 		return
 	}
 	if global.GVA_DB == nil {
-		commonRes.OkWithDetailed(defaultPageResult([]interface{}{}, 0, req.Page, req.PageSize), "获取成功", c)
+		commonRes.FailWithMessage("数据库未初始化", c)
 		return
 	}
 	list, total, err := a.mappingService().GetMappingList(req)
@@ -217,80 +216,140 @@ func (a *KingdeeLingxingApi) GetMappingList(c *gin.Context) {
 
 // RunSalesOrderSync
 // @Tags      KingdeeLingxing
-// @Summary   手动触发销售订单同步
+// @Summary   手动触发销售订单同步（领星 → 金蝶）
+// @Description 使用启用的默认金蝶、领星连接同步执行一次。startTime/endTime 为可选 RFC3339 时间，不支持 fullSync。运行有失败或连接器未就绪时返回失败码，data 仍包含本次运行结果。
 // @Security  ApiKeyAuth
 // @accept    application/json
 // @Produce   application/json
 // @Param     data  body      integrationReq.ManualSyncReq true "手动同步参数"
-// @Success   200   {object}  commonRes.Response{data=integrationRes.SyncRunResponse,msg=string} "手动触发销售订单同步"
+// @Success   200   {object}  commonRes.Response{data=integrationRes.SyncRunResponse,msg=string} "本次运行结果"
 // @Router    /integration/kingdeeLingxing/sync/salesOrder/run [post]
 func (a *KingdeeLingxingApi) RunSalesOrderSync(c *gin.Context) {
-	var req integrationReq.ManualSyncReq
-	if err := c.ShouldBindJSON(&req); err != nil {
-		commonRes.FailWithMessage(err.Error(), c)
-		return
-	}
-	_ = req
-	commonRes.OkWithDetailed(integrationRes.SyncRunResponse{RunID: "manual-sales-order-disabled-until-client-configured"}, "触发成功", c)
+	a.runSync(c, integrationModel.SyncTypeSalesOrderLingxingToKingdee)
 }
 
 // RunWarehouseSync
 // @Tags      KingdeeLingxing
-// @Summary   手动触发仓库同步
+// @Summary   手动触发仓库同步（金蝶 → 领星）
+// @Description 使用启用的默认金蝶、领星连接同步执行一次。支持 fullSync 忽略游标，不接受时间范围。运行有失败或连接器未就绪时返回失败码，data 仍包含本次运行结果。
 // @Security  ApiKeyAuth
 // @accept    application/json
 // @Produce   application/json
 // @Param     data  body      integrationReq.ManualSyncReq true "手动同步参数"
-// @Success   200   {object}  commonRes.Response{data=integrationRes.SyncRunResponse,msg=string} "手动触发仓库同步"
+// @Success   200   {object}  commonRes.Response{data=integrationRes.SyncRunResponse,msg=string} "本次运行结果"
 // @Router    /integration/kingdeeLingxing/sync/warehouse/run [post]
 func (a *KingdeeLingxingApi) RunWarehouseSync(c *gin.Context) {
-	var req integrationReq.ManualSyncReq
-	if err := c.ShouldBindJSON(&req); err != nil {
-		commonRes.FailWithMessage(err.Error(), c)
-		return
-	}
-	_ = req
-	commonRes.OkWithDetailed(integrationRes.SyncRunResponse{RunID: "manual-warehouse-disabled-until-client-configured"}, "触发成功", c)
+	a.runSync(c, integrationModel.SyncTypeWarehouseKingdeeToLingxing)
 }
 
 // RunMaterialSync
 // @Tags      KingdeeLingxing
-// @Summary   手动触发物料同步
+// @Summary   手动触发物料同步（金蝶 → 领星）
+// @Description 使用启用的默认金蝶、领星连接同步执行一次。支持 fullSync 忽略游标，不接受时间范围。运行有失败或连接器未就绪时返回失败码，data 仍包含本次运行结果。
 // @Security  ApiKeyAuth
 // @accept    application/json
 // @Produce   application/json
 // @Param     data  body      integrationReq.ManualSyncReq true "手动同步参数"
-// @Success   200   {object}  commonRes.Response{data=integrationRes.SyncRunResponse,msg=string} "手动触发物料同步"
+// @Success   200   {object}  commonRes.Response{data=integrationRes.SyncRunResponse,msg=string} "本次运行结果"
 // @Router    /integration/kingdeeLingxing/sync/material/run [post]
 func (a *KingdeeLingxingApi) RunMaterialSync(c *gin.Context) {
+	a.runSync(c, integrationModel.SyncTypeMaterialKingdeeToLingxing)
+}
+
+func (a *KingdeeLingxingApi) runSync(c *gin.Context, syncType string) {
 	var req integrationReq.ManualSyncReq
 	if err := c.ShouldBindJSON(&req); err != nil {
+		commonRes.FailWithMessage("同步参数格式错误", c)
+		return
+	}
+	input, err := integrationService.ParseManualSyncInput(syncType, req)
+	if err != nil {
+		commonRes.FailWithMessage(syncErrorMessage(err), c)
+		return
+	}
+	runtime, err := runtimeProvider()
+	if err != nil {
 		commonRes.FailWithMessage(err.Error(), c)
 		return
 	}
-	_ = req
-	commonRes.OkWithDetailed(integrationRes.SyncRunResponse{RunID: "manual-material-disabled-until-client-configured"}, "触发成功", c)
+	run, err := runtime.Run(c.Request.Context(), input)
+	if run.RunID == "" {
+		commonRes.FailWithMessage(syncErrorMessage(err), c)
+		return
+	}
+	data := integrationRes.SyncRunResponseFromModel(run)
+	switch {
+	case err != nil:
+		global.GVA_LOG.Warn("集成同步运行失败", zap.String("runId", run.RunID), zap.String("syncType", syncType), zap.Error(err))
+		commonRes.FailWithDetailed(data, syncErrorMessage(err), c)
+	case run.Status != integrationModel.RunStatusSuccess:
+		commonRes.FailWithDetailed(data, "同步完成但有失败记录，请在同步记录中查看原因", c)
+	default:
+		commonRes.OkWithDetailed(data, "同步完成", c)
+	}
+}
+
+// syncErrorMessage turns service errors into operator-facing text.
+func syncErrorMessage(err error) string {
+	switch {
+	case err == nil:
+		return "同步失败"
+	case errors.Is(err, integrationService.ErrInvalidSyncRequest):
+		return "同步参数错误：" + err.Error()
+	case errors.Is(err, integrationService.ErrRuntimeNotConfigured):
+		return "请先为金蝶和领星设置启用的默认连接（" + err.Error() + "）"
+	case errors.Is(err, integrationService.ErrSyncAlreadyRunning):
+		return "同类同步正在运行，请稍后再试"
+	case errors.Is(err, transport.ErrNotImplemented):
+		return "连接器未就绪：" + err.Error() + "；本次运行已记录为失败"
+	case errors.Is(err, integrationService.ErrNothingToRetry):
+		return "没有可重试的失败记录"
+	case errors.Is(err, integrationService.ErrStateNotFound):
+		return "同步记录不存在"
+	default:
+		return "同步失败，详情请查看运行日志"
+	}
 }
 
 // RetrySync
 // @Tags      KingdeeLingxing
-// @Summary   手动触发失败记录重试
+// @Summary   重试失败的同步记录
+// @Description 给 recordId 重试单条失败记录；给 runId 重试该批次全部失败记录；都不给则重试所有已到期的失败记录。记录被置为立即到期后重新运行其同步类型，不重置重试次数。
 // @Security  ApiKeyAuth
 // @accept    application/json
 // @Produce   application/json
 // @Param     data  body      integrationReq.RetrySyncReq true "重试参数"
-// @Success   200   {object}  commonRes.Response{msg=string} "手动触发失败记录重试"
+// @Success   200   {object}  commonRes.Response{data=integrationRes.RetrySyncResponse,msg=string} "重试运行结果"
 // @Router    /integration/kingdeeLingxing/sync/retry [post]
 func (a *KingdeeLingxingApi) RetrySync(c *gin.Context) {
 	var req integrationReq.RetrySyncReq
 	if err := c.ShouldBindJSON(&req); err != nil {
+		commonRes.FailWithMessage("重试参数格式错误", c)
+		return
+	}
+	runtime, err := runtimeProvider()
+	if err != nil {
 		commonRes.FailWithMessage(err.Error(), c)
 		return
 	}
-	_ = req
-	_ = context.Background()
-	_ = time.Now()
-	commonRes.OkWithMessage("触发成功", c)
+	runs, err := runtime.Retry(c.Request.Context(), req, time.Now())
+	data := integrationRes.RetrySyncResponse{Runs: make([]integrationRes.SyncRunResponse, 0, len(runs))}
+	allSucceeded := true
+	for _, run := range runs {
+		data.Runs = append(data.Runs, integrationRes.SyncRunResponseFromModel(run))
+		allSucceeded = allSucceeded && run.Status == integrationModel.RunStatusSuccess
+	}
+	switch {
+	case err != nil && len(runs) == 0:
+		commonRes.FailWithMessage(syncErrorMessage(err), c)
+	case err != nil:
+		global.GVA_LOG.Warn("集成同步重试失败", zap.Error(err))
+		commonRes.FailWithDetailed(data, syncErrorMessage(err), c)
+	case !allSucceeded:
+		commonRes.FailWithDetailed(data, "重试完成但仍有失败记录，请在同步记录中查看原因", c)
+	default:
+		commonRes.OkWithDetailed(data, "重试完成", c)
+	}
 }
 
 // GetSyncLogList
@@ -300,7 +359,7 @@ func (a *KingdeeLingxingApi) RetrySync(c *gin.Context) {
 // @accept    application/json
 // @Produce   application/json
 // @Param     data  query     integrationReq.SyncLogListReq true "分页查询同步运行日志"
-// @Success   200   {object}  commonRes.Response{data=commonRes.PageResult,msg=string} "分页查询同步运行日志"
+// @Success   200   {object}  commonRes.Response{data=commonRes.PageResult{list=[]integrationModel.KingdeeLingxingRunLog},msg=string} "分页查询同步运行日志"
 // @Router    /integration/kingdeeLingxing/sync/logList [get]
 func (a *KingdeeLingxingApi) GetSyncLogList(c *gin.Context) {
 	var req integrationReq.SyncLogListReq
@@ -308,17 +367,28 @@ func (a *KingdeeLingxingApi) GetSyncLogList(c *gin.Context) {
 		commonRes.FailWithMessage(err.Error(), c)
 		return
 	}
-	commonRes.OkWithDetailed(defaultPageResult([]interface{}{}, 0, req.Page, req.PageSize), "获取成功", c)
+	if global.GVA_DB == nil {
+		commonRes.FailWithMessage("数据库未初始化", c)
+		return
+	}
+	list, total, err := integrationService.NewKingdeeLingxingQueryService(global.GVA_DB).ListRunLogs(req)
+	if err != nil {
+		global.GVA_LOG.Error("获取同步运行日志失败", zap.Error(err))
+		commonRes.FailWithMessage("获取失败", c)
+		return
+	}
+	commonRes.OkWithDetailed(defaultPageResult(list, total, req.Page, req.PageSize), "获取成功", c)
 }
 
 // GetSyncRecordList
 // @Tags      KingdeeLingxing
 // @Summary   分页查询同步记录
+// @Description sourceBizNo、targetBizNo 为不区分大小写的模糊匹配，其余条件为精确匹配，按 ID 倒序。
 // @Security  ApiKeyAuth
 // @accept    application/json
 // @Produce   application/json
 // @Param     data  query     integrationReq.SyncRecordListReq true "分页查询同步记录"
-// @Success   200   {object}  commonRes.Response{data=commonRes.PageResult,msg=string} "分页查询同步记录"
+// @Success   200   {object}  commonRes.Response{data=commonRes.PageResult{list=[]integrationModel.KingdeeLingxingRecord},msg=string} "分页查询同步记录"
 // @Router    /integration/kingdeeLingxing/sync/recordList [get]
 func (a *KingdeeLingxingApi) GetSyncRecordList(c *gin.Context) {
 	var req integrationReq.SyncRecordListReq
@@ -326,7 +396,17 @@ func (a *KingdeeLingxingApi) GetSyncRecordList(c *gin.Context) {
 		commonRes.FailWithMessage(err.Error(), c)
 		return
 	}
-	commonRes.OkWithDetailed(defaultPageResult([]interface{}{}, 0, req.Page, req.PageSize), "获取成功", c)
+	if global.GVA_DB == nil {
+		commonRes.FailWithMessage("数据库未初始化", c)
+		return
+	}
+	list, total, err := integrationService.NewKingdeeLingxingQueryService(global.GVA_DB).ListRecords(req)
+	if err != nil {
+		global.GVA_LOG.Error("获取同步记录失败", zap.Error(err))
+		commonRes.FailWithMessage("获取失败", c)
+		return
+	}
+	commonRes.OkWithDetailed(defaultPageResult(list, total, req.Page, req.PageSize), "获取成功", c)
 }
 
 // GetSyncRecord
@@ -336,8 +416,24 @@ func (a *KingdeeLingxingApi) GetSyncRecordList(c *gin.Context) {
 // @accept    application/json
 // @Produce   application/json
 // @Param     id  query     int true "同步记录ID"
-// @Success   200 {object}  commonRes.Response{data=object,msg=string} "查询同步记录详情"
+// @Success   200 {object}  commonRes.Response{data=integrationModel.KingdeeLingxingRecord,msg=string} "查询同步记录详情"
 // @Router    /integration/kingdeeLingxing/sync/record [get]
 func (a *KingdeeLingxingApi) GetSyncRecord(c *gin.Context) {
-	commonRes.OkWithData(map[string]interface{}{}, c)
+	var req struct {
+		ID uint `form:"id"`
+	}
+	if err := c.ShouldBindQuery(&req); err != nil {
+		commonRes.FailWithMessage("同步记录ID格式错误", c)
+		return
+	}
+	if global.GVA_DB == nil {
+		commonRes.FailWithMessage("数据库未初始化", c)
+		return
+	}
+	record, err := integrationService.NewKingdeeLingxingQueryService(global.GVA_DB).GetRecord(req.ID)
+	if err != nil {
+		commonRes.FailWithMessage(syncErrorMessage(err), c)
+		return
+	}
+	commonRes.OkWithDetailed(record, "获取成功", c)
 }

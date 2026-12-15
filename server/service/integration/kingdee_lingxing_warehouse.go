@@ -82,6 +82,7 @@ func (s *KingdeeLingxingWarehouseService) RunWarehouseSync(ctx context.Context, 
 	total, success, failed, skipped := len(warehouses), 0, 0, 0
 	var maxUpdatedAt *time.Time
 	var operationErr error
+	holdCursor := false
 	for _, wh := range warehouses {
 		if maxUpdatedAt == nil || wh.UpdatedAt.After(*maxUpdatedAt) {
 			t := wh.UpdatedAt
@@ -99,6 +100,9 @@ func (s *KingdeeLingxingWarehouseService) RunWarehouseSync(ctx context.Context, 
 		}
 		if err = s.state.MarkRecordProcessing(record.ID, run.RunID); err != nil {
 			if errors.Is(err, ErrStateTransitionConflict) {
+				// The record is still owned by a retry window or another run;
+				// keep the cursor behind it so a later pull sees it again.
+				holdCursor = true
 				skipped++
 				continue
 			}
@@ -140,7 +144,7 @@ func (s *KingdeeLingxingWarehouseService) RunWarehouseSync(ctx context.Context, 
 		}
 		success++
 	}
-	if maxUpdatedAt != nil && failed == 0 {
+	if maxUpdatedAt != nil && failed == 0 && !holdCursor {
 		if err := s.state.AdvanceCursor(integrationModel.SyncTypeWarehouseKingdeeToLingxing, options.ProfileID, *maxUpdatedAt, options.Now); err != nil {
 			failed++
 			operationErr = errors.Join(operationErr, err)
