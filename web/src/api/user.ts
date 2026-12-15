@@ -13,17 +13,24 @@ type UserInfoResponse = ApiResponse<{ userInfo: UserInfo }>
 type LoginResponse = ApiResponse<LoginResult>
 type MessageResponse = ApiResponse<RecordPayload>
 
+// 登录页自行展示加载态与错误原因：走 publicRequest，跳过全局遮罩、错误弹窗与 Toast。
+const LOGIN_REQUEST_TIMEOUT = 15000
+
 export const login = (data: LoginPayload): Promise<LoginResponse> =>
   request({
     url: '/base/login',
     method: 'post',
-    data
+    data,
+    publicRequest: true,
+    timeout: LOGIN_REQUEST_TIMEOUT
   })
 
 export const captcha = (): Promise<ApiResponse<CaptchaResult>> =>
   request({
     url: '/base/captcha',
-    method: 'post'
+    method: 'post',
+    publicRequest: true,
+    timeout: LOGIN_REQUEST_TIMEOUT
   })
 
 export const register = (data: RecordPayload): Promise<MessageResponse> =>

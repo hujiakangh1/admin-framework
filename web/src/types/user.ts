@@ -28,6 +28,15 @@ export interface LoginResult {
   token: string
 }
 
+export type LoginFailureReason = 'rejected' | 'network' | 'timeout' | 'unknown'
+
+export interface LoginOutcome {
+  ok: boolean
+  reason?: LoginFailureReason
+  /** 服务端返回的失败原因，如“用户名不存在或者密码错误”“验证码错误” */
+  message?: string
+}
+
 export interface CaptchaResult {
   captchaLength: number
   captchaId: string
