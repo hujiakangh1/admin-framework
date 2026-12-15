@@ -38,7 +38,7 @@ Paginated endpoints return `data` using the existing GVA pagination shape:
 `SyncRunResponse` = `{ runId, syncType, triggerType, status, totalCount, successCount, failedCount, skippedCount, summary }`.
 
 - `code=0`, `msg=同步完成`: run status `success`.
-- Non-zero `code` with `data`: the run happened but did not fully succeed (`partial_failed`/`failed`). `msg` explains why; `连接器未就绪：…` means a connector business API is not implemented yet (`transport.ErrNotImplemented`) and the run is recorded as failed.
+- Non-zero `code` with `data`: the run happened but did not fully succeed (`partial_failed`/`failed`). `msg` explains why; per-record reasons (mapping missing, Kingdee/Lingxing business errors truncated to 200 characters) are in the sync records. `连接器未就绪：…` is reserved for a connector method that returns `transport.ErrNotImplemented`; none does today.
 - Non-zero `code` without `data`: no run was started. Causes: invalid parameters (`同步参数错误：…`), no active default connection for one of the systems, a run of the same type already in progress in this process (`同类同步正在运行`), deployment key missing, or nothing to retry (`没有可重试的失败记录`).
 
 Frontend request helpers already toast non-zero codes; pages render `data` when present.
@@ -53,7 +53,7 @@ The backend never returns raw `appSecret`, `username`, or `password`. Configurat
 
 Runtime save/test operations require `INTEGRATION_SECRET_KEY` (16/24/32 bytes). There is no built-in key fallback. Listing uses `****` for populated encrypted credentials without decrypting them. AppKey remains masked. Empty fields or returned masks preserve existing credentials during edits; changing `systemType` requires a new record. Configuration save audit records omit request/response bodies.
 
-Connection URLs must be absolute HTTP(S) URLs without userinfo, query or fragment. `extraConfigJson` accepts only Kingdee `authMode` (`app`/`password`) and `lcid` options; Lingxing uses an empty object. Old unsafe URLs or unsupported options are not echoed by listing. Authentication requests time out after at most 30 seconds, honor cancellation and do not follow redirects. Detailed setup and old-ciphertext migration: `docs/integration-connections.md`.
+Connection URLs must be absolute HTTP(S) URLs without userinfo, query or fragment. `extraConfigJson` accepts Kingdee `authMode` (`app`/`password`), `lcid`, `externalOrderNoField` (`^F[A-Za-z0-9_]{1,63}$`), `salesOrderBillType` (default `XSDD01_SYS`), `salerNumber`, `saleDeptNumber`, `taxRate` (0–100) and `useOrgNumber`; Lingxing accepts only `initialLookbackHours` (1–720, default 24). Unknown or cross-system fields are rejected. Old unsafe URLs or unsupported options are not echoed by listing. Authentication requests time out after at most 30 seconds, honor cancellation and do not follow redirects. Detailed setup and old-ciphertext migration: `docs/integration-connections.md`.
 
 ## Configuration rules
 
