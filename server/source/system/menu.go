@@ -5,6 +5,7 @@ import (
 
 	. "github.com/flipped-aurora/gin-vue-admin/server/model/system"
 	blogService "github.com/flipped-aurora/gin-vue-admin/server/service/blog"
+	integrationService "github.com/flipped-aurora/gin-vue-admin/server/service/integration"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/system"
 	"github.com/pkg/errors"
 	"gorm.io/gorm"
@@ -63,6 +64,7 @@ func (i *initMenu) InitializeData(ctx context.Context) (next context.Context, er
 		{MenuLevel: 0, Hidden: false, ParentId: 0, Path: "state", Name: "state", Component: "view/system/state.vue", Sort: 8, Meta: Meta{Title: "服务器状态", Icon: "cloudy"}},
 		{MenuLevel: 0, Hidden: false, ParentId: 0, Path: "plugin", Name: "plugin", Component: "view/routerHolder.vue", Sort: 6, Meta: Meta{Title: "插件系统", Icon: "cherry"}},
 		blogService.BlogMenus[0],
+		integrationService.IntegrationMenus[0],
 	}
 
 	// 先创建父级菜单（ParentId = 0 的菜单）
@@ -117,6 +119,10 @@ func (i *initMenu) InitializeData(ctx context.Context) (next context.Context, er
 	}
 	for _, menu := range blogService.BlogMenus[1:] {
 		menu.ParentId = menuNameMap["brandSite"]
+		childMenus = append(childMenus, menu)
+	}
+	for _, menu := range integrationService.IntegrationMenus[1:] {
+		menu.ParentId = menuNameMap[integrationService.IntegrationMenus[0].Name]
 		childMenus = append(childMenus, menu)
 	}
 

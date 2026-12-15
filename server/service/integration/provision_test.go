@@ -1,0 +1,64 @@
+package integration
+
+import (
+	"context"
+	"testing"
+
+	gormadapter "github.com/casbin/gorm-adapter/v3"
+	"github.com/flipped-aurora/gin-vue-admin/server/model/system"
+	"github.com/glebarez/sqlite"
+	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
+)
+
+func newProvisionDB(t *testing.T) *gorm.DB {
+	t.Helper()
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	require.NoError(t, err)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	sqlDB.SetMaxOpenConns(1)
+	require.NoError(t, db.AutoMigrate(&system.SysApi{}, &system.SysBaseMenu{}, &system.SysAuthority{}, &gormadapter.CasbinRule{}))
+	t.Cleanup(func() { _ = sqlDB.Close() })
+	return db
+}
+
+func TestIntegrationProvisionerApplyIsIdempotentAndKeepsUnrelatedAccess(t *testing.T) {
+	db := newProvisionDB(t)
+	authority := system.SysAuthority{AuthorityId: 888, AuthorityName: "super"}
+	unrelated := system.SysBaseMenu{Name: "existingMenu", Path: "existing", Component: "view/existing.vue"}
+	require.NoError(t, db.Create(&authority).Error)
+	require.NoError(t, db.Create(&unrelated).Error)
+	require.NoError(t, db.Model(&authority).Association("SysBaseMenus").Append(&unrelated))
+	require.NoError(t, db.Create(&gormadapter.CasbinRule{Ptype: "p", V0: "888", V1: "/customer/customer", V2: "GET"}).Error)
+
+	provisioner := NewProvisioner(db, 888)
+	reloads := 0
+	provisioner.SetPolicyReloader(func() error { reloads++; return nil })
+	require.NoError(t, provisioner.Apply(context.Background()))
+	require.NoError(t, provisioner.Apply(context.Background()))
+	require.Equal(t, 1, reloads)
+
+	var apiCount, ruleCount, menuCount int64
+	require.NoError(t, db.Model(&system.SysApi{}).Count(&apiCount).Error)
+	require.EqualValues(t, len(IntegrationAPIs), apiCount)
+	require.NoError(t, db.Model(&gormadapter.CasbinRule{}).Count(&ruleCount).Error)
+	require.EqualValues(t, len(IntegrationAPIs)+1, ruleCount)
+	require.NoError(t, db.Model(&system.SysBaseMenu{}).Count(&menuCount).Error)
+	require.EqualValues(t, len(IntegrationMenus)+1, menuCount)
+
+	var parent, child system.SysBaseMenu
+	require.NoError(t, db.Where("name = ?", "integration").First(&parent).Error)
+	require.NoError(t, db.Where("name = ?", "integrationSync").First(&child).Error)
+	require.Equal(t, parent.ID, child.ParentId)
+
+	var loaded system.SysAuthority
+	require.NoError(t, db.Preload("SysBaseMenus").Where("authority_id = ?", 888).First(&loaded).Error)
+	require.Len(t, loaded.SysBaseMenus, len(IntegrationMenus)+1)
+}
+
+func TestIntegrationProvisionerRequiresAuthority(t *testing.T) {
+	require.Error(t, NewProvisioner(newProvisionDB(t), 0).Apply(context.Background()))
+	require.Error(t, NewProvisioner(newProvisionDB(t), 777).Apply(context.Background()))
+}
