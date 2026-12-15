@@ -1,200 +1,219 @@
 <template>
-  <div class="login-container">
-    <div class="ambient-layer ambient-layer-one"></div>
-    <div class="ambient-layer ambient-layer-two"></div>
-    <div class="grid-overlay"></div>
+  <div class="login-page">
+    <aside class="brand-panel">
+      <div class="brand-grid" aria-hidden="true"></div>
 
-    <div class="particles-wrapper">
-      <Particles
-        :particle-count="72"
-        :particle-size="2.4"
-        :line-distance="136"
-        :line-opacity="0.14"
-        particle-color="rgba(24, 144, 255, 0.72)"
-        line-color="rgba(24, 144, 255, 0.18)"
-      />
-    </div>
-
-    <div class="login-left">
-      <div class="brand-content">
-        <span class="brand-badge">Enterprise Console</span>
-        <div class="brand-logo">
-          <img src="@/assets/runtolog.png" alt="logo" class="logo-img" />
-          <div class="logo-glow"></div>
-        </div>
-        <div class="brand-copy">
-          <h1 class="brand-slogan">{{ t('login.systemTitle') }}</h1>
-          <p class="brand-subtitle">{{ t('login.systemSubtitle') }}</p>
-        </div>
-        <div class="brand-highlights">
-          <div class="highlight-item">
-            <span class="highlight-dot"></span>
-            <div>
-              <strong>统一业务入口</strong>
-              <p>聚合组织、流程与协同能力，保持后台体验一致且高效。</p>
-            </div>
-          </div>
-          <div class="highlight-item">
-            <span class="highlight-dot"></span>
-            <div>
-              <strong>实时数据反馈</strong>
-              <p>关键状态与审批进展一屏掌握，减少切换与等待成本。</p>
-            </div>
-          </div>
-          <div class="highlight-item">
-            <span class="highlight-dot"></span>
-            <div>
-              <strong>细粒度权限控制</strong>
-              <p>通过统一鉴权与菜单能力，保障多角色场景下的安全访问。</p>
-            </div>
-          </div>
-        </div>
-        <div class="brand-decoration">
-          <div class="decoration-line"></div>
-          <div class="decoration-dots">
-            <span></span><span></span><span></span>
-          </div>
-        </div>
+      <div class="brand-head">
+        <img src="@/assets/runtolog.png" alt="" class="brand-logo" />
+        <span class="brand-name">{{ t('login.systemTitle') }}</span>
       </div>
-    </div>
 
-    <div class="login-right">
-      <div class="login-card" :class="{ 'is-loading': loading }">
-        <div class="card-shell"></div>
-        <div class="card-content">
-          <div class="card-header">
-            <span class="card-kicker">Secure Sign In</span>
-            <h2 class="card-title">{{ t('login.title') }}</h2>
-            <p class="card-subtitle">{{ t('login.welcome') }}</p>
+      <div class="brand-body">
+        <h1 class="brand-title">{{ t('login.brandHeadline') }}</h1>
+        <ul class="brand-points">
+          <li v-for="point in brandPoints" :key="point">{{ point }}</li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="auth-panel">
+      <div class="page-tools">
+        <LangSwitcher />
+      </div>
+
+      <div class="auth-center">
+        <section class="auth-card" aria-labelledby="login-card-title">
+          <header class="card-header">
+            <h2 id="login-card-title" class="card-title">
+              {{ t('login.signIn') }}
+            </h2>
+            <p class="card-subtitle">{{ t('login.signInDesc') }}</p>
+          </header>
+
+          <div
+            v-if="notice"
+            class="form-notice"
+            :class="`is-${notice.type}`"
+            role="alert"
+          >
+            <el-icon class="notice-icon"
+              ><component :is="noticeIcon"
+            /></el-icon>
+            <div class="notice-text">
+              <p class="notice-title">{{ notice.title }}</p>
+              <p v-if="notice.detail" class="notice-detail">
+                {{ notice.detail }}
+              </p>
+            </div>
           </div>
 
           <el-form
             ref="loginForm"
             :model="loginFormData"
             :rules="rules"
+            :disabled="loading"
             :validate-on-rule-change="false"
-            @keyup.enter="submitForm"
+            label-position="top"
+            hide-required-asterisk
             class="login-form"
+            @submit.prevent="submitForm"
           >
-            <el-form-item prop="username" class="form-item-custom">
-              <div class="field-shell">
-                <span class="field-label">账号</span>
-                <el-input
-                  v-model="loginFormData.username"
-                  size="large"
-                  :placeholder="t('login.usernamePlaceholder')"
-                  prefix-icon="User"
-                />
-              </div>
+            <el-form-item :label="t('login.username')" prop="username">
+              <el-input
+                ref="usernameInput"
+                v-model="loginFormData.username"
+                :placeholder="t('login.usernamePlaceholder')"
+                prefix-icon="User"
+                autocomplete="username"
+                name="username"
+              />
             </el-form-item>
 
-            <el-form-item prop="password" class="form-item-custom">
-              <div class="field-shell">
-                <span class="field-label">密码</span>
-                <el-input
-                  v-model="loginFormData.password"
-                  show-password
-                  size="large"
-                  type="password"
-                  :placeholder="t('login.passwordPlaceholder')"
-                  prefix-icon="Lock"
-                />
-              </div>
+            <el-form-item :label="t('login.password')" prop="password">
+              <el-input
+                ref="passwordInput"
+                v-model="loginFormData.password"
+                type="password"
+                show-password
+                :placeholder="t('login.passwordPlaceholder')"
+                prefix-icon="Lock"
+                autocomplete="current-password"
+                name="password"
+                @keydown="syncCapsLock"
+                @keyup="syncCapsLock"
+                @blur="capsLockOn = false"
+              />
+              <p v-if="capsLockOn" class="field-hint is-warning" role="status">
+                <el-icon><WarningFilled /></el-icon>
+                {{ t('login.capsLockOn') }}
+              </p>
             </el-form-item>
 
             <el-form-item
               v-if="loginFormData.openCaptcha"
+              :label="t('login.captcha')"
               prop="captcha"
-              class="form-item-custom"
             >
-              <div class="field-shell field-shell-captcha">
-                <div class="captcha-head">
-                  <span class="field-label">验证码</span>
-                  <button class="captcha-refresh" type="button" @click="loginVerify()">
-                    刷新
-                  </button>
-                </div>
-                <div class="captcha-row">
-                  <el-input
-                    v-model="loginFormData.captcha"
-                    :placeholder="t('login.captchaPlaceholder')"
-                    size="large"
-                    prefix-icon="CircleCheck"
-                    class="captcha-input"
+              <div class="captcha-row">
+                <el-input
+                  ref="captchaInput"
+                  v-model="loginFormData.captcha"
+                  :placeholder="t('login.captchaPlaceholder')"
+                  :maxlength="captchaRequiredLength || undefined"
+                  prefix-icon="CircleCheck"
+                  autocomplete="off"
+                  inputmode="numeric"
+                  name="captcha"
+                  class="captcha-input"
+                />
+                <button
+                  type="button"
+                  class="captcha-image"
+                  :class="`is-${captchaState}`"
+                  :disabled="loading || captchaState === 'loading'"
+                  :aria-label="t('login.refreshCaptchaAria')"
+                  :title="t('login.refreshCaptchaAria')"
+                  @click="loadCaptcha"
+                >
+                  <img
+                    v-if="captchaState === 'ready' && picPath"
+                    :src="picPath"
+                    alt=""
                   />
-                  <div class="captcha-wrapper" @click="loginVerify()">
-                    <img
-                      v-if="picPath"
-                      :src="picPath"
-                      :alt="t('login.captchaPlaceholder')"
-                      class="captcha-img"
-                    />
-                  </div>
-                </div>
+                  <span v-else-if="captchaState === 'failed'">
+                    {{ t('login.captchaLoadFailed') }}
+                  </span>
+                  <span v-else>{{ t('login.captchaLoading') }}</span>
+                </button>
+              </div>
+              <div class="field-hint captcha-meta">
+                <span>
+                  {{
+                    t('login.captchaValidity', { minutes: CAPTCHA_TTL_MINUTES })
+                  }}
+                </span>
+                <button
+                  type="button"
+                  class="text-btn"
+                  :disabled="loading || captchaState === 'loading'"
+                  @click="loadCaptcha"
+                >
+                  <el-icon><Refresh /></el-icon>
+                  {{ t('login.refreshCaptcha') }}
+                </button>
               </div>
             </el-form-item>
 
-            <div class="submit-meta">
-              <span>安全登录 · 企业级访问控制</span>
-              <span v-if="loginFormData.openCaptcha">验证码区分大小写请以图片为准</span>
-            </div>
-
-            <el-form-item class="form-item-btn">
-              <el-button
-                type="primary"
-                size="large"
-                class="login-btn"
-                :loading="loading"
-                @click="submitForm"
-              >
-                {{ t('login.loginBtn') }}
-              </el-button>
-            </el-form-item>
-
-            <el-form-item v-if="isDev" class="form-item-btn form-item-secondary-btn">
-              <el-button
-                type="info"
-                size="large"
-                class="init-btn"
-                @click="checkInit"
-              >
-                {{ t('login.goInit') }}
-              </el-button>
-            </el-form-item>
+            <el-button
+              type="primary"
+              native-type="submit"
+              class="submit-btn"
+              :loading="loading"
+            >
+              {{ loading ? t('login.signingIn') : t('login.loginBtn') }}
+            </el-button>
           </el-form>
 
-          <div class="card-footer">
-            <span class="footer-tip">切换语言 / Language</span>
-            <LangSwitcher />
+          <div class="aux-links">
+            <button type="button" class="text-btn" @click="showForgotPassword">
+              {{ t('login.forgotPwd') }}
+            </button>
+            <button
+              v-if="isDev"
+              type="button"
+              class="text-btn is-muted"
+              @click="checkInit"
+            >
+              {{ t('login.goInit') }}
+            </button>
           </div>
-        </div>
+        </section>
       </div>
-    </div>
+
+      <footer class="page-footer">
+        <p>{{ t('login.accessNotice') }}</p>
+        <p>
+          {{
+            t('login.copyright', {
+              year: currentYear,
+              name: t('login.systemTitle')
+            })
+          }}
+        </p>
+      </footer>
+    </main>
   </div>
 </template>
 
 <script setup lang="ts">
   import { captcha } from '@/api/user'
   import { checkDB } from '@/api/initdb'
-  import { reactive, ref } from 'vue'
+  import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
   import { ElMessage } from 'element-plus'
-  import type { FormInstance, FormRules } from 'element-plus'
+  import type { FormInstance, FormRules, InputInstance } from 'element-plus'
+  import {
+    CircleCloseFilled,
+    InfoFilled,
+    Refresh,
+    WarningFilled
+  } from '@element-plus/icons-vue'
   import { useRouter } from 'vue-router'
   import { useUserStore } from '@/pinia/modules/user'
   import { isDev } from '@/utils/env'
   import { useI18n } from 'vue-i18n'
   import LangSwitcher from '@/components/LangSwitcher.vue'
-  import Particles from '@/components/Particles.vue'
-
-  const { t } = useI18n()
-  const loading = ref(false)
+  import type { LoginOutcome } from '@/types/user'
 
   defineOptions({
     name: 'Login'
   })
 
-  const router = useRouter()
-  const captchaRequiredLength = ref(6)
+  // 服务端使用 base64Captcha.DefaultMemStore，验证码默认 10 分钟过期。
+  const CAPTCHA_TTL_MINUTES = 10
+  const CAPTCHA_REFRESH_MS = (CAPTCHA_TTL_MINUTES * 60 - 30) * 1000
+
+  type NoticeType = 'error' | 'warning' | 'info'
+  type CaptchaState = 'loading' | 'ready' | 'failed'
 
   interface LoginFormData {
     username: string
@@ -204,13 +223,59 @@
     openCaptcha: boolean
   }
 
+  interface Notice {
+    type: NoticeType
+    title: string
+    detail?: string
+  }
+
   type FormValidator = (
     _rule: unknown,
     _value: string,
     _callback: (_error?: Error) => void
   ) => void
 
+  const { t } = useI18n()
+  const router = useRouter()
+  const userStore = useUserStore()
+
+  const loading = ref(false)
+  const capsLockOn = ref(false)
+  const notice = ref<Notice | null>(null)
+  const picPath = ref('')
+  const captchaState = ref<CaptchaState>('loading')
+  const captchaRequiredLength = ref(6)
+  const currentYear = new Date().getFullYear()
+
+  const loginForm = ref<FormInstance>()
+  const usernameInput = ref<InputInstance>()
+  const passwordInput = ref<InputInstance>()
+  const captchaInput = ref<InputInstance>()
+
+  const loginFormData = reactive<LoginFormData>({
+    username: isDev ? 'admin' : '',
+    password: '',
+    captcha: '',
+    captchaId: '',
+    openCaptcha: false
+  })
+
+  const brandPoints = computed(() => [
+    t('login.brandPointAccess'),
+    t('login.brandPointProgress'),
+    t('login.brandPointAudit')
+  ])
+
+  const noticeIcon = computed(() => {
+    if (notice.value?.type === 'error') return CircleCloseFilled
+    if (notice.value?.type === 'warning') return WarningFilled
+    return InfoFilled
+  })
+
   const checkUsername: FormValidator = (_rule, value, callback) => {
+    if (!value) {
+      return callback(new Error(t('login.usernameRequired')))
+    }
     if (value.length < 5) {
       return callback(new Error(t('login.invalidUsername')))
     }
@@ -218,6 +283,9 @@
   }
 
   const checkPassword: FormValidator = (_rule, value, callback) => {
+    if (!value) {
+      return callback(new Error(t('login.passwordRequired')))
+    }
     if (value.length < 6) {
       return callback(new Error(t('login.invalidPassword')))
     }
@@ -230,14 +298,16 @@
     }
     const sanitizedValue = (value || '').replace(/\s+/g, '')
     if (!sanitizedValue) {
-      return callback(new Error(t('login.invalidCaptcha')))
+      return callback(new Error(t('login.captchaPlaceholder')))
     }
     if (!/^\d+$/.test(sanitizedValue)) {
       return callback(new Error(t('login.captchaMustBeNumber')))
     }
     if (sanitizedValue.length < captchaRequiredLength.value) {
       return callback(
-        new Error(t('login.captchaLengthError', { length: captchaRequiredLength.value }))
+        new Error(
+          t('login.captchaLengthError', { length: captchaRequiredLength.value })
+        )
       )
     }
     if (sanitizedValue !== value) {
@@ -246,58 +316,109 @@
     callback()
   }
 
-  const loginVerify = async () => {
-    const ele = await captcha()
-    captchaRequiredLength.value = Number(ele.data?.captchaLength) || 0
-    picPath.value = ele.data?.picPath
-    loginFormData.captchaId = ele.data?.captchaId
-    loginFormData.openCaptcha = ele.data?.openCaptcha
-  }
-  loginVerify()
-
-  const loginForm = ref<FormInstance>()
-  const picPath = ref('')
-  const loginFormData = reactive<LoginFormData>({
-    username: 'admin',
-    password: '',
-    captcha: '',
-    captchaId: '',
-    openCaptcha: false
-  })
   const rules: FormRules<LoginFormData> = {
     username: [{ validator: checkUsername, trigger: 'blur' }],
     password: [{ validator: checkPassword, trigger: 'blur' }],
     captcha: [{ validator: checkCaptcha, trigger: 'blur' }]
   }
 
-  const userStore = useUserStore()
-  const login = async () => {
-    loading.value = true
+  let captchaTimer: ReturnType<typeof setTimeout> | null = null
+  const clearCaptchaTimer = () => {
+    if (captchaTimer) {
+      clearTimeout(captchaTimer)
+      captchaTimer = null
+    }
+  }
+
+  const loadCaptcha = async () => {
+    clearCaptchaTimer()
+    captchaState.value = 'loading'
     try {
-      return await userStore.LoginIn(loginFormData)
-    } finally {
-      loading.value = false
+      const res = await captcha()
+      if (res.code !== 0) {
+        throw new Error(res.msg)
+      }
+      captchaRequiredLength.value = Number(res.data?.captchaLength) || 0
+      picPath.value = res.data?.picPath || ''
+      loginFormData.captchaId = res.data?.captchaId || ''
+      loginFormData.openCaptcha = Boolean(res.data?.openCaptcha)
+      loginFormData.captcha = ''
+      captchaState.value = 'ready'
+      if (loginFormData.openCaptcha) {
+        captchaTimer = setTimeout(loadCaptcha, CAPTCHA_REFRESH_MS)
+      }
+    } catch (error) {
+      console.error('captcha error:', error)
+      captchaState.value = 'failed'
+    }
+  }
+
+  const syncCapsLock = (event: Event | KeyboardEvent) => {
+    if ('getModifierState' in event) {
+      capsLockOn.value = event.getModifierState('CapsLock')
+    }
+  }
+
+  const describeFailure = (outcome: LoginOutcome): Notice => {
+    if (outcome.reason === 'network') {
+      return { type: 'error', title: t('login.networkError') }
+    }
+    if (outcome.reason === 'timeout') {
+      return { type: 'error', title: t('login.timeoutError') }
+    }
+    const message = outcome.message || t('login.loginFailed')
+    // 账号被禁用属于锁定类状态，用琥珀色提示，与凭证错误区分。
+    const type: NoticeType = message.includes('禁止') ? 'warning' : 'error'
+    return { type, title: message }
+  }
+
+  const focusAfterFailure = (outcome: LoginOutcome) => {
+    const message = outcome.message || ''
+    if (loginFormData.openCaptcha && message.includes('验证码')) {
+      captchaInput.value?.focus()
+      return
+    }
+    if (outcome.reason === 'rejected' && message.includes('密码')) {
+      loginFormData.password = ''
+      passwordInput.value?.focus()
     }
   }
 
   const submitForm = async () => {
+    if (loading.value) return false
+
     const valid = await loginForm.value?.validate().catch(() => false)
     if (!valid) {
-      ElMessage({
-        type: 'error',
-        message: t('login.fillForm'),
-        showClose: true
-      })
+      notice.value = null
       return false
     }
 
-    const flag = await login()
-    if (!flag) {
-      await loginVerify()
-      return false
+    notice.value = null
+    loading.value = true
+    let outcome: LoginOutcome
+    try {
+      outcome = await userStore.LoginIn(loginFormData)
+    } finally {
+      loading.value = false
     }
 
-    return true
+    if (outcome.ok) {
+      return true
+    }
+
+    const captchaWasOpen = loginFormData.openCaptcha
+    const failure = describeFailure(outcome)
+    await loadCaptcha()
+    if (!captchaWasOpen && loginFormData.openCaptcha) {
+      failure.detail = t('login.captchaRequiredNotice')
+    }
+    notice.value = failure
+    focusAfterFailure(outcome)
+    return false
+  }
+
+  const showForgotPassword = () => {
+    notice.value = { type: 'info', title: t('login.forgotPwdTip') }
   }
 
   const checkInit = async () => {
@@ -314,775 +435,688 @@
       }
     }
   }
+
+  onMounted(() => {
+    loadCaptcha()
+    if (loginFormData.username) {
+      passwordInput.value?.focus()
+    } else {
+      usernameInput.value?.focus()
+    }
+  })
+
+  onBeforeUnmount(clearCaptchaTimer)
 </script>
 
 <style lang="scss" scoped>
-.login-container {
-  --brand-primary: #1890ff;
-  --brand-primary-deep: #0f6fd6;
-  --brand-primary-soft: rgba(24, 144, 255, 0.16);
-  --brand-border: rgba(147, 197, 253, 0.18);
-  --surface-primary: rgba(9, 17, 34, 0.74);
-  --surface-secondary: rgba(255, 255, 255, 0.06);
-  --surface-hover: rgba(255, 255, 255, 0.1);
-  --text-primary: rgba(255, 255, 255, 0.96);
-  --text-secondary: rgba(226, 232, 240, 0.76);
-  --text-muted: rgba(191, 219, 254, 0.62);
-  display: flex;
-  width: 100%;
-  min-height: 100vh;
-  position: relative;
-  overflow-x: hidden;
-  overflow-y: auto;
-  background:
-    radial-gradient(circle at 14% 20%, rgba(24, 144, 255, 0.18), transparent 30%),
-    radial-gradient(circle at 84% 18%, rgba(56, 189, 248, 0.12), transparent 26%),
-    linear-gradient(135deg, #06101f 0%, #0b1728 42%, #0f1d31 100%);
-}
+  .login-page {
+    /* 品牌与语义色 */
+    --lg-primary: #2563eb;
+    --lg-primary-hover: #1d4ed8;
+    --lg-primary-active: #1e40af;
+    --lg-ring: rgba(37, 99, 235, 0.2);
+    --lg-danger: #dc2626;
+    --lg-danger-ring: rgba(220, 38, 38, 0.16);
+    --lg-danger-bg: #fef2f2;
+    --lg-danger-line: #fecaca;
+    --lg-danger-ink: #b91c1c;
+    --lg-warning-bg: #fffbeb;
+    --lg-warning-line: #fde68a;
+    --lg-warning-ink: #b45309;
+    --lg-info-bg: #eff6ff;
+    --lg-info-line: #bfdbfe;
+    --lg-info-ink: #1d4ed8;
 
-.ambient-layer {
-  position: absolute;
-  inset: auto;
-  border-radius: 999px;
-  pointer-events: none;
-  filter: blur(12px);
-  z-index: 0;
-}
+    /* 亮色画布与表单卡片 */
+    --lg-canvas: #f8fafc;
+    --lg-surface: #ffffff;
+    --lg-line: #e2e8f0;
+    --lg-field-line: #cbd5e1;
+    --lg-field-hover: #94a3b8;
+    --lg-field-bg: #ffffff;
+    --lg-disabled-bg: #f1f5f9;
+    --lg-ink: #0f172a;
+    --lg-ink-2: #475569;
+    --lg-ink-3: #64748b;
+    --lg-placeholder: #94a3b8;
+    --lg-card-shadow:
+      0 1px 2px rgba(15, 23, 42, 0.04), 0 12px 32px rgba(15, 23, 42, 0.06);
 
-.ambient-layer-one {
-  top: 12%;
-  left: 8%;
-  width: 420px;
-  height: 420px;
-  background: radial-gradient(circle, rgba(24, 144, 255, 0.22) 0%, rgba(24, 144, 255, 0) 70%);
-  animation: ambientFloat 12s ease-in-out infinite;
-}
+    /* 深色品牌区 */
+    --lg-brand-from: #0f172a;
+    --lg-brand-to: #15274a;
+    --lg-brand-ink: #f1f5f9;
+    --lg-brand-ink-2: #cbd5e1;
+    --lg-brand-ink-3: #94a3b8;
+    --lg-brand-line: rgba(148, 163, 184, 0.18);
 
-.ambient-layer-two {
-  right: -140px;
-  bottom: -120px;
-  width: 460px;
-  height: 460px;
-  background: radial-gradient(circle, rgba(59, 130, 246, 0.18) 0%, rgba(59, 130, 246, 0) 72%);
-  animation: ambientFloat 14s ease-in-out infinite reverse;
-}
-
-.grid-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(rgba(148, 163, 184, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(148, 163, 184, 0.05) 1px, transparent 1px);
-  background-size: 48px 48px;
-  mask-image: linear-gradient(135deg, rgba(0, 0, 0, 0.7), transparent 88%);
-}
-
-.particles-wrapper {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  pointer-events: none;
-}
-
-.login-left,
-.login-right {
-  position: relative;
-  z-index: 1;
-  padding: 48px;
-}
-
-.login-left {
-  width: 58%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-
-  &::before {
-    content: '';
-    position: absolute;
-    inset: 10% auto 10% 8%;
-    width: min(52vw, 660px);
-    border-radius: 32px;
-    border: 1px solid rgba(148, 163, 184, 0.08);
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0));
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
-    transform: rotate(-6deg);
+    display: flex;
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: var(--lg-canvas);
+    color: var(--lg-ink);
+    font-family:
+      Inter,
+      -apple-system,
+      BlinkMacSystemFont,
+      'PingFang SC',
+      'Microsoft YaHei',
+      'Segoe UI',
+      'Helvetica Neue',
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
-}
 
-.brand-content {
-  position: relative;
-  z-index: 2;
-  max-width: 620px;
-  color: var(--text-primary);
-  animation: fadeUpIn 0.7s ease-out;
-}
+  html.dark .login-page {
+    --lg-primary: #3b82f6;
+    --lg-primary-hover: #60a5fa;
+    --lg-primary-active: #2563eb;
+    --lg-ring: rgba(59, 130, 246, 0.28);
+    --lg-danger: #f87171;
+    --lg-danger-ring: rgba(248, 113, 113, 0.2);
+    --lg-danger-bg: rgba(127, 29, 29, 0.28);
+    --lg-danger-line: rgba(248, 113, 113, 0.35);
+    --lg-danger-ink: #fca5a5;
+    --lg-warning-bg: rgba(120, 53, 15, 0.3);
+    --lg-warning-line: rgba(251, 191, 36, 0.35);
+    --lg-warning-ink: #fcd34d;
+    --lg-info-bg: rgba(30, 58, 138, 0.3);
+    --lg-info-line: rgba(96, 165, 250, 0.35);
+    --lg-info-ink: #93c5fd;
 
-.brand-badge {
-  display: inline-flex;
-  align-items: center;
-  margin-bottom: 26px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(125, 211, 252, 0.2);
-  background: rgba(8, 47, 73, 0.38);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  color: rgba(224, 242, 254, 0.88);
-  font-size: 12px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-}
+    --lg-canvas: #0b1220;
+    --lg-surface: #111a2e;
+    --lg-line: #22304a;
+    --lg-field-line: #334561;
+    --lg-field-hover: #4b6185;
+    --lg-field-bg: #0d1627;
+    --lg-disabled-bg: #17223a;
+    --lg-ink: #e2e8f0;
+    --lg-ink-2: #a8b6ca;
+    --lg-ink-3: #8b9ab0;
+    --lg-placeholder: #64748b;
+    --lg-card-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px rgba(0, 0, 0, 0.35);
 
-.brand-logo {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 30px;
+    --lg-brand-from: #070d1a;
+    --lg-brand-to: #0f1d38;
 
-  .logo-img {
-    width: 124px;
-    height: 124px;
-    padding: 12px;
-    object-fit: contain;
-    border-radius: 30px;
-    background: rgba(255, 255, 255, 0.08);
-    border: 1px solid rgba(219, 234, 254, 0.18);
-    backdrop-filter: blur(20px);
-    box-shadow:
-      0 24px 60px rgba(8, 15, 31, 0.45),
-      inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    /* 深色模式下两栏底色接近，用分隔线明确边界 */
+    .brand-panel {
+      border-right: 1px solid var(--lg-line);
+    }
+  }
+
+  /* ---------- 左侧品牌区 ---------- */
+  .brand-panel {
     position: relative;
-    z-index: 2;
-  }
-
-  .logo-glow {
-    position: absolute;
-    width: 180px;
-    height: 180px;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(24, 144, 255, 0.34) 0%, rgba(24, 144, 255, 0) 72%);
-    animation: glowPulse 4.6s ease-in-out infinite;
-  }
-}
-
-.brand-copy {
-  margin-bottom: 34px;
-}
-
-.brand-slogan {
-  margin: 0 0 14px;
-  font-size: clamp(32px, 4.2vw, 52px);
-  line-height: 1.12;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  text-shadow: 0 10px 32px rgba(15, 23, 42, 0.4);
-}
-
-.brand-subtitle {
-  margin: 0;
-  max-width: 560px;
-  font-size: 16px;
-  line-height: 1.8;
-  color: var(--text-secondary);
-}
-
-.brand-highlights {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-}
-
-.highlight-item {
-  padding: 18px 18px 20px;
-  border-radius: 20px;
-  border: 1px solid rgba(148, 163, 184, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(14px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  transition: transform 0.3s ease, border-color 0.3s ease, background 0.3s ease;
-
-  &:hover {
-    transform: translateY(-2px);
-    border-color: rgba(24, 144, 255, 0.28);
-    background: rgba(255, 255, 255, 0.07);
-  }
-
-  strong {
-    display: block;
-    margin-bottom: 8px;
-    font-size: 15px;
-    color: var(--text-primary);
-  }
-
-  p {
-    margin: 0;
-    color: var(--text-muted);
-    font-size: 13px;
-    line-height: 1.75;
-  }
-}
-
-.highlight-dot {
-  display: inline-flex;
-  width: 10px;
-  height: 10px;
-  margin-bottom: 16px;
-  border-radius: 999px;
-  background: linear-gradient(135deg, rgba(125, 211, 252, 1), rgba(24, 144, 255, 1));
-  box-shadow: 0 0 0 6px rgba(24, 144, 255, 0.12);
-}
-
-.brand-decoration {
-  margin-top: 36px;
-  display: flex;
-  align-items: center;
-  gap: 18px;
-}
-
-.decoration-line {
-  width: 112px;
-  height: 1px;
-  background: linear-gradient(90deg, rgba(24, 144, 255, 0), rgba(24, 144, 255, 0.82), rgba(24, 144, 255, 0));
-}
-
-.decoration-dots {
-  display: flex;
-  gap: 10px;
-
-  span {
-    width: 8px;
-    height: 8px;
-    border-radius: 999px;
-    background: rgba(125, 211, 252, 0.78);
-
-    &:nth-child(2) {
-      animation: blink 1.8s infinite 0.25s;
-    }
-
-    &:nth-child(3) {
-      animation: blink 1.8s infinite 0.5s;
-    }
-  }
-}
-
-.login-right {
-  width: 42%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.login-card {
-  position: relative;
-  width: 100%;
-  max-width: 470px;
-  border-radius: 30px;
-  border: 1px solid var(--brand-border);
-  background: linear-gradient(180deg, rgba(8, 18, 35, 0.88), rgba(8, 17, 32, 0.72));
-  backdrop-filter: blur(24px);
-  box-shadow:
-    0 28px 70px rgba(2, 8, 23, 0.48),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  overflow: hidden;
-  animation: softScaleIn 0.72s ease-out;
-
-  &.is-loading {
-    box-shadow:
-      0 32px 76px rgba(2, 8, 23, 0.56),
-      0 0 0 1px rgba(24, 144, 255, 0.18),
-      inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  }
-}
-
-.card-shell {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background:
-    linear-gradient(160deg, rgba(255, 255, 255, 0.1), transparent 30%),
-    radial-gradient(circle at top right, rgba(24, 144, 255, 0.16), transparent 26%);
-}
-
-.card-content {
-  position: relative;
-  z-index: 1;
-  padding: 42px 40px 34px;
-}
-
-.card-header {
-  margin-bottom: 30px;
-}
-
-.card-kicker {
-  display: inline-flex;
-  margin-bottom: 14px;
-  color: rgba(125, 211, 252, 0.88);
-  font-size: 12px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-}
-
-.card-title {
-  margin: 0 0 10px;
-  font-size: 32px;
-  line-height: 1.18;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.card-subtitle {
-  margin: 0;
-  color: var(--text-secondary);
-  font-size: 14px;
-  line-height: 1.75;
-}
-
-.login-form {
-  .form-item-custom {
-    margin-bottom: 22px;
-  }
-
-  :deep(.el-form-item__content) {
-    display: block;
-  }
-
-  :deep(.el-input) {
-    --el-input-hover-border-color: rgba(24, 144, 255, 0.48);
-    --el-input-focus-border-color: rgba(24, 144, 255, 0.82);
-  }
-
-  :deep(.el-input__wrapper) {
-    min-height: 56px;
-    border-radius: 18px;
-    background: rgba(255, 255, 255, 0.05);
-    box-shadow:
-      inset 0 0 0 1px rgba(148, 163, 184, 0.14),
-      0 0 0 0 rgba(24, 144, 255, 0);
-    transition: box-shadow 0.28s ease, background 0.28s ease, transform 0.28s ease;
-
-    &:hover {
-      background: rgba(255, 255, 255, 0.075);
-      box-shadow:
-        inset 0 0 0 1px rgba(24, 144, 255, 0.34),
-        0 0 0 0 rgba(24, 144, 255, 0);
-    }
-
-    &.is-focus {
-      background: rgba(255, 255, 255, 0.08);
-      box-shadow:
-        inset 0 0 0 1px rgba(24, 144, 255, 0.7),
-        0 0 0 4px rgba(24, 144, 255, 0.14);
-      transform: translateY(-1px);
-    }
-  }
-
-  :deep(.el-input__inner) {
-    color: var(--text-primary);
-    font-size: 15px;
-
-    &::placeholder {
-      color: rgba(191, 219, 254, 0.38);
-    }
-  }
-
-  :deep(.el-input__prefix-inner) {
-    color: rgba(125, 211, 252, 0.84);
-  }
-
-  :deep(.el-input__suffix-inner) {
-    color: rgba(226, 232, 240, 0.78);
-  }
-
-  :deep(.el-form-item__error) {
-    padding-top: 8px;
-    color: #fca5a5;
-  }
-}
-
-.field-shell {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.field-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: rgba(226, 232, 240, 0.88);
-  letter-spacing: 0.04em;
-}
-
-.field-shell-captcha {
-  gap: 12px;
-}
-
-.captcha-row {
-  display: flex;
-  align-items: stretch;
-  gap: 12px;
-  width: 100%;
-}
-
-.captcha-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.captcha-refresh {
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: rgba(125, 211, 252, 0.88);
-  font-size: 12px;
-  cursor: pointer;
-  transition: color 0.25s ease, transform 0.25s ease;
-
-  &:hover {
-    color: var(--text-primary);
-    transform: translateY(-1px);
-  }
-}
-
-.captcha-input {
-  flex: 1 1 auto;
-  min-width: 0;
-
-  :deep(.el-input__wrapper) {
-    min-height: 56px;
-  }
-}
-
-.captcha-wrapper {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 136px;
-  min-width: 136px;
-  min-height: 56px;
-  padding: 6px 10px;
-  border-radius: 14px;
-  cursor: pointer;
-  overflow: hidden;
-  border: 1px solid rgba(24, 144, 255, 0.32);
-  background: linear-gradient(135deg, #ffffff 0%, #eef7ff 100%);
-  box-shadow: 0 8px 22px rgba(24, 144, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
-
-  &:hover {
-    transform: translateY(-1px);
-    border-color: rgba(24, 144, 255, 0.58);
-    box-shadow: 0 10px 24px rgba(24, 144, 255, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-  }
-
-  .captcha-img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-  }
-}
-
-.submit-meta {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  margin: 8px 0 22px;
-  color: rgba(191, 219, 254, 0.58);
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-.form-item-btn {
-  margin-bottom: 16px;
-
-  :deep(.el-form-item__content) {
-    display: block;
-  }
-
-  .login-btn,
-  .init-btn {
-    width: 100%;
-    height: 54px;
-    border-radius: 18px;
-    font-size: 16px;
-    font-weight: 600;
-    transition: transform 0.28s ease, box-shadow 0.28s ease, background 0.28s ease, border-color 0.28s ease;
-  }
-
-  .login-btn {
-    border: none;
-    background: linear-gradient(135deg, #1890ff 0%, #0f6fd6 100%);
-    box-shadow: 0 16px 32px rgba(24, 144, 255, 0.3);
-
-    &:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 20px 38px rgba(24, 144, 255, 0.36);
-      background: linear-gradient(135deg, #34a0ff 0%, #1577df 100%);
-    }
-
-    &:active {
-      transform: translateY(-1px);
-    }
-  }
-
-  .init-btn {
-    color: var(--text-primary);
-    border: 1px solid rgba(148, 163, 184, 0.18);
-    background: rgba(255, 255, 255, 0.05);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-
-    &:hover {
-      transform: translateY(-1px);
-      border-color: rgba(24, 144, 255, 0.36);
-      background: rgba(255, 255, 255, 0.08);
-    }
-  }
-}
-
-.form-item-secondary-btn {
-  margin-bottom: 0;
-}
-
-.card-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  margin-top: 28px;
-  padding-top: 22px;
-  border-top: 1px solid rgba(148, 163, 184, 0.12);
-}
-
-.footer-tip {
-  color: rgba(191, 219, 254, 0.62);
-  font-size: 12px;
-}
-
-@keyframes ambientFloat {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(12px, -18px, 0) scale(1.04);
-  }
-}
-
-@keyframes glowPulse {
-  0%,
-  100% {
-    transform: scale(1);
-    opacity: 0.52;
-  }
-  50% {
-    transform: scale(1.16);
-    opacity: 0.76;
-  }
-}
-
-@keyframes blink {
-  0%,
-  100% {
-    opacity: 0.45;
-    transform: scale(1);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1.22);
-  }
-}
-
-@keyframes fadeUpIn {
-  from {
-    opacity: 0;
-    transform: translateY(18px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes softScaleIn {
-  from {
-    opacity: 0;
-    transform: translateY(18px) scale(0.985);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-@media (max-width: 1280px) {
-  .login-left,
-  .login-right {
-    padding: 36px;
-  }
-
-  .brand-highlights {
-    grid-template-columns: 1fr;
-  }
-
-  .brand-slogan {
-    font-size: clamp(30px, 4vw, 42px);
-  }
-
-  .login-card {
-    max-width: 440px;
-  }
-}
-
-@media (max-width: 960px) {
-  .login-container {
+    flex: 0 0 58%;
+    display: flex;
     flex-direction: column;
+    padding: 40px 56px;
+    overflow: hidden;
+    color: var(--lg-brand-ink);
+    background: linear-gradient(
+      160deg,
+      var(--lg-brand-from) 0%,
+      var(--lg-brand-to) 100%
+    );
   }
 
-  .login-left,
-  .login-right {
-    width: 100%;
-    padding: 24px;
+  .brand-grid {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image:
+      linear-gradient(rgba(148, 163, 184, 0.07) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148, 163, 184, 0.07) 1px, transparent 1px);
+    background-size: 40px 40px;
+    mask-image: radial-gradient(ellipse at 30% 40%, #000 20%, transparent 75%);
   }
 
-  .login-left {
-    min-height: 320px;
-    align-items: flex-end;
-
-    &::before {
-      inset: 12% 10% auto 10%;
-      width: auto;
-      height: 70%;
-      transform: rotate(-4deg);
-    }
-  }
-
-  .brand-content {
-    max-width: 100%;
-  }
-
-  .brand-highlights {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
-  }
-
-  .login-right {
-    align-items: flex-start;
-    padding-top: 8px;
-  }
-
-  .login-card {
-    max-width: 100%;
-  }
-}
-
-@media (max-width: 768px) {
-  .login-left {
-    min-height: auto;
-    padding-bottom: 12px;
-
-    &::before {
-      display: none;
-    }
-  }
-
-  .brand-badge {
-    margin-bottom: 18px;
+  .brand-head {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
   }
 
   .brand-logo {
-    margin-bottom: 22px;
-
-    .logo-img {
-      width: 94px;
-      height: 94px;
-      border-radius: 24px;
-    }
-
-    .logo-glow {
-      width: 140px;
-      height: 140px;
-    }
+    width: 36px;
+    height: 36px;
+    padding: 4px;
+    object-fit: contain;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid var(--lg-brand-line);
   }
 
-  .brand-slogan {
-    font-size: 28px;
+  .brand-name {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
   }
 
-  .brand-subtitle {
-    font-size: 14px;
-    line-height: 1.7;
-  }
-
-  .brand-highlights {
-    grid-template-columns: 1fr;
-  }
-
-  .brand-decoration {
-    margin-top: 24px;
-  }
-
-  .login-card {
-    border-radius: 24px;
-  }
-
-  .card-content {
-    padding: 32px 22px 24px;
-  }
-
-  .card-title {
-    font-size: 28px;
-  }
-
-  .submit-meta,
-  .card-footer {
+  .brand-body {
+    position: relative;
+    flex: 1;
+    display: flex;
     flex-direction: column;
-    align-items: flex-start;
-  }
-}
-
-@media (max-width: 480px) {
-  .login-left,
-  .login-right {
-    padding: 18px;
+    justify-content: center;
+    max-width: 520px;
+    padding: 48px 0;
   }
 
-  .brand-badge {
-    padding: 7px 12px;
-    font-size: 11px;
+  /* 品牌区唯一的视觉重点：一句说明系统用途的大标题 */
+  .brand-title {
+    margin: 0 0 32px;
+    max-width: 12em;
+    font-size: 40px;
+    line-height: 1.25;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    white-space: pre-line;
+    text-wrap: balance;
   }
 
-  .brand-copy {
-    margin-bottom: 22px;
+  .brand-points {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 20px 0 0;
+    border-top: 1px solid var(--lg-brand-line);
+    list-style: none;
+
+    li {
+      position: relative;
+      padding-left: 18px;
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--lg-brand-ink-2);
+
+      &::before {
+        content: '';
+        position: absolute;
+        left: 0;
+        top: 0.6em;
+        width: 6px;
+        height: 6px;
+        border-radius: 1px;
+        background: #60a5fa;
+      }
+    }
   }
 
-  .brand-slogan {
-    font-size: 24px;
+  /* ---------- 右侧认证区 ---------- */
+  .auth-panel {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
   }
 
-  .highlight-item {
-    padding: 16px;
+  .page-tools {
+    display: flex;
+    justify-content: flex-end;
+    padding: 20px 32px 0;
+    color: var(--lg-ink-2);
+
+    :deep(.el-dropdown) {
+      color: inherit;
+    }
+
+    :deep(.el-dropdown span:focus-visible) {
+      outline: 2px solid var(--lg-primary);
+      outline-offset: 2px;
+    }
   }
 
-  .card-content {
-    padding: 28px 18px 20px;
+  .auth-center {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+  }
+
+  .auth-card {
+    width: 100%;
+    max-width: 420px;
+    padding: 36px 32px 28px;
+    border-radius: 12px;
+    border: 1px solid var(--lg-line);
+    background: var(--lg-surface);
+    box-shadow: var(--lg-card-shadow);
+    animation: cardIn 0.24s ease-out;
+  }
+
+  .card-header {
+    margin-bottom: 24px;
   }
 
   .card-title {
-    font-size: 26px;
+    margin: 0 0 6px;
+    font-size: 24px;
+    line-height: 1.3;
+    font-weight: 600;
+    color: var(--lg-ink);
   }
 
-  .captcha-input :deep(.el-input__wrapper) {
-    padding-right: 98px;
+  .card-subtitle {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--lg-ink-2);
   }
 
-  .captcha-wrapper {
-    width: 84px;
-    height: 40px;
-    margin-right: 6px;
+  /* ---------- 页面内反馈 ---------- */
+  .form-notice {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid;
+    font-size: 14px;
+    line-height: 1.5;
+
+    &.is-error {
+      color: var(--lg-danger-ink);
+      background: var(--lg-danger-bg);
+      border-color: var(--lg-danger-line);
+    }
+
+    &.is-warning {
+      color: var(--lg-warning-ink);
+      background: var(--lg-warning-bg);
+      border-color: var(--lg-warning-line);
+    }
+
+    &.is-info {
+      color: var(--lg-info-ink);
+      background: var(--lg-info-bg);
+      border-color: var(--lg-info-line);
+    }
+
+    .notice-icon {
+      flex: 0 0 auto;
+      margin-top: 3px;
+      font-size: 16px;
+    }
+
+    .notice-title,
+    .notice-detail {
+      margin: 0;
+    }
+
+    .notice-detail {
+      margin-top: 2px;
+      font-size: 12px;
+      opacity: 0.9;
+    }
   }
-}
+
+  /* ---------- 表单 ---------- */
+  .login-form {
+    :deep(.el-form-item) {
+      margin-bottom: 20px;
+    }
+
+    :deep(.el-form-item__label) {
+      height: auto;
+      margin-bottom: 6px;
+      padding: 0;
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.4;
+      color: var(--lg-ink);
+    }
+
+    :deep(.el-form-item__content) {
+      line-height: 1.4;
+    }
+
+    :deep(.el-form-item__error) {
+      position: static;
+      padding-top: 6px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--lg-danger);
+    }
+
+    :deep(.el-input) {
+      --el-input-height: 44px;
+      font-size: 15px;
+    }
+
+    :deep(.el-input__wrapper) {
+      padding: 1px 12px;
+      border-radius: 8px;
+      background: var(--lg-field-bg);
+      box-shadow: 0 0 0 1px var(--lg-field-line) inset;
+      transition:
+        box-shadow 0.16s ease,
+        background-color 0.16s ease;
+    }
+
+    :deep(.el-input__wrapper:hover) {
+      box-shadow: 0 0 0 1px var(--lg-field-hover) inset;
+    }
+
+    :deep(.el-input__wrapper.is-focus) {
+      box-shadow:
+        0 0 0 1px var(--lg-primary) inset,
+        0 0 0 3px var(--lg-ring);
+    }
+
+    :deep(.el-form-item.is-error .el-input__wrapper) {
+      box-shadow: 0 0 0 1px var(--lg-danger) inset;
+    }
+
+    :deep(.el-form-item.is-error .el-input__wrapper.is-focus) {
+      box-shadow:
+        0 0 0 1px var(--lg-danger) inset,
+        0 0 0 3px var(--lg-danger-ring);
+    }
+
+    :deep(.el-input.is-disabled .el-input__wrapper) {
+      background: var(--lg-disabled-bg);
+      box-shadow: 0 0 0 1px var(--lg-line) inset;
+      cursor: not-allowed;
+    }
+
+    :deep(.el-input__inner) {
+      color: var(--lg-ink);
+
+      &::placeholder {
+        color: var(--lg-placeholder);
+      }
+    }
+
+    :deep(.el-input.is-disabled .el-input__inner) {
+      color: var(--lg-ink-3);
+      -webkit-text-fill-color: var(--lg-ink-3);
+    }
+
+    :deep(.el-input__prefix),
+    :deep(.el-input__suffix) {
+      color: var(--lg-ink-3);
+    }
+
+    :deep(.el-input__password) {
+      font-size: 16px;
+    }
+  }
+
+  .field-hint {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 6px 0 0;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--lg-ink-3);
+
+    &.is-warning {
+      color: var(--lg-warning-ink);
+    }
+  }
+
+  .captcha-row {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .captcha-input {
+    flex: 1 1 auto;
+    min-width: 0;
+
+    :deep(.el-input__inner) {
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  .captcha-image {
+    flex: 0 0 120px;
+    height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px;
+    overflow: hidden;
+    border-radius: 8px;
+    border: 1px solid var(--lg-field-line);
+    /* 验证码图片为浅底深字：深色模式下同样保持白底以确保可读 */
+    background: #ffffff;
+    color: #475569;
+    font-size: 12px;
+    cursor: pointer;
+    transition:
+      border-color 0.16s ease,
+      box-shadow 0.16s ease;
+
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    &:hover:not(:disabled) {
+      border-color: var(--lg-primary);
+    }
+
+    &:focus-visible {
+      outline: none;
+      border-color: var(--lg-primary);
+      box-shadow: 0 0 0 3px var(--lg-ring);
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+
+    &.is-failed {
+      color: #b91c1c;
+    }
+  }
+
+  .captcha-meta {
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .text-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 0;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    color: var(--lg-primary);
+    font: inherit;
+    font-size: 14px;
+    line-height: 1.4;
+    cursor: pointer;
+
+    .captcha-meta & {
+      font-size: 12px;
+    }
+
+    &:hover:not(:disabled) {
+      color: var(--lg-primary-hover);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--lg-primary);
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      color: var(--lg-ink-3);
+      cursor: not-allowed;
+    }
+
+    &.is-muted {
+      color: var(--lg-ink-3);
+    }
+  }
+
+  .submit-btn {
+    --el-button-bg-color: var(--lg-primary);
+    --el-button-border-color: var(--lg-primary);
+    --el-button-hover-bg-color: var(--lg-primary-hover);
+    --el-button-hover-border-color: var(--lg-primary-hover);
+    --el-button-active-bg-color: var(--lg-primary-active);
+    --el-button-active-border-color: var(--lg-primary-active);
+    --el-button-outline-color: var(--lg-ring);
+    --el-button-disabled-bg-color: var(--lg-primary);
+    --el-button-disabled-border-color: var(--lg-primary);
+    --el-button-disabled-text-color: #ffffff;
+
+    width: 100%;
+    height: 44px;
+    margin-top: 4px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: 0 0 0 3px var(--lg-ring);
+    }
+
+    &.is-loading {
+      opacity: 0.8;
+      cursor: progress;
+    }
+  }
+
+  .aux-links {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-top: 16px;
+  }
+
+  .page-footer {
+    padding: 0 32px 24px;
+    text-align: center;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--lg-ink-3);
+
+    p {
+      margin: 0;
+    }
+  }
+
+  @keyframes cardIn {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .auth-card {
+      animation: none;
+    }
+
+    .login-form :deep(.el-input__wrapper),
+    .captcha-image {
+      transition: none;
+    }
+  }
+
+  @media (max-width: 1279px) {
+    .brand-panel {
+      flex-basis: 52%;
+      padding: 36px 40px;
+    }
+
+    .brand-title {
+      font-size: 34px;
+    }
+  }
+
+  /* 窄屏：品牌区收为顶部紧凑栏，登录卡片单列居中 */
+  @media (max-width: 1023px) {
+    .login-page {
+      flex-direction: column;
+    }
+
+    .brand-panel {
+      flex: 0 0 auto;
+      padding: 14px 20px;
+    }
+
+    .brand-grid,
+    .brand-body {
+      display: none;
+    }
+
+    .brand-logo {
+      width: 32px;
+      height: 32px;
+    }
+
+    .brand-name {
+      font-size: 15px;
+    }
+
+    .page-tools {
+      position: absolute;
+      top: -60px;
+      right: 12px;
+      height: 60px;
+      align-items: center;
+      padding: 0;
+      color: var(--lg-brand-ink-2);
+
+      :deep(.el-dropdown span:hover) {
+        background: rgba(255, 255, 255, 0.08);
+      }
+    }
+
+    .auth-center {
+      align-items: flex-start;
+      padding: 32px 20px;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .auth-center {
+      padding: 20px 16px;
+    }
+
+    .auth-card {
+      padding: 28px 20px 22px;
+    }
+
+    .card-title {
+      font-size: 22px;
+    }
+
+    .captcha-image {
+      flex-basis: 104px;
+    }
+
+    .page-footer {
+      padding: 0 16px 20px;
+    }
+  }
 </style>
