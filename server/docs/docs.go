@@ -4857,7 +4857,22 @@ const docTemplate = `{
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/response.PageResult"
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/definitions/response.PageResult"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "list": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "$ref": "#/definitions/integration.KingdeeLingxingRunLog"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ]
                                         },
                                         "msg": {
                                             "type": "string"
@@ -4877,6 +4892,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
+                "description": "使用启用的默认金蝶、领星连接同步执行一次。支持 fullSync 忽略游标，不接受时间范围。运行有失败或连接器未就绪时返回失败码，data 仍包含本次运行结果。",
                 "consumes": [
                     "application/json"
                 ],
@@ -4886,7 +4902,7 @@ const docTemplate = `{
                 "tags": [
                     "KingdeeLingxing"
                 ],
-                "summary": "手动触发物料同步",
+                "summary": "手动触发物料同步（金蝶 → 领星）",
                 "parameters": [
                     {
                         "description": "手动同步参数",
@@ -4900,7 +4916,7 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "手动触发物料同步",
+                        "description": "本次运行结果",
                         "schema": {
                             "allOf": [
                                 {
@@ -4961,7 +4977,7 @@ const docTemplate = `{
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "type": "object"
+                                            "$ref": "#/definitions/integration.KingdeeLingxingRecord"
                                         },
                                         "msg": {
                                             "type": "string"
@@ -4981,6 +4997,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
+                "description": "sourceBizNo、targetBizNo 为不区分大小写的模糊匹配，其余条件为精确匹配，按 ID 倒序。",
                 "consumes": [
                     "application/json"
                 ],
@@ -5017,6 +5034,11 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
+                        "name": "runId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
                         "name": "sourceBizNo",
                         "in": "query"
                     },
@@ -5048,7 +5070,22 @@ const docTemplate = `{
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/response.PageResult"
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/definitions/response.PageResult"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "list": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "$ref": "#/definitions/integration.KingdeeLingxingRecord"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ]
                                         },
                                         "msg": {
                                             "type": "string"
@@ -5068,6 +5105,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
+                "description": "给 recordId 重试单条失败记录；给 runId 重试该批次全部失败记录；都不给则重试所有已到期的失败记录。记录被置为立即到期后重新运行其同步类型，不重置重试次数。",
                 "consumes": [
                     "application/json"
                 ],
@@ -5077,7 +5115,7 @@ const docTemplate = `{
                 "tags": [
                     "KingdeeLingxing"
                 ],
-                "summary": "手动触发失败记录重试",
+                "summary": "重试失败的同步记录",
                 "parameters": [
                     {
                         "description": "重试参数",
@@ -5091,7 +5129,7 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "手动触发失败记录重试",
+                        "description": "重试运行结果",
                         "schema": {
                             "allOf": [
                                 {
@@ -5100,6 +5138,9 @@ const docTemplate = `{
                                 {
                                     "type": "object",
                                     "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.RetrySyncResponse"
+                                        },
                                         "msg": {
                                             "type": "string"
                                         }
@@ -5118,6 +5159,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
+                "description": "使用启用的默认金蝶、领星连接同步执行一次。startTime/endTime 为可选 RFC3339 时间，不支持 fullSync。运行有失败或连接器未就绪时返回失败码，data 仍包含本次运行结果。",
                 "consumes": [
                     "application/json"
                 ],
@@ -5127,7 +5169,7 @@ const docTemplate = `{
                 "tags": [
                     "KingdeeLingxing"
                 ],
-                "summary": "手动触发销售订单同步",
+                "summary": "手动触发销售订单同步（领星 → 金蝶）",
                 "parameters": [
                     {
                         "description": "手动同步参数",
@@ -5141,7 +5183,7 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "手动触发销售订单同步",
+                        "description": "本次运行结果",
                         "schema": {
                             "allOf": [
                                 {
@@ -5171,6 +5213,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
+                "description": "使用启用的默认金蝶、领星连接同步执行一次。支持 fullSync 忽略游标，不接受时间范围。运行有失败或连接器未就绪时返回失败码，data 仍包含本次运行结果。",
                 "consumes": [
                     "application/json"
                 ],
@@ -5180,7 +5223,7 @@ const docTemplate = `{
                 "tags": [
                     "KingdeeLingxing"
                 ],
-                "summary": "手动触发仓库同步",
+                "summary": "手动触发仓库同步（金蝶 → 领星）",
                 "parameters": [
                     {
                         "description": "手动同步参数",
@@ -5194,7 +5237,7 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "手动触发仓库同步",
+                        "description": "本次运行结果",
                         "schema": {
                             "allOf": [
                                 {
@@ -11277,6 +11320,121 @@ const docTemplate = `{
                 }
             }
         },
+        "integration.KingdeeLingxingRecord": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "description": "主键ID",
+                    "type": "integer"
+                },
+                "createdAt": {
+                    "description": "创建时间",
+                    "type": "string"
+                },
+                "idempotencyKey": {
+                    "type": "string"
+                },
+                "lastErrorCode": {
+                    "type": "string"
+                },
+                "lastErrorMessage": {
+                    "type": "string"
+                },
+                "lastPayloadSnapshot": {
+                    "type": "string"
+                },
+                "nextRetryAt": {
+                    "type": "string"
+                },
+                "retryCount": {
+                    "type": "integer"
+                },
+                "runId": {
+                    "type": "string"
+                },
+                "sourceBizNo": {
+                    "type": "string"
+                },
+                "sourceSystem": {
+                    "type": "string"
+                },
+                "sourceUpdatedAt": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "syncType": {
+                    "type": "string"
+                },
+                "targetBizId": {
+                    "type": "string"
+                },
+                "targetBizNo": {
+                    "type": "string"
+                },
+                "targetBizType": {
+                    "type": "string"
+                },
+                "targetSystem": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "description": "更新时间",
+                    "type": "string"
+                }
+            }
+        },
+        "integration.KingdeeLingxingRunLog": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "description": "主键ID",
+                    "type": "integer"
+                },
+                "createdAt": {
+                    "description": "创建时间",
+                    "type": "string"
+                },
+                "failedCount": {
+                    "type": "integer"
+                },
+                "finishedAt": {
+                    "type": "string"
+                },
+                "runId": {
+                    "type": "string"
+                },
+                "skippedCount": {
+                    "type": "integer"
+                },
+                "startedAt": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "successCount": {
+                    "type": "integer"
+                },
+                "summary": {
+                    "type": "string"
+                },
+                "syncType": {
+                    "type": "string"
+                },
+                "totalCount": {
+                    "type": "integer"
+                },
+                "triggerType": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "description": "更新时间",
+                    "type": "string"
+                }
+            }
+        },
         "model.Info": {
             "type": "object",
             "properties": {
@@ -12725,10 +12883,45 @@ const docTemplate = `{
                 }
             }
         },
+        "response.RetrySyncResponse": {
+            "type": "object",
+            "properties": {
+                "runs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/response.SyncRunResponse"
+                    }
+                }
+            }
+        },
         "response.SyncRunResponse": {
             "type": "object",
             "properties": {
+                "failedCount": {
+                    "type": "integer"
+                },
                 "runId": {
+                    "type": "string"
+                },
+                "skippedCount": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "successCount": {
+                    "type": "integer"
+                },
+                "summary": {
+                    "type": "string"
+                },
+                "syncType": {
+                    "type": "string"
+                },
+                "totalCount": {
+                    "type": "integer"
+                },
+                "triggerType": {
                     "type": "string"
                 }
             }
