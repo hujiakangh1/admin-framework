@@ -25,8 +25,6 @@ func TestHTTPClientUnimplementedMethodsReturnNotImplemented(t *testing.T) {
 	require.True(t, errors.Is(err, transport.ErrNotImplemented), err)
 	_, err = kd.CreateSalesOrder(ctx, kingdee.SalesOrderPayload{})
 	require.True(t, errors.Is(err, transport.ErrNotImplemented), err)
-	_, err = lx.ListShippedOrCompletedSalesOrders(ctx, nil, nil, nil)
-	require.True(t, errors.Is(err, transport.ErrNotImplemented), err)
 	_, err = lx.UpsertWarehouse(ctx, lingxing.WarehousePayload{})
 	require.True(t, errors.Is(err, transport.ErrNotImplemented), err)
 	_, err = lx.UpsertProductSKU(ctx, lingxing.ProductSKUPayload{})

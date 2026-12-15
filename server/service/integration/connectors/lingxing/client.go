@@ -36,10 +36,6 @@ func (c *HTTPClient) TestConnection(ctx context.Context) error {
 	return c.fetchToken(ctx)
 }
 
-func (c *HTTPClient) ListShippedOrCompletedSalesOrders(ctx context.Context, updatedAfter *time.Time, startTime *time.Time, endTime *time.Time) ([]SalesOrder, error) {
-	return nil, fmt.Errorf("%w: lingxing sales order list API is not implemented", transport.ErrNotImplemented)
-}
-
 func (c *HTTPClient) UpsertWarehouse(ctx context.Context, warehouse WarehousePayload) (WarehouseResult, error) {
 	return WarehouseResult{}, fmt.Errorf("%w: lingxing warehouse upsert API is not implemented", transport.ErrNotImplemented)
 }
