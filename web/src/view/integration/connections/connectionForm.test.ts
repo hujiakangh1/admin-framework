@@ -86,4 +86,76 @@ describe('connection form', () => {
     form.baseUrl = 'ftp://erp.example.com'
     expect(validateForm(form)).toBe('接口地址必须以 http:// 或 https:// 开头')
   })
+
+  it('round-trips kingdee sales order options', () => {
+    const form = formFromConfig({
+      ...saved,
+      extraConfigJson:
+        '{"authMode":"app","externalOrderNoField":"F_ABC_LxOrderNo","taxRate":13,"useOrgNumber":"100","salerNumber":"S01","saleDeptNumber":"D01","salesOrderBillType":"XSDD02"}'
+    })
+    expect(form.externalOrderNoField).toBe('F_ABC_LxOrderNo')
+    expect(form.taxRate).toBe(13)
+    expect(JSON.parse(toPayload(form).extraConfigJson)).toEqual({
+      authMode: 'app',
+      externalOrderNoField: 'F_ABC_LxOrderNo',
+      salesOrderBillType: 'XSDD02',
+      salerNumber: 'S01',
+      saleDeptNumber: 'D01',
+      taxRate: 13,
+      useOrgNumber: '100'
+    })
+  })
+
+  it('omits empty kingdee options', () => {
+    const form = emptyForm('kingdee')
+    form.externalOrderNoField = '  '
+    expect(toPayload(form).extraConfigJson).toBe('{"authMode":"app"}')
+  })
+
+  it('keeps a zero tax rate', () => {
+    const form = emptyForm('kingdee')
+    form.taxRate = 0
+    expect(JSON.parse(toPayload(form).extraConfigJson).taxRate).toBe(0)
+  })
+
+  it('writes lingxing lookback only', () => {
+    const form = emptyForm('lingxing')
+    expect(toPayload(form).extraConfigJson).toBe('{}')
+    form.initialLookbackHours = 48
+    form.externalOrderNoField = 'F_X'
+    expect(toPayload(form).extraConfigJson).toBe('{"initialLookbackHours":48}')
+    const loaded = formFromConfig({
+      ...saved,
+      systemType: 'lingxing',
+      extraConfigJson: '{"initialLookbackHours":48}'
+    })
+    expect(loaded.initialLookbackHours).toBe(48)
+  })
+
+  it('rejects unsafe field key', () => {
+    const form = emptyForm('kingdee')
+    form.name = '金蝶'
+    form.baseUrl = 'https://erp.example.com/K3Cloud'
+    form.externalOrderNoField = "F_X' OR"
+    expect(validateForm(form)).toBe(
+      '领星单号字段标识须以 F 开头，只含字母、数字、下划线'
+    )
+    form.externalOrderNoField = 'F_ABC_LxOrderNo'
+    expect(validateForm(form)).toBeNull()
+  })
+
+  it('rejects out-of-range tax rate and lookback', () => {
+    const kingdee = emptyForm('kingdee')
+    kingdee.name = '金蝶'
+    kingdee.baseUrl = 'https://erp.example.com/K3Cloud'
+    kingdee.taxRate = 101
+    expect(validateForm(kingdee)).toBe('税率须在 0 到 100 之间')
+    const lingxing = emptyForm('lingxing')
+    lingxing.name = '领星'
+    lingxing.baseUrl = 'https://openapi.lingxing.com'
+    lingxing.initialLookbackHours = 721
+    expect(validateForm(lingxing)).toBe('首次回看小时数须为 1 到 720 的整数')
+    lingxing.initialLookbackHours = 1.5
+    expect(validateForm(lingxing)).toBe('首次回看小时数须为 1 到 720 的整数')
+  })
 })

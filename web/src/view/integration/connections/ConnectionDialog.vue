@@ -126,6 +126,63 @@
         <el-input v-model="form.appKey" placeholder="领星开放平台 AppId" />
       </el-form-item>
 
+      <template v-if="isKingdee">
+        <el-divider content-position="left">销售订单</el-divider>
+        <el-form-item label="领星单号字段">
+          <el-input
+            v-model="form.externalOrderNoField"
+            placeholder="如 F_ABC_LxOrderNo"
+          />
+          <div class="integration-hint">
+            在金蝶销售订单上新增的文本字段标识，用于按领星单号防止重复建单；同步销售订单前必须填写。
+          </div>
+        </el-form-item>
+        <el-form-item label="单据类型">
+          <el-input
+            v-model="form.salesOrderBillType"
+            placeholder="默认 XSDD01_SYS（标准销售订单）"
+          />
+        </el-form-item>
+        <el-form-item label="销售员编码">
+          <el-input v-model="form.salerNumber" placeholder="可留空" />
+        </el-form-item>
+        <el-form-item label="销售部门编码">
+          <el-input v-model="form.saleDeptNumber" placeholder="可留空" />
+        </el-form-item>
+        <el-form-item label="税率(%)">
+          <el-input-number
+            v-model="form.taxRate"
+            :min="0"
+            :max="100"
+            :controls="false"
+            placeholder="默认 0"
+          />
+        </el-form-item>
+        <el-divider content-position="left">基础资料</el-divider>
+        <el-form-item label="使用组织编码">
+          <el-input v-model="form.useOrgNumber" placeholder="可留空" />
+          <div class="integration-hint">
+            留空则查询全部组织，同一编码取最近修改的一条。
+          </div>
+        </el-form-item>
+      </template>
+      <template v-else>
+        <el-divider content-position="left">订单拉取</el-divider>
+        <el-form-item label="首次回看小时数">
+          <el-input-number
+            v-model="form.initialLookbackHours"
+            :min="1"
+            :max="720"
+            :precision="0"
+            :controls="false"
+            placeholder="默认 24"
+          />
+          <div class="integration-hint">
+            还没有同步进度且未指定时间范围时，第一次拉取往前看的小时数。
+          </div>
+        </el-form-item>
+      </template>
+
       <el-divider content-position="left">凭据</el-divider>
       <el-form-item v-if="form.hasSavedSecrets" label="已保存的凭据">
         <el-checkbox v-model="form.preserveSecrets" :disabled="reenter">
