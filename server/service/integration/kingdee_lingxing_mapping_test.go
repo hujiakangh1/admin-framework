@@ -91,3 +91,19 @@ func TestGetMappingListFiltersByKeyword(t *testing.T) {
 	require.Len(t, list, 1)
 	require.Equal(t, "MSKU-1", list[0].SourceCode)
 }
+
+func TestUpsertMaterialMappingWritesReverseLookupForSalesOrders(t *testing.T) {
+	db := newIntegrationTestDB(t)
+	migrateIntegrationModels(t, db)
+	svc := NewKingdeeLingxingMappingService(db)
+
+	require.NoError(t, svc.UpsertMaterialMapping("M001", "杯子", "M001", "杯子", "default"))
+	require.NoError(t, svc.UpsertMaterialMapping("M001", "杯子", "LX-M001", "杯子", "default"))
+
+	code, err := svc.FindRequiredMapping(integrationModel.MappingTypeMaterial, integrationModel.SystemTypeLingxing, "LX-M001", integrationModel.SystemTypeKingdee, "default")
+	require.NoError(t, err)
+	require.Equal(t, "M001", code)
+	code, err = svc.FindRequiredMapping(integrationModel.MappingTypeMaterial, integrationModel.SystemTypeKingdee, "M001", integrationModel.SystemTypeLingxing, "default")
+	require.NoError(t, err)
+	require.Equal(t, "LX-M001", code)
+}

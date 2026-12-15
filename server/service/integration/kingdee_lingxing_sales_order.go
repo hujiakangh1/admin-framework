@@ -204,7 +204,7 @@ func (s *KingdeeLingxingSalesOrderService) buildKingdeeSalesOrderPayload(order l
 		payload.Lines = append(payload.Lines, kingdee.SalesOrderLinePayload{MaterialCode: materialCode, WarehouseCode: warehouseCode, Quantity: line.Quantity, UnitPrice: line.UnitPrice, Amount: line.Amount})
 	}
 	if len(payload.Lines) == 0 {
-		return kingdee.SalesOrderPayload{}, errors.New("sales order lines are required")
+		return kingdee.SalesOrderPayload{}, errors.New("sales order lines are required; for Lingxing orders this means the order detail (line prices) was not returned, retry later")
 	}
 	return payload, nil
 }

@@ -19,7 +19,7 @@ func TestListWarehousesFilterAndMapping(t *testing.T) {
 		require.Contains(t, filter, "FForbidStatus='A' AND FDocumentStatus='C' AND FStockProperty='1'")
 		require.Contains(t, filter, "FModifyDate > '2026-12-01 08:00:00'")
 		require.Contains(t, filter, "FUseOrgId.FNumber='100'")
-		require.Equal(t, "FModifyDate ASC", data["OrderString"])
+		require.Equal(t, "FModifyDate ASC,FStockId ASC", data["OrderString"])
 		return rows([]any{"CK001", "深圳仓", "100", "1", "深圳市", "主仓", "2026-12-02T09:30:00.47"})
 	}
 	after := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
@@ -54,6 +54,7 @@ func TestListMaterialsFilter(t *testing.T) {
 		require.Equal(t, "BD_MATERIAL", data["FormId"])
 		require.Equal(t, "FNumber,FName,FBaseUnitId.FNumber,FMaterialGroup.FNumber,FSpecification,FBARCODE,FGROSSWEIGHT,FVOLUME,FDescription,FModifyDate,FUseOrgId.FNumber", data["FieldKeys"])
 		require.Contains(t, data["FilterString"], "FForbidStatus='A' AND FDocumentStatus='C' AND FIsSale='1' AND FErpClsID IN ('1','2')")
+		require.Equal(t, "FModifyDate ASC,FMaterialId ASC", data["OrderString"])
 		return `[]`
 	}
 	_, err := f.client("").ListSellableOrdinaryMaterials(context.Background(), nil)

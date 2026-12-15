@@ -137,10 +137,13 @@ func TestCallReportsRateLimit(t *testing.T) {
 	f.handlers["/erp/test"] = func(r *http.Request, body map[string]any) string {
 		return `{"code":3001008,"msg":"too many requests"}`
 	}
-	err := f.client("").call(context.Background(), "erp/test", "lingxing test", map[string]any{}, &envelope{})
+	c := f.client("")
+	c.sleep = func(context.Context, time.Duration) error { return nil }
+	err := c.call(context.Background(), "erp/test", "lingxing test", map[string]any{}, &envelope{})
 	require.Error(t, err)
 	require.True(t, strings.HasPrefix(err.Error(), "rate_limited:"), err.Error())
-	require.Equal(t, int32(1), f.count("/erp/test").Load())
+	// One call plus three bounded retries.
+	require.Equal(t, int32(4), f.count("/erp/test").Load())
 }
 
 func TestCallErrorTruncatesMsgAndHidesSecrets(t *testing.T) {
@@ -166,4 +169,22 @@ func TestCallReusesTokenAcrossCalls(t *testing.T) {
 	require.NoError(t, c.call(context.Background(), "erp/test", "lingxing test", map[string]any{}, &envelope{}))
 	require.NoError(t, c.call(context.Background(), "erp/test", "lingxing test", map[string]any{}, &envelope{}))
 	require.Equal(t, int32(1), f.tokens.Load())
+}
+
+func TestCallRetriesRateLimitWithBackoff(t *testing.T) {
+	f := newFakeLingxing(t)
+	f.handlers["/erp/test"] = func(r *http.Request, body map[string]any) string {
+		if f.count("/erp/test").Load() < 3 {
+			return `{"code":3001008,"msg":"too many requests"}`
+		}
+		return `{"code":0,"data":[]}`
+	}
+	c := f.client("")
+	var waits []time.Duration
+	c.sleep = func(ctx context.Context, d time.Duration) error {
+		waits = append(waits, d)
+		return nil
+	}
+	require.NoError(t, c.call(context.Background(), "erp/test", "lingxing test", map[string]any{}, &envelope{}))
+	require.Equal(t, []time.Duration{time.Second, 2 * time.Second}, waits)
 }

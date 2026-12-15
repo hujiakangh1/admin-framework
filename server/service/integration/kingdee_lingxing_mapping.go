@@ -112,31 +112,42 @@ func (s *KingdeeLingxingMappingService) UpsertWarehouseMapping(kingdeeCode, king
 	return s.db.Save(&entity).Error
 }
 
+// UpsertMaterialMapping records a pushed material in both directions:
+// Kingdee code → Lingxing SKU for material sync, and Lingxing SKU → Kingdee
+// code, which sales-order sync looks up for order lines.
 func (s *KingdeeLingxingMappingService) UpsertMaterialMapping(kingdeeCode, kingdeeName, lingxingCode, lingxingName, profileID string) error {
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		if err := upsertMapping(tx, integrationModel.MappingTypeMaterial, integrationModel.SystemTypeKingdee, kingdeeCode, kingdeeName, integrationModel.SystemTypeLingxing, lingxingCode, lingxingName, profileID); err != nil {
+			return err
+		}
+		return upsertMapping(tx, integrationModel.MappingTypeMaterial, integrationModel.SystemTypeLingxing, lingxingCode, lingxingName, integrationModel.SystemTypeKingdee, kingdeeCode, kingdeeName, profileID)
+	})
+}
+
+func upsertMapping(db *gorm.DB, mappingType, sourceSystem, sourceCode, sourceName, targetSystem, targetCode, targetName, profileID string) error {
 	var entity integrationModel.KingdeeLingxingMapping
-	err := s.db.Where("mapping_type = ? AND source_system = ? AND source_code = ? AND target_system = ? AND profile_id = ?",
-		integrationModel.MappingTypeMaterial, integrationModel.SystemTypeKingdee, kingdeeCode, integrationModel.SystemTypeLingxing, profileID).First(&entity).Error
+	err := db.Where("mapping_type = ? AND source_system = ? AND source_code = ? AND target_system = ? AND profile_id = ?",
+		mappingType, sourceSystem, sourceCode, targetSystem, profileID).First(&entity).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		entity = integrationModel.KingdeeLingxingMapping{
-			MappingType:  integrationModel.MappingTypeMaterial,
-			SourceSystem: integrationModel.SystemTypeKingdee,
-			SourceCode:   kingdeeCode,
-			SourceName:   kingdeeName,
-			TargetSystem: integrationModel.SystemTypeLingxing,
-			TargetCode:   lingxingCode,
-			TargetName:   lingxingName,
+			MappingType:  mappingType,
+			SourceSystem: sourceSystem,
+			SourceCode:   sourceCode,
+			SourceName:   sourceName,
+			TargetSystem: targetSystem,
+			TargetCode:   targetCode,
+			TargetName:   targetName,
 			ProfileID:    profileID,
 			IsActive:     true,
 		}
-		return s.db.Create(&entity).Error
+		return db.Create(&entity).Error
 	}
 	if err != nil {
 		return err
 	}
-
-	entity.SourceName = kingdeeName
-	entity.TargetCode = lingxingCode
-	entity.TargetName = lingxingName
+	entity.SourceName = sourceName
+	entity.TargetCode = targetCode
+	entity.TargetName = targetName
 	entity.IsActive = true
-	return s.db.Save(&entity).Error
+	return db.Save(&entity).Error
 }

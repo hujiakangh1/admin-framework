@@ -91,8 +91,12 @@ type callEnvelope struct {
 	Msg  string      `json:"msg"`
 }
 
+// rateLimitBackoff bounds retries of a rate-limited request.
+var rateLimitBackoff = []time.Duration{time.Second, 2 * time.Second, 4 * time.Second}
+
 // call sends one signed business request and decodes the whole response
-// into out. An expired token is refreshed once and the request retried once.
+// into out. An expired token is refreshed once and the request retried once;
+// a rate-limited request is retried a bounded number of times with backoff.
 func (c *HTTPClient) call(ctx context.Context, endpoint, operation string, body map[string]any, out any) error {
 	if c.accessToken == "" {
 		if err := c.fetchToken(ctx); err != nil {
@@ -111,11 +115,23 @@ func (c *HTTPClient) call(ctx context.Context, endpoint, operation string, body 
 			return err
 		}
 	}
+	for attempt := 0; isRateLimited(code) && attempt < len(rateLimitBackoff); attempt++ {
+		sleep := c.sleep
+		if sleep == nil {
+			sleep = sleepContext
+		}
+		if err := sleep(ctx, rateLimitBackoff[attempt]); err != nil {
+			return fmt.Errorf("request_canceled: %s canceled", operation)
+		}
+		if data, code, msg, err = c.send(ctx, endpoint, operation, body); err != nil {
+			return err
+		}
+	}
 	switch {
 	case code == 0 || code == 200:
 	case code == codeTokenExpired:
 		return fmt.Errorf("auth_failed: lingxing %s rejected an expired access token after refresh", operation)
-	case code == codeRateLimited || code == codeRateLimitedV2:
+	case isRateLimited(code):
 		return fmt.Errorf("rate_limited: %s was rate limited; it will be retried later", operation)
 	default:
 		return fmt.Errorf("remote_error: %s rejected (code %d): %s", operation, code, transport.Truncate(msg, 200))
@@ -124,6 +140,10 @@ func (c *HTTPClient) call(ctx context.Context, endpoint, operation string, body 
 		return fmt.Errorf("invalid_response: %s returned an unexpected response", operation)
 	}
 	return nil
+}
+
+func isRateLimited(code int64) bool {
+	return code == codeRateLimited || code == codeRateLimitedV2
 }
 
 func (c *HTTPClient) send(ctx context.Context, endpoint, operation string, body map[string]any) ([]byte, int64, string, error) {

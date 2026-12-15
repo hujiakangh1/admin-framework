@@ -11,10 +11,13 @@ import (
 )
 
 const (
-	orderPageSize    = 1000
 	orderDetailBatch = 200
 	orderWindow      = 7 * 24 * time.Hour
 )
+
+// orderPageSize is the Lingxing page length (its maximum); a variable so
+// tests can page small data sets.
+var orderPageSize = 1000
 
 // flexFloat accepts Lingxing numbers sent as JSON numbers, numeric strings,
 // empty strings or null.
@@ -109,15 +112,20 @@ func (c *HTTPClient) ListShippedOrCompletedSalesOrders(ctx context.Context, upda
 	return orders, nil
 }
 
+// listOrderWindow pages one window by modify time: after each full page the
+// next request starts at the last row's modify time. Offset paging alone would
+// skip rows when an order on an earlier page is modified meanwhile and leaves
+// the window. Offsets are used only while a full page shares one modify time.
+// Rows seen twice are dropped by the caller.
 func (c *HTTPClient) listOrderWindow(ctx context.Context, from, to time.Time) ([]amazonOrder, error) {
 	var all []amazonOrder
-	for offset := 0; ; {
+	cursor, offset := from, 0
+	for {
 		var resp struct {
-			Total int           `json:"total"`
-			Data  []amazonOrder `json:"data"`
+			Data []amazonOrder `json:"data"`
 		}
 		body := map[string]any{
-			"start_date":             from.In(transport.ChinaTime).Format(transport.TimeLayout),
+			"start_date":             cursor.In(transport.ChinaTime).Format(transport.TimeLayout),
 			"end_date":               to.In(transport.ChinaTime).Format(transport.TimeLayout),
 			"date_type":              2,
 			"sort_desc_by_date_type": 2,
@@ -129,9 +137,14 @@ func (c *HTTPClient) listOrderWindow(ctx context.Context, from, to time.Time) ([
 			return nil, err
 		}
 		all = append(all, resp.Data...)
-		offset += len(resp.Data)
-		if len(resp.Data) == 0 || offset >= resp.Total {
+		if len(resp.Data) < orderPageSize {
 			return all, nil
+		}
+		last, err := transport.ParseChinaTime(resp.Data[len(resp.Data)-1].GmtModified)
+		if err == nil && last.Truncate(time.Second).After(cursor) {
+			cursor, offset = last, 0
+		} else {
+			offset += len(resp.Data)
 		}
 	}
 }
@@ -189,6 +202,10 @@ func (c *HTTPClient) fillOrderDetails(ctx context.Context, orders []SalesOrder) 
 		for i := start; i < end; i++ {
 			detail, ok := details[orders[i].OrderNo]
 			if !ok || len(detail.Items) == 0 {
+				// Without the detail there is no price; leave no lines so the
+				// record fails and is retried instead of saving a zero-price
+				// Kingdee order.
+				orders[i].Lines = nil
 				continue
 			}
 			lines := make([]SalesOrderLine, 0, len(detail.Items))
@@ -197,7 +214,11 @@ func (c *HTTPClient) fillOrderDetails(ctx context.Context, orders []SalesOrder) 
 				if quantity == 0 {
 					quantity = float64(item.QuantityOrdered)
 				}
-				lines = append(lines, SalesOrderLine{SKU: item.SKU, WarehouseCode: orders[i].StoreName, Quantity: quantity, UnitPrice: float64(item.UnitPrice), Amount: float64(item.ItemPrice)})
+				unitPrice, amount := float64(item.UnitPrice), float64(item.ItemPrice)
+				if unitPrice == 0 && amount > 0 && quantity > 0 {
+					unitPrice = amount / quantity
+				}
+				lines = append(lines, SalesOrderLine{SKU: item.SKU, WarehouseCode: orders[i].StoreName, Quantity: quantity, UnitPrice: unitPrice, Amount: amount})
 			}
 			orders[i].Lines = lines
 		}

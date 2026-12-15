@@ -31,26 +31,21 @@ func emptyDetail(r *http.Request, body map[string]any) string {
 	return `{"code":0,"data":[]}`
 }
 
-func TestListOrdersPagesAndMapsFields(t *testing.T) {
+func TestListOrdersSendsFiltersAndMapsFields(t *testing.T) {
 	f := newFakeLingxing(t)
-	var offsets []float64
 	f.handlers[ordersPath] = func(r *http.Request, body map[string]any) string {
 		require.Equal(t, float64(1000), body["length"])
+		require.Equal(t, float64(0), body["offset"])
 		require.Equal(t, float64(2), body["date_type"])
 		require.Equal(t, float64(2), body["sort_desc_by_date_type"])
 		require.Equal(t, []any{"Shipped"}, body["order_status"])
-		offsets = append(offsets, body["offset"].(float64))
-		if body["offset"].(float64) == 0 {
-			return ordersPage(3, listOrder("A1", ""), listOrder("A2", ""))
-		}
-		return ordersPage(3, listOrder("A3", ""))
+		return ordersPage(3, listOrder("A1", ""), listOrder("A2", ""), listOrder("A3", ""))
 	}
 	f.handlers[detailPath] = emptyDetail
 	start := time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)
 	end := time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC)
 	orders, err := f.client("").ListShippedOrCompletedSalesOrders(context.Background(), nil, &start, &end)
 	require.NoError(t, err)
-	require.Equal(t, []float64{0, 2}, offsets)
 	require.Len(t, orders, 3)
 	o := orders[0]
 	require.Equal(t, "A1", o.OrderNo)
@@ -63,7 +58,9 @@ func TestListOrdersPagesAndMapsFields(t *testing.T) {
 	require.Equal(t, "USD", o.CurrencyCode)
 	require.Equal(t, "Amazon.com", o.PlatformName)
 	require.Equal(t, "AFN", o.Remark)
-	require.Equal(t, []SalesOrderLine{{SKU: "LSKU-1", WarehouseCode: "Store-A", Quantity: 2}}, o.Lines)
+	// The list lines are kept only when a detail exists; with no detail the
+	// order carries no lines (see TestListOrdersDropsLinesWhenDetailMissing).
+	require.Empty(t, o.Lines)
 }
 
 func TestListOrdersFillsPricesFromDetail(t *testing.T) {
@@ -189,3 +186,68 @@ func TestListOrdersRejectsBadUpdateTime(t *testing.T) {
 }
 
 func chinaForTest() *time.Location { return time.FixedZone("CST", 8*3600) }
+
+func TestListOrdersDropsLinesWhenDetailMissing(t *testing.T) {
+	f := newFakeLingxing(t)
+	f.handlers[ordersPath] = func(r *http.Request, body map[string]any) string {
+		return ordersPage(2, listOrder("A1", ""), listOrder("A2", ""))
+	}
+	f.handlers[detailPath] = func(r *http.Request, body map[string]any) string {
+		return `{"code":0,"data":[{"amazon_order_id":"A1","item_list":[{"sku":"LSKU-1","quantity_ordered":1,"quantity_shipped":1,"unit_price_amount":0,"item_price_amount":30}]}]}`
+	}
+	orders, err := f.client("").ListShippedOrCompletedSalesOrders(context.Background(), nil, nil, nil)
+	require.NoError(t, err)
+	require.Len(t, orders, 2)
+	// Unit price derived from the amount when Lingxing leaves it at 0.
+	require.Equal(t, 30.0, orders[0].Lines[0].UnitPrice)
+	// No detail: no priced lines, so the record fails upstream instead of
+	// saving a zero-price Kingdee order.
+	require.Equal(t, "A2", orders[1].OrderNo)
+	require.Empty(t, orders[1].Lines)
+}
+
+func TestListOrdersPagesByTimeSoModifiedOrdersDoNotShiftPages(t *testing.T) {
+	previous := orderPageSize
+	orderPageSize = 2
+	t.Cleanup(func() { orderPageSize = previous })
+
+	type row struct {
+		id       string
+		modified string
+	}
+	data := []row{{"A1", "2026-12-15 10:00:00"}, {"A2", "2026-12-15 10:05:00"}, {"A3", "2026-12-15 10:10:00"}, {"A4", "2026-12-15 10:15:00"}}
+	calls := 0
+	f := newFakeLingxing(t)
+	f.handlers[ordersPath] = func(r *http.Request, body map[string]any) string {
+		calls++
+		if calls == 2 {
+			// A1 is modified after the first page: it leaves the window and
+			// offset paging would shift A3 out of the second page.
+			data[0].modified = "2026-12-15 13:00:00"
+		}
+		start, end := body["start_date"].(string), body["end_date"].(string)
+		var inWindow []string
+		for _, d := range data {
+			if d.modified >= start && d.modified <= end {
+				inWindow = append(inWindow, strings.Replace(listOrder(d.id, ""), "2026-12-15 11:00:00", d.modified, 1))
+			}
+		}
+		offset := int(body["offset"].(float64))
+		pageEnd := offset + orderPageSize
+		if offset > len(inWindow) {
+			offset = len(inWindow)
+		}
+		if pageEnd > len(inWindow) {
+			pageEnd = len(inWindow)
+		}
+		return ordersPage(len(inWindow), inWindow[offset:pageEnd]...)
+	}
+	f.handlers[detailPath] = emptyDetail
+	orders, err := f.client("").ListShippedOrCompletedSalesOrders(context.Background(), nil, nil, nil)
+	require.NoError(t, err)
+	var ids []string
+	for _, o := range orders {
+		ids = append(ids, o.OrderNo)
+	}
+	require.ElementsMatch(t, []string{"A1", "A2", "A3", "A4"}, ids)
+}

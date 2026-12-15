@@ -165,6 +165,7 @@
 ## 8. 留给联调复核
 
 - 金蝶字段标识：`FSOStockId`、`FBARCODE`、`FGROSSWEIGHT`、`FVOLUME`、`FStockProperty` 取值、`FErpClsID` 取值。
+- 领星 `sign` 的 URL 编码次数（当前一次；参考 SDK 可能两次），用含 `+` 的签名实测。
 - 领星：`orderDetail` 字段名、`product/set` 的分类/品牌按名称是否自动创建、`length` 上限、日期范围上限。
 - 重量单位：领星 `cg_product_gross_weight` 为克，金蝶毛重单位按账套设置（常见为千克）；默认按千克 ×1000 换算，联调确认。
 - 真实环境需开通领星出口 IP 白名单，并在本会话网络或部署环境放行两边域名。

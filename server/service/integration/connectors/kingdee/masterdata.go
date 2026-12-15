@@ -15,6 +15,8 @@ const (
 	materialFilter = "FForbidStatus='A' AND FDocumentStatus='C' AND FIsSale='1' AND FErpClsID IN ('1','2')"
 )
 
+// Paging orders by modify time plus the primary key, so rows sharing a
+// modify time cannot move across page boundaries.
 func (c *HTTPClient) masterDataFilter(base string, updatedAfter *time.Time) (string, error) {
 	options, err := c.options()
 	if err != nil {
@@ -32,7 +34,7 @@ func (c *HTTPClient) ListEnabledOrdinaryWarehouses(ctx context.Context, updatedA
 	if err != nil {
 		return nil, err
 	}
-	rows, err := c.queryAll(ctx, billQuery{FormID: "BD_STOCK", FieldKeys: warehouseFields, FilterString: filter, OrderString: "FModifyDate ASC"}, "kingdee warehouse query")
+	rows, err := c.queryAll(ctx, billQuery{FormID: "BD_STOCK", FieldKeys: warehouseFields, FilterString: filter, OrderString: "FModifyDate ASC,FStockId ASC"}, "kingdee warehouse query")
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +63,7 @@ func (c *HTTPClient) ListSellableOrdinaryMaterials(ctx context.Context, updatedA
 	if err != nil {
 		return nil, err
 	}
-	rows, err := c.queryAll(ctx, billQuery{FormID: "BD_MATERIAL", FieldKeys: materialFields, FilterString: filter, OrderString: "FModifyDate ASC"}, "kingdee material query")
+	rows, err := c.queryAll(ctx, billQuery{FormID: "BD_MATERIAL", FieldKeys: materialFields, FilterString: filter, OrderString: "FModifyDate ASC,FMaterialId ASC"}, "kingdee material query")
 	if err != nil {
 		return nil, err
 	}
