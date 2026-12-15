@@ -2,7 +2,6 @@ package kingdee
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"time"
 
@@ -33,12 +32,4 @@ func NewHTTPClient(config integrationModel.KingdeeLingxingConfig, httpClient *ht
 
 func (c *HTTPClient) TestConnection(ctx context.Context) error {
 	return c.login(ctx)
-}
-
-func (c *HTTPClient) FindSalesOrderByExternalNo(ctx context.Context, externalNo string) (*SalesOrderResult, error) {
-	return nil, fmt.Errorf("%w: kingdee sales order lookup API is not implemented", transport.ErrNotImplemented)
-}
-
-func (c *HTTPClient) CreateSalesOrder(ctx context.Context, payload SalesOrderPayload) (SalesOrderResult, error) {
-	return SalesOrderResult{}, fmt.Errorf("%w: kingdee sales order create API is not implemented", transport.ErrNotImplemented)
 }
