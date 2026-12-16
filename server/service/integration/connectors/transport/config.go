@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/url"
+	"regexp"
 	"strings"
 )
 
@@ -15,19 +16,47 @@ type Credentials struct {
 	AppSecret string
 }
 
+// AuthOptions holds a connection's extraConfigJson: authentication options
+// plus the business defaults the connectors need.
 type AuthOptions struct {
-	AuthMode string `json:"authMode,omitempty"`
-	LCID     int    `json:"lcid,omitempty"`
+	AuthMode             string   `json:"authMode,omitempty"`
+	LCID                 int      `json:"lcid,omitempty"`
+	ExternalOrderNoField string   `json:"externalOrderNoField,omitempty"`
+	SalesOrderBillType   string   `json:"salesOrderBillType,omitempty"`
+	SalerNumber          string   `json:"salerNumber,omitempty"`
+	SaleDeptNumber       string   `json:"saleDeptNumber,omitempty"`
+	TaxRate              *float64 `json:"taxRate,omitempty"`
+	UseOrgNumber         string   `json:"useOrgNumber,omitempty"`
+	InitialLookbackHours int      `json:"initialLookbackHours,omitempty"`
 }
 
-func rejectUnsupportedOptionCasing(raw string) error {
+// EffectiveTaxRate is the configured sales-order line tax rate, 0 when unset.
+func (o AuthOptions) EffectiveTaxRate() float64 {
+	if o.TaxRate == nil {
+		return 0
+	}
+	return *o.TaxRate
+}
+
+var optionFields = map[string]map[string]bool{
+	"kingdee":  {"authMode": true, "lcid": true, "externalOrderNoField": true, "salesOrderBillType": true, "salerNumber": true, "saleDeptNumber": true, "taxRate": true, "useOrgNumber": true},
+	"lingxing": {"initialLookbackHours": true},
+}
+
+var fieldKeyPattern = regexp.MustCompile(`^F[A-Za-z0-9_]{1,63}$`)
+
+func rejectUnsupportedOptionCasing(systemType, raw string) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(raw), &fields); err != nil {
 		return errors.New("extraConfigJson contains invalid or unsupported authentication options")
 	}
+	allowed := optionFields[systemType]
 	for field := range fields {
-		if field != "authMode" && field != "lcid" {
-			return errors.New("extraConfigJson contains invalid or unsupported authentication options")
+		if !allowed[field] {
+			if systemType == "lingxing" && (field == "authMode" || field == "lcid") {
+				return errors.New("lingxing does not support authMode or lcid options")
+			}
+			return errors.New("extraConfigJson contains invalid or unsupported options")
 		}
 	}
 	return nil
@@ -44,7 +73,7 @@ func ParseOptions(systemType, raw string) (AuthOptions, error) {
 		if err := decoder.Decode(&options); err != nil {
 			return options, errors.New("extraConfigJson contains invalid or unsupported authentication options")
 		}
-		if err := rejectUnsupportedOptionCasing(raw); err != nil {
+		if err := rejectUnsupportedOptionCasing(systemType, raw); err != nil {
 			return options, err
 		}
 		if decoder.Decode(new(any)) != io.EOF {
@@ -62,6 +91,21 @@ func ParseOptions(systemType, raw string) (AuthOptions, error) {
 	}
 	if options.LCID == 0 {
 		options.LCID = 2052
+	}
+	if options.ExternalOrderNoField != "" && !fieldKeyPattern.MatchString(options.ExternalOrderNoField) {
+		return options, errors.New("externalOrderNoField must start with F and contain only letters, digits and underscores")
+	}
+	if options.TaxRate != nil && (*options.TaxRate < 0 || *options.TaxRate > 100) {
+		return options, errors.New("taxRate must be between 0 and 100")
+	}
+	if options.InitialLookbackHours < 0 || options.InitialLookbackHours > 720 {
+		return options, errors.New("initialLookbackHours must be between 1 and 720")
+	}
+	if systemType == "kingdee" && options.SalesOrderBillType == "" {
+		options.SalesOrderBillType = "XSDD01_SYS"
+	}
+	if systemType == "lingxing" && options.InitialLookbackHours == 0 {
+		options.InitialLookbackHours = 24
 	}
 	return options, nil
 }

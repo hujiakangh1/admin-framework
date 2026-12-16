@@ -24,6 +24,15 @@ export interface ConnectionForm {
   preserveSecrets: boolean
   authMode: AuthMode
   lcid?: number
+  // Kingdee sales order and master data options.
+  externalOrderNoField: string
+  salesOrderBillType: string
+  salerNumber: string
+  saleDeptNumber: string
+  taxRate?: number
+  useOrgNumber: string
+  // Lingxing first-pull window when no cursor exists.
+  initialLookbackHours?: number
   isActive: boolean
   isDefault: boolean
   remark: string
@@ -53,23 +62,54 @@ export const emptyForm = (systemType: SystemType): ConnectionForm => ({
   preserveSecrets: false,
   authMode: systemType === 'kingdee' ? 'app' : '',
   lcid: undefined,
+  externalOrderNoField: '',
+  salesOrderBillType: '',
+  salerNumber: '',
+  saleDeptNumber: '',
+  taxRate: undefined,
+  useOrgNumber: '',
+  initialLookbackHours: undefined,
   isActive: true,
   isDefault: false,
   remark: ''
 })
 
-function parseOptions(raw: string): { authMode: AuthMode; lcid?: number } {
+type StoredOptions = Pick<
+  ConnectionForm,
+  | 'authMode'
+  | 'lcid'
+  | 'externalOrderNoField'
+  | 'salesOrderBillType'
+  | 'salerNumber'
+  | 'saleDeptNumber'
+  | 'taxRate'
+  | 'useOrgNumber'
+  | 'initialLookbackHours'
+>
+
+const text = (value: unknown) => (typeof value === 'string' ? value : '')
+const num = (value: unknown) => (typeof value === 'number' ? value : undefined)
+
+function parseOptions(raw: string): StoredOptions {
+  let parsed: Record<string, unknown> = {}
   try {
-    const parsed = raw ? JSON.parse(raw) : {}
-    return {
-      authMode:
-        parsed.authMode === 'app' || parsed.authMode === 'password'
-          ? parsed.authMode
-          : '',
-      lcid: typeof parsed.lcid === 'number' ? parsed.lcid : undefined
-    }
+    parsed = raw ? JSON.parse(raw) : {}
   } catch {
-    return { authMode: '' }
+    parsed = {}
+  }
+  return {
+    authMode:
+      parsed.authMode === 'app' || parsed.authMode === 'password'
+        ? parsed.authMode
+        : '',
+    lcid: num(parsed.lcid),
+    externalOrderNoField: text(parsed.externalOrderNoField),
+    salesOrderBillType: text(parsed.salesOrderBillType),
+    salerNumber: text(parsed.salerNumber),
+    saleDeptNumber: text(parsed.saleDeptNumber),
+    taxRate: num(parsed.taxRate),
+    useOrgNumber: text(parsed.useOrgNumber),
+    initialLookbackHours: num(parsed.initialLookbackHours)
   }
 }
 
@@ -91,8 +131,7 @@ export function formFromConfig(config: ConnectionConfig): ConnectionForm {
     savedSecrets,
     hasSavedSecrets: savedSecrets.length > 0,
     preserveSecrets: savedSecrets.length > 0,
-    authMode: options.authMode,
-    lcid: options.lcid,
+    ...options,
     isActive: config.isActive,
     isDefault: config.isDefault,
     remark: config.remark
@@ -106,11 +145,33 @@ export const mustReenterSecrets = (form: ConnectionForm) =>
   form.hasSavedSecrets &&
   normalizeUrl(form.baseUrl) !== normalizeUrl(form.originalBaseUrl)
 
+const fieldKeyPattern = /^F[A-Za-z0-9_]{1,63}$/
+
+function validateOptions(form: ConnectionForm): string | null {
+  if (form.systemType === 'kingdee') {
+    const field = form.externalOrderNoField.trim()
+    if (field && !fieldKeyPattern.test(field)) {
+      return '领星单号字段标识须以 F 开头，只含字母、数字、下划线'
+    }
+    if (form.taxRate != null && (form.taxRate < 0 || form.taxRate > 100)) {
+      return '税率须在 0 到 100 之间'
+    }
+    return null
+  }
+  const hours = form.initialLookbackHours
+  if (hours != null && (!Number.isInteger(hours) || hours < 1 || hours > 720)) {
+    return '首次回看小时数须为 1 到 720 的整数'
+  }
+  return null
+}
+
 export function validateForm(form: ConnectionForm): string | null {
   if (!form.name.trim()) return '请填写连接名称'
   if (!/^https?:\/\/[^\s]+$/i.test(form.baseUrl.trim())) {
     return '接口地址必须以 http:// 或 https:// 开头'
   }
+  const optionError = validateOptions(form)
+  if (optionError) return optionError
   if (form.preserveSecrets) {
     if (mustReenterSecrets(form)) return '修改接口地址后必须重新填写全部凭据'
     return null
@@ -126,13 +187,26 @@ export function validateForm(form: ConnectionForm): string | null {
 
 export function toPayload(form: ConnectionForm): SaveConfigPayload {
   const preserve = form.preserveSecrets && form.hasSavedSecrets
-  let extraConfigJson = '{}'
+  const options: Record<string, string | number> = {}
   if (form.systemType === 'kingdee') {
-    const options: Record<string, string | number> = {}
     if (form.authMode) options.authMode = form.authMode
     if (form.lcid) options.lcid = form.lcid
-    extraConfigJson = JSON.stringify(options)
+    const texts = {
+      externalOrderNoField: form.externalOrderNoField,
+      salesOrderBillType: form.salesOrderBillType,
+      salerNumber: form.salerNumber,
+      saleDeptNumber: form.saleDeptNumber
+    }
+    for (const [key, value] of Object.entries(texts)) {
+      if (value.trim()) options[key] = value.trim()
+    }
+    if (form.taxRate != null) options.taxRate = form.taxRate
+    if (form.useOrgNumber.trim())
+      options.useOrgNumber = form.useOrgNumber.trim()
+  } else if (form.initialLookbackHours) {
+    options.initialLookbackHours = form.initialLookbackHours
   }
+  const extraConfigJson = JSON.stringify(options)
   return {
     id: form.id,
     name: form.name.trim(),

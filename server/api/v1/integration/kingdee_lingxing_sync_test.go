@@ -71,12 +71,14 @@ func TestRunSyncRequiresDefaultConnections(t *testing.T) {
 	require.Zero(t, count)
 }
 
-func TestRunWarehouseSyncReportsNotReady(t *testing.T) {
+func TestRunWarehouseSyncRecordsConnectorFailure(t *testing.T) {
 	router, db := syncRouter(t)
+	// Seeded connections carry no credentials, so the Kingdee login fails
+	// before any network call and the run is recorded as failed.
 	seedDefaults(t, db)
 	response := requestJSON(t, router, http.MethodPost, "/sync/warehouse/run", map[string]any{"fullSync": true})
 	require.NotEqual(t, "0", string(response["code"]))
-	require.Contains(t, messageOf(t, response), "连接器未就绪")
+	require.Contains(t, messageOf(t, response), "运行日志")
 	var run struct {
 		RunID       string `json:"runId"`
 		Status      string `json:"status"`
