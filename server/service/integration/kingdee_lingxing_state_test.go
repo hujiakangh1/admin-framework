@@ -307,3 +307,31 @@ func TestAdvanceCursorCreatesAndDoesNotMoveBackwards(t *testing.T) {
 	require.NotNil(t, cursor.LastSuccessAt)
 	require.Equal(t, thirdSuccessAt, *cursor.LastSuccessAt)
 }
+
+// Callers pass local time (UTC+8 on the production Jenkins host). Retry times
+// must be stored in UTC so they compare correctly with MarkRecordProcessing's
+// UTC clock, including on SQLite where timestamps are compared as text.
+func TestRetryTimesAreStoredInUTCRegardlessOfCallerZone(t *testing.T) {
+	db := newIntegrationTestDB(t)
+	migrateIntegrationModels(t, db)
+	svc := NewKingdeeLingxingStateService(db)
+	utc8 := time.FixedZone("UTC+8", 8*60*60)
+	record, _, err := svc.GetOrCreateRecord(GetOrCreateRecordInput{SyncType: integrationModel.SyncTypeWarehouseKingdeeToLingxing, SourceSystem: integrationModel.SystemTypeKingdee, SourceBizNo: "WH-TZ", TargetSystem: integrationModel.SystemTypeLingxing, TargetBizType: integrationModel.TargetBizTypeWarehouse})
+	require.NoError(t, err)
+
+	failedAt := time.Now().Add(-time.Hour).In(utc8)
+	require.NoError(t, svc.MarkRecordFailed(record.ID, integrationModel.ErrorCodeNetworkError, "timeout", "{}", failedAt))
+	var stored integrationModel.KingdeeLingxingRecord
+	require.NoError(t, db.First(&stored, record.ID).Error)
+	require.Equal(t, time.UTC, stored.NextRetryAt.Location())
+	require.True(t, stored.NextRetryAt.Equal(failedAt.Add(5*time.Minute)))
+
+	due, err := svc.ListDueRetryRecords(time.Now().In(utc8), 10)
+	require.NoError(t, err)
+	require.Len(t, due, 1)
+
+	affected, err := svc.MarkRecordsDue([]uint{record.ID}, time.Now().In(utc8))
+	require.NoError(t, err)
+	require.EqualValues(t, 1, affected)
+	require.NoError(t, svc.MarkRecordProcessing(record.ID, "run-tz"))
+}
