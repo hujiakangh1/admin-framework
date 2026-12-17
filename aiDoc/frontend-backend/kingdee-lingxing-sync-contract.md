@@ -107,6 +107,6 @@ Automatic plan `lastStatus`:
 ## Frontend
 
 - API client: `web/src/api/integration.ts`; types: `web/src/types/integration.ts`; code labels: `web/src/view/integration/labels.ts` (unknown codes are shown as-is).
-- Pages: `view/integration/connections/index.vue` (连接配置), `view/integration/mappings/index.vue` (基础资料映射), `view/integration/sync/index.vue` (同步中心, with `AutoSyncPanel.vue` for automatic plans; enabling sales orders asks for confirmation, rules in `autoSync.ts`).
+- Pages: `view/integration/connections/index.vue` (连接配置), `view/integration/mappings/index.vue` (基础资料映射), `view/integration/sync/index.vue` (同步中心, with `AutoSyncPanel.vue` for automatic plans; enabling the sales order or retry plan asks for confirmation (retrying sales orders reruns the whole pull and can create new Kingdee orders), rules in `autoSync.ts`).
 - Connection edits default to `preserveSecrets: true` when the record holds credentials; changing `baseUrl` forces re-entry of all saved credentials (`connectionForm.ts`).
 - Routes are under JWT/Casbin. Fresh installs seed APIs, menus and authority 888 policies; existing deployments run `go run ./cmd/integration-provision --provision --authority=888 --apply` from `server/` and restart the API.

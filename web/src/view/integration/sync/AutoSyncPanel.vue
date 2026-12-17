@@ -11,8 +11,9 @@
   } from '../labels'
   import {
     logFilterFor,
+    confirmFor,
     needsConfirm,
-    salesOrderConfirm,
+    startAutoRefresh,
     type LogFilter
   } from './autoSync'
 
@@ -26,16 +27,20 @@
   const intervals = ref<number[]>([])
   const loading = ref(false)
   const saving = ref<string>()
-  let timer: ReturnType<typeof setInterval> | undefined
+  let stopRefresh: (() => void) | undefined
 
+  // Resolves false when the list could not be loaded; the request layer has
+  // already shown the error.
   async function load() {
     loading.value = schedules.value.length === 0
     try {
       const response = await getScheduleList()
-      if (response.code === 0 && response.data) {
-        schedules.value = response.data.list
-        intervals.value = response.data.intervals
-      }
+      if (response.code !== 0 || !response.data) return false
+      schedules.value = response.data.list
+      intervals.value = response.data.intervals
+      return true
+    } catch {
+      return false
     } finally {
       loading.value = false
     }
@@ -49,10 +54,8 @@
         enabled,
         intervalMinutes: interval
       })
-      if (response.code !== 0 || !response.data) {
-        ElMessage.error(response.msg || '保存自动同步计划失败')
-        return false
-      }
+      // A non-zero code was already shown by the request layer.
+      if (response.code !== 0 || !response.data) return false
       Object.assign(row, response.data)
       ElMessage.success(enabled ? '已开启自动同步' : '已关闭自动同步')
       return true
@@ -67,16 +70,15 @@
   async function beforeToggle(row: Schedule) {
     const enabling = !row.enabled
     if (needsConfirm(row.scheduleType, enabling)) {
+      const confirm = confirmFor(
+        row.scheduleType as 'sales_order_lingxing_to_kingdee' | 'retry'
+      )
       try {
-        await ElMessageBox.confirm(
-          salesOrderConfirm.message,
-          salesOrderConfirm.title,
-          {
-            type: 'warning',
-            confirmButtonText: '开启',
-            cancelButtonText: '取消'
-          }
-        )
+        await ElMessageBox.confirm(confirm.message, confirm.title, {
+          type: 'warning',
+          confirmButtonText: '开启',
+          cancelButtonText: '取消'
+        })
       } catch {
         return false
       }
@@ -94,11 +96,12 @@
     }
   }
 
-  onMounted(() => {
-    void load()
-    timer = setInterval(load, REFRESH_MS)
+  onMounted(async () => {
+    // Refresh only after a successful first load, so a missing permission
+    // shows one error instead of one every minute.
+    if (await load()) stopRefresh = startAutoRefresh(load, REFRESH_MS)
   })
-  onBeforeUnmount(() => clearInterval(timer))
+  onBeforeUnmount(() => stopRefresh?.())
 
   defineExpose({ load })
 </script>
