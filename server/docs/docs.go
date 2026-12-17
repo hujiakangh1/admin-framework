@@ -2837,7 +2837,7 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "OK",
+                        "description": "syncAllRunning 为 true 表示全部同步仍在进行",
                         "schema": {
                             "allOf": [
                                 {
@@ -2849,7 +2849,7 @@ const docTemplate = `{
                                         "data": {
                                             "allOf": [
                                                 {
-                                                    "$ref": "#/definitions/response.PageResult"
+                                                    "$ref": "#/definitions/response.AdminProjectListResult"
                                                 },
                                                 {
                                                     "type": "object",
@@ -13190,6 +13190,24 @@ const docTemplate = `{
                 },
                 "url": {
                     "type": "string"
+                }
+            }
+        },
+        "response.AdminProjectListResult": {
+            "type": "object",
+            "properties": {
+                "list": {},
+                "page": {
+                    "type": "integer"
+                },
+                "pageSize": {
+                    "type": "integer"
+                },
+                "syncAllRunning": {
+                    "type": "boolean"
+                },
+                "total": {
+                    "type": "integer"
                 }
             }
         },

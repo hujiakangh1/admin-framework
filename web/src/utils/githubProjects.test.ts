@@ -3,6 +3,7 @@ import {
   formatCount,
   formatUpdatedDate,
   isLikelyRepositoryUrl,
+  summarizeSyncAll,
   syncStatusLabel
 } from './githubProjects'
 
@@ -73,5 +74,26 @@ describe('syncStatusLabel', () => {
       '同步失败：GitHub 拒绝访问'
     )
     expect(syncStatusLabel('failed', 'bad_response')).toBe('同步失败：响应异常')
+  })
+})
+
+describe('summarizeSyncAll', () => {
+  it('reports success when every project synced', () => {
+    expect(
+      summarizeSyncAll([{ syncStatus: 'ok' }, { syncStatus: 'ok' }])
+    ).toEqual({ type: 'success', message: '全部同步完成：2 个成功' })
+  })
+
+  it('counts every other status as a failure', () => {
+    expect(
+      summarizeSyncAll([
+        { syncStatus: 'ok' },
+        { syncStatus: 'failed' },
+        { syncStatus: 'not_found' }
+      ])
+    ).toEqual({
+      type: 'warning',
+      message: '全部同步完成：1 个成功，2 个失败'
+    })
   })
 })

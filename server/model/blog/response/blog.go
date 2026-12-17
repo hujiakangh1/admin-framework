@@ -4,6 +4,7 @@ import (
 	"time"
 
 	blog "github.com/flipped-aurora/gin-vue-admin/server/model/blog"
+	commonRes "github.com/flipped-aurora/gin-vue-admin/server/model/common/response"
 )
 
 type PublicArticleSummary struct {
@@ -121,6 +122,13 @@ type AdminGitHubProject struct {
 	LastAttemptAt     *time.Time `json:"lastAttemptAt"`
 	CreatedAt         time.Time  `json:"createdAt"`
 	UpdatedAt         time.Time  `json:"updatedAt"`
+}
+
+// AdminProjectListResult is the admin project page plus whether a sync-all is
+// still running, so the admin page can tell when it has finished.
+type AdminProjectListResult struct {
+	commonRes.PageResult
+	SyncAllRunning bool `json:"syncAllRunning"`
 }
 
 type SyncAllResult struct {

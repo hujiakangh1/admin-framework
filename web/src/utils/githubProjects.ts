@@ -69,3 +69,21 @@ export function syncStatusLabel(status: string, error: string): string {
   if (status === 'not_found') return '未找到仓库'
   return `同步失败：${syncErrors[error] || '未知原因'}`
 }
+
+export interface SyncAllSummary {
+  type: 'success' | 'warning'
+  message: string
+}
+
+// Summarize the projects after a sync-all finishes; anything not "ok" failed.
+export function summarizeSyncAll(
+  rows: ReadonlyArray<{ syncStatus: string }>
+): SyncAllSummary {
+  const ok = rows.filter((row) => row.syncStatus === 'ok').length
+  const failed = rows.length - ok
+  if (!failed) return { type: 'success', message: `全部同步完成：${ok} 个成功` }
+  return {
+    type: 'warning',
+    message: `全部同步完成：${ok} 个成功，${failed} 个失败`
+  }
+}

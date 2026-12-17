@@ -146,6 +146,9 @@ export interface AdminGitHubProject extends PublicGitHubProject {
   createdAt: string
   updatedAt: string
 }
+export type AdminProjectListResult = PageResult<AdminGitHubProject> & {
+  syncAllRunning: boolean
+}
 export interface SaveGitHubProjectPayload {
   repositoryUrl: string
   customDescription: string

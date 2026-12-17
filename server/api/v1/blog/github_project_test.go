@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	v1 "github.com/flipped-aurora/gin-vue-admin/server/api/v1"
 	blogModel "github.com/flipped-aurora/gin-vue-admin/server/model/blog"
@@ -129,4 +130,56 @@ func TestCreateProjectSyncSurvivesCancelledRequest(t *testing.T) {
 	require.Equal(t, blogModel.SyncStatusOK, project.SyncStatus)
 	require.Equal(t, 3, project.Stars)
 	require.NotNil(t, project.SyncedAt)
+}
+
+// blockingGitHubClient holds every fetch until release is closed, so a test can
+// observe the admin list while a sync-all is still running.
+type blockingGitHubClient struct{ release chan struct{} }
+
+func (c blockingGitHubClient) FetchRepository(ctx context.Context, _ blogService.RepositoryRef) (blogService.GitHubRepoInfo, error) {
+	select {
+	case <-c.release:
+	case <-ctx.Done():
+	}
+	return blogService.GitHubRepoInfo{}, &blogService.GitHubFetchError{Code: blogModel.SyncErrorNetwork}
+}
+
+func syncAllRunning(t *testing.T, raw map[string]json.RawMessage) bool {
+	t.Helper()
+	var data struct {
+		SyncAllRunning *bool `json:"syncAllRunning"`
+	}
+	require.NoError(t, json.Unmarshal(raw["data"], &data))
+	require.NotNil(t, data.SyncAllRunning, "admin list must report syncAllRunning")
+	return *data.SyncAllRunning
+}
+
+func TestAdminProjectListReportsSyncAllRunning(t *testing.T) {
+	engine, db := publicBlogRouter(t)
+	require.NoError(t, db.Create(&blogModel.GitHubProject{Owner: "octo", Repo: "demo", FullNameKey: "octo/demo"}).Error)
+	release := make(chan struct{})
+	api := &v1.ApiGroupApp.BlogApiGroup.GitHubProjectApi
+	previous := api.NewSyncer
+	syncer := blogService.NewGitHubProjectSyncer(db, blockingGitHubClient{release: release})
+	api.NewSyncer = func() *blogService.GitHubProjectSyncer { return syncer }
+	t.Cleanup(func() { api.NewSyncer = previous })
+
+	require.False(t, syncAllRunning(t, requestJSON(t, engine, http.MethodGet, "/blog/projects?page=1&pageSize=100", nil)))
+
+	code, _ := decodeResponse(t, requestJSON(t, engine, http.MethodPost, "/blog/projects/sync", nil))
+	require.Equal(t, 0, code)
+	raw := requestJSON(t, engine, http.MethodGet, "/blog/projects?page=1&pageSize=100", nil)
+	require.True(t, syncAllRunning(t, raw))
+	var page struct {
+		List  []json.RawMessage `json:"list"`
+		Total int64             `json:"total"`
+	}
+	require.NoError(t, json.Unmarshal(raw["data"], &page))
+	require.Len(t, page.List, 1, "list fields stay at the top level of data")
+	require.EqualValues(t, 1, page.Total)
+
+	close(release)
+	require.Eventually(t, func() bool {
+		return !syncAllRunning(t, requestJSON(t, engine, http.MethodGet, "/blog/projects?page=1&pageSize=100", nil))
+	}, 2*time.Second, 10*time.Millisecond)
 }

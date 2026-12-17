@@ -34,7 +34,7 @@ func (a *GitHubProjectApi) syncer() *blogService.GitHubProjectSyncer {
 // @Produce json
 // @Param page query int false "页码"
 // @Param pageSize query int false "每页数量"
-// @Success 200 {object} commonRes.Response{data=commonRes.PageResult{list=[]blogRes.AdminGitHubProject}}
+// @Success 200 {object} commonRes.Response{data=blogRes.AdminProjectListResult{list=[]blogRes.AdminGitHubProject}} "syncAllRunning 为 true 表示全部同步仍在进行"
 // @Router /blog/projects [get]
 func (a *GitHubProjectApi) ListAdmin(c *gin.Context) {
 	var req blogReq.AdminProjectListReq
@@ -47,7 +47,10 @@ func (a *GitHubProjectApi) ListAdmin(c *gin.Context) {
 		failPrivateError(err, c)
 		return
 	}
-	commonRes.OkWithDetailed(result, "获取成功", c)
+	commonRes.OkWithDetailed(blogRes.AdminProjectListResult{
+		PageResult:     result,
+		SyncAllRunning: a.syncer().SyncAllRunning(),
+	}, "获取成功", c)
 }
 
 // Create

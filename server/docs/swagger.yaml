@@ -1927,6 +1927,18 @@ definitions:
       url:
         type: string
     type: object
+  response.AdminProjectListResult:
+    properties:
+      list: {}
+      page:
+        type: integer
+      pageSize:
+        type: integer
+      syncAllRunning:
+        type: boolean
+      total:
+        type: integer
+    type: object
   response.AdminSiteProfile:
     properties:
       avatarUrl:
@@ -4495,14 +4507,14 @@ paths:
       - application/json
       responses:
         "200":
-          description: OK
+          description: syncAllRunning 为 true 表示全部同步仍在进行
           schema:
             allOf:
             - $ref: '#/definitions/response.Response'
             - properties:
                 data:
                   allOf:
-                  - $ref: '#/definitions/response.PageResult'
+                  - $ref: '#/definitions/response.AdminProjectListResult'
                   - properties:
                       list:
                         items:
