@@ -150,3 +150,21 @@ func TestRecordResultReturnsPreviousStatus(t *testing.T) {
 	require.LessOrEqual(t, len([]rune(row.LastMessage)), 255)
 	requireSameTime(t, scheduleTestNow.Add(time.Minute), row.LastRunAt)
 }
+
+// Cron fires a few milliseconds after the minute; the next run must stay on
+// the minute or the following tick finds it not yet due and runs a minute late.
+func TestClaimDueKeepsNextRunOnTheMinute(t *testing.T) {
+	svc, _ := newScheduleService(t)
+	typ := integrationModel.SyncTypeWarehouseKingdeeToLingxing
+	_, err := svc.Update(UpdateScheduleInput{ScheduleType: typ, Enabled: true, IntervalMinutes: 10}, scheduleTestNow)
+	require.NoError(t, err)
+
+	claimed, err := svc.ClaimDue(scheduleTestNow.Add(12 * time.Millisecond))
+	require.NoError(t, err)
+	require.Len(t, claimed, 1)
+	requireSameTime(t, scheduleTestNow.Add(10*time.Minute), claimed[0].NextRunAt)
+
+	claimed, err = svc.ClaimDue(scheduleTestNow.Add(10*time.Minute + 4*time.Millisecond))
+	require.NoError(t, err)
+	require.Len(t, claimed, 1)
+}

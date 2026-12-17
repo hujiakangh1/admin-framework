@@ -77,7 +77,7 @@ func (s *KingdeeLingxingScheduleService) Update(in UpdateScheduleInput, now time
 		case !row.Enabled || row.NextRunAt == nil:
 			next = &now
 		default:
-			candidate := now.Add(time.Duration(in.IntervalMinutes) * time.Minute)
+			candidate := nextRunAfter(now, in.IntervalMinutes)
 			if row.NextRunAt.Before(candidate) {
 				candidate = *row.NextRunAt
 			}
@@ -102,7 +102,7 @@ func (s *KingdeeLingxingScheduleService) ClaimDue(now time.Time) ([]integrationM
 	}
 	claimed := make([]integrationModel.KingdeeLingxingSchedule, 0, len(due))
 	for _, row := range due {
-		next := now.Add(time.Duration(row.IntervalMinutes) * time.Minute)
+		next := nextRunAfter(now, row.IntervalMinutes)
 		result := s.db.Model(&integrationModel.KingdeeLingxingSchedule{}).
 			Where("id = ? AND enabled = ? AND next_run_at = ?", row.ID, true, *row.NextRunAt).
 			Update("next_run_at", next)
@@ -135,4 +135,11 @@ func (s *KingdeeLingxingScheduleService) RecordResult(scheduleType, status, mess
 		}).Error
 	})
 	return previous, err
+}
+
+// nextRunAfter counts the interval from the start of now's minute. The cron
+// tick fires a few milliseconds after the minute, so counting from now itself
+// would leave the next run just past the following tick and start it a minute late.
+func nextRunAfter(now time.Time, intervalMinutes int) time.Time {
+	return now.Truncate(time.Minute).Add(time.Duration(intervalMinutes) * time.Minute)
 }
