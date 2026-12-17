@@ -1,5 +1,3 @@
-
-
 package integration
 
 const (
@@ -58,3 +56,34 @@ const (
 	MappingTypeCurrency     = "currency"
 	MappingTypeOrganization = "organization"
 )
+
+// ScheduleTypeRetry is the automatic plan that retries due failed records.
+const ScheduleTypeRetry = "retry"
+
+const (
+	ScheduleStatusSuccess              = "success"
+	ScheduleStatusPartial              = "partial"
+	ScheduleStatusFailed               = "failed"
+	ScheduleStatusSkippedRunning       = "skipped_running"
+	ScheduleStatusSkippedNotConfigured = "skipped_not_configured"
+	ScheduleStatusNothingToRetry       = "nothing_to_retry"
+)
+
+// ScheduleTypes lists every automatic plan in the order the sync center shows them.
+var ScheduleTypes = []string{
+	SyncTypeSalesOrderLingxingToKingdee,
+	SyncTypeWarehouseKingdeeToLingxing,
+	SyncTypeMaterialKingdeeToLingxing,
+	ScheduleTypeRetry,
+}
+
+// ScheduleIntervals are the only frequencies, in minutes, a plan may use.
+var ScheduleIntervals = []int{5, 10, 30, 60, 1440}
+
+// DefaultScheduleIntervals keeps the frequencies of the former fixed timers.
+var DefaultScheduleIntervals = map[string]int{
+	SyncTypeSalesOrderLingxingToKingdee: 10,
+	SyncTypeWarehouseKingdeeToLingxing:  30,
+	SyncTypeMaterialKingdeeToLingxing:   60,
+	ScheduleTypeRetry:                   5,
+}

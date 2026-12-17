@@ -20,6 +20,7 @@ func bizModel() error {
 		integration.KingdeeLingxingCursor{},
 		integration.KingdeeLingxingRecord{},
 		integration.KingdeeLingxingRunLog{},
+		integration.KingdeeLingxingSchedule{},
 		blog.Article{},
 		blog.CaseStudy{},
 		blog.SiteProfile{},
