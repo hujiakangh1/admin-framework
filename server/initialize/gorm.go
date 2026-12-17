@@ -86,6 +86,7 @@ func systemModels() []interface{} {
 		system.SysError{},
 		system.SysApiToken{},
 		system.SysLoginLog{},
+		system.SysUpgradeRecord{},
 
 		example.ExaFile{},
 		example.ExaCustomer{},
