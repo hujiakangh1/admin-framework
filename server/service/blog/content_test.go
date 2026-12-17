@@ -251,3 +251,41 @@ func TestContentSaveAcceptsExistingLocalMediaAndRejectsOtherImages(t *testing.T)
 	_, err = svc.NewSiteProfileService(db).Save(req.SaveSiteProfileReq{AvatarURL: media.Url, ContactChannels: []model.ContactChannel{{Kind: "qrCode", Label: "公开二维码", Value: media.Url, IsPublic: true}}})
 	require.NoError(t, err)
 }
+
+func TestContentSaveOnlyAcceptsMediaLibraryImagesInBody(t *testing.T) {
+	db := newBlogTestDB(t)
+	require.NoError(t, db.AutoMigrate(&example.ExaFileUploadAndDownload{}))
+	media := example.ExaFileUploadAndDownload{Name: "架构图", Url: "uploads/file/arch.png", IsServerUploaded: true}
+	require.NoError(t, db.Create(&media).Error)
+	articles := svc.NewArticleService(db)
+	cases := svc.NewCaseStudyService(db)
+
+	input := article("body-media")
+	input.ContentMarkdown = "## 架构\n\n![架构图](uploads/file/arch.png)\n\n```md\n![示例](https://example.test/a.png)\n```"
+	_, err := articles.Save(input)
+	require.NoError(t, err)
+
+	for i, body := range []string{
+		"![外链](https://untrusted.example.test/a.png)",
+		"![未登记](uploads/file/missing.png)",
+		"![绝对路径](/api/uploads/file/arch.png)",
+		"![svg](uploads/file/arch.svg)",
+		`<img src="uploads/file/arch.png">`,
+	} {
+		input := article(fmt.Sprintf("body-reject-%d", i))
+		input.ContentMarkdown = body
+		_, err := articles.Save(input)
+		require.Error(t, err, body)
+		require.True(t, svc.IsValidationError(err), body)
+	}
+
+	caseInput := caseStudy("case-body-media")
+	caseInput.Solution = "方案\n![架构图](uploads/file/arch.png)"
+	_, err = cases.Save(caseInput)
+	require.NoError(t, err)
+	caseInput = caseStudy("case-body-reject")
+	caseInput.ResultMetrics = "![外链](https://untrusted.example.test/a.png)"
+	_, err = cases.Save(caseInput)
+	require.Error(t, err)
+	require.Contains(t, err.Error(), "成果指标")
+}
