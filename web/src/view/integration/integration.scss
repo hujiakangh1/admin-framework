@@ -140,3 +140,27 @@
   width: 110px;
   white-space: nowrap;
 }
+
+.integration-auto {
+  margin-bottom: 16px;
+}
+
+.integration-auto__head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 8px;
+
+  h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+}
+
+.integration-auto__last {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

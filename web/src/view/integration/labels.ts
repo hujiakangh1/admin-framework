@@ -41,6 +41,30 @@ const triggerTypes: Record<string, string> = {
   retry: '重试'
 }
 
+const scheduleTypes: Record<string, string> = {
+  sales_order_lingxing_to_kingdee: '销售订单',
+  warehouse_kingdee_to_lingxing: '仓库',
+  material_kingdee_to_lingxing: '物料',
+  retry: '失败重试'
+}
+
+const scheduleStatuses: Record<string, StatusTag> = {
+  success: { label: '成功', type: 'success' },
+  partial: { label: '部分失败', type: 'warning' },
+  failed: { label: '失败', type: 'danger' },
+  skipped_running: { label: '跳过：同类同步正在运行', type: 'info' },
+  skipped_not_configured: { label: '跳过：未配置连接', type: 'warning' },
+  nothing_to_retry: { label: '无到期失败记录', type: 'info' }
+}
+
+const intervals: Record<number, string> = {
+  5: '每 5 分钟',
+  10: '每 10 分钟',
+  30: '每 30 分钟',
+  60: '每小时',
+  1440: '每天'
+}
+
 export const mappingTypeOptions = [
   { value: 'customer', label: '客户' },
   { value: 'material', label: '物料' },
@@ -81,6 +105,12 @@ export const runStatusOptions = Object.entries(runStatuses).map(
 export const systemLabel = (code: string) => systems[code] ?? code
 export const syncTypeLabel = (code: string) => syncTypes[code] ?? code
 export const triggerTypeLabel = (code: string) => triggerTypes[code] ?? code
+export const triggerTypeOptions = Object.entries(triggerTypes).map(
+  ([value, label]) => ({ value, label })
+)
+export const scheduleTypeLabel = (code: string) => scheduleTypes[code] ?? code
+export const intervalLabel = (minutes: number) =>
+  intervals[minutes] ?? `${minutes} 分钟`
 export const errorCodeLabel = (code: string) => errorCodes[code] ?? code
 export const mappingTypeLabel = (code: string) =>
   mappingTypeOptions.find((option) => option.value === code)?.label ?? code
@@ -90,6 +120,9 @@ export const syncStatusTag = (code: string): StatusTag =>
 
 export const runStatusTag = (code: string): StatusTag =>
   runStatuses[code] ?? { label: code, type: 'info' }
+
+export const scheduleStatusTag = (code: string): StatusTag =>
+  scheduleStatuses[code] ?? { label: code, type: 'info' }
 
 const pad = (value: number) => String(value).padStart(2, '0')
 

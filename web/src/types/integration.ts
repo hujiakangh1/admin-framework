@@ -153,3 +153,28 @@ export interface RetryPayload {
   recordId?: number
   runId?: string
 }
+
+export type ScheduleType = SyncType | 'retry'
+
+export interface Schedule {
+  scheduleType: ScheduleType
+  enabled: boolean
+  intervalMinutes: number
+  nextRunAt: string | null
+  lastRunAt: string | null
+  lastStatus: string
+  lastMessage: string
+  lastRunId: string
+  updatedBy: number
+}
+
+export interface ScheduleList {
+  list: Schedule[]
+  intervals: number[]
+}
+
+export interface UpdateSchedulePayload {
+  scheduleType: ScheduleType
+  enabled: boolean
+  intervalMinutes: number
+}
