@@ -226,7 +226,7 @@ func TestStartSyncAllRejectsWhileRunning(t *testing.T) {
 	<-entered
 	require.ErrorIs(t, syncer.StartSyncAll(), ErrSyncAllRunning)
 	close(release)
-	require.Eventually(t, func() bool { return !syncer.allRunning.Load() }, 2*time.Second, 10*time.Millisecond)
+	require.Eventually(t, func() bool { return !syncer.SyncAllRunning() }, 2*time.Second, 10*time.Millisecond)
 	require.Equal(t, 1, client.count("owner/a"))
 	require.Equal(t, 1, client.count("owner/b"))
 }
@@ -325,4 +325,34 @@ func TestSyncAfterSaveGivesUpWhenContextEnds(t *testing.T) {
 	defer cancel()
 	_, err := syncer.SyncAfterSave(ctx, project.ID)
 	require.ErrorIs(t, err, context.DeadlineExceeded)
+}
+
+// After the database is re-initialised GitHubProjectSyncerFor hands out a new
+// syncer; a sync-all still running on the old one must keep blocking a second
+// sync-all (and its per-project locks must still hold).
+func TestGitHubProjectSyncerForKeepsLocksAcrossDatabaseSwap(t *testing.T) {
+	oldDB := newSyncTestDB(t)
+	project := addProject(t, oldDB, "owner/repo", true)
+	entered, release := make(chan struct{}), make(chan struct{})
+	old := GitHubProjectSyncerFor(oldDB)
+	old.client = &fakeGitHubClient{
+		before: func(RepositoryRef) { close(entered); <-release },
+		result: func(RepositoryRef) (GitHubRepoInfo, error) { return okInfo(1), nil },
+	}
+	old.pause = 0
+	require.NoError(t, old.StartSyncAll())
+	<-entered
+	defer func() {
+		close(release)
+		require.Eventually(t, func() bool { return !old.SyncAllRunning() }, 2*time.Second, 10*time.Millisecond)
+	}()
+
+	newDB := newSyncTestDB(t)
+	addProject(t, newDB, "owner/repo", true)
+	current := GitHubProjectSyncerFor(newDB)
+	require.NotSame(t, old, current)
+	require.True(t, current.SyncAllRunning())
+	require.ErrorIs(t, current.StartSyncAll(), ErrSyncAllRunning)
+	_, err := current.SyncOne(context.Background(), project.ID)
+	require.EqualError(t, err, "该项目正在同步，请稍后")
 }

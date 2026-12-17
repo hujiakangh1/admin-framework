@@ -60,7 +60,7 @@
 - 仓库地址接受 `owner/repo`、`github.com/owner/repo`、`https://github.com/owner/repo`（可带末尾 `/` 或 `.git`）；按小写 `owner/repo` 查重。前端 `isLikelyRepositoryUrl` 与服务端 `ParseRepository` 规则一致，服务端为准。
 - 自定义简介最多 300 字符、单行；排序 -100000 至 100000；未公开时精选强制为 false。
 - 同步请求 `GET https://api.github.com/repos/{owner}/{repo}`（未认证，不保存令牌），10 秒超时，1 MiB 响应上限。`syncStatus`：`pending | ok | not_found | failed`；`syncError`：`rate_limited | forbidden | network | bad_response`。429，或带 `X-RateLimit-Remaining: 0` / `Retry-After` 的 403 记为 `rate_limited`；其他 403（如仓库被 GitHub 封禁）记为 `forbidden`。失败保留上次成功数据，`syncedAt` 仅记录成功时间，`lastAttemptAt` 记录每次尝试。
-- 定时任务 `BlogGitHubProjectSync` 每 6 小时串行同步全部项目，间隔 1 秒；与后台「全部同步」共用一把锁。
+- 定时任务 `BlogGitHubProjectSync` 每 6 小时串行同步全部项目，间隔 1 秒；与后台「全部同步」共用一把锁；数据库重新初始化后新建的同步器沿用旧同步器的锁，仍在进行的同步继续阻止重复的全部同步和同一项目的并发同步。
 - 后台点「全部同步」后，前端每 3 秒静默刷新列表，`syncAllRunning` 变为 `false` 时提示「全部同步完成：N 个成功，M 个失败」（非 `ok` 状态都算失败）；轮询最长 15 分钟，离开页面即停止。打开页面时若定时任务正在同步，也会轮询刷新，但不弹结果提示。
 - 公开条件：`isPublic` 且 `syncStatus != not_found` 且曾成功同步。排序 `sort_order ASC, stars DESC, id ASC`。`description` 取自定义简介，否则取 GitHub 简介；`homepageUrl` 仅保留 HTTPS。
 - 前端：公开页 `/projects`（`PublicProjects`），首页「开源项目」最多 3 个精选、无数据或失败时隐藏；后台菜单「个人品牌站 → 开源项目」（`view/blog/projects/index.vue`，`blogProject`）。
