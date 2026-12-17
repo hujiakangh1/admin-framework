@@ -128,7 +128,7 @@ func (s *KingdeeLingxingStateService) MarkRecordFailed(id uint, errorCode, error
 		}
 
 		retryCount := record.RetryCount + 1
-		nextRetryAt := NextRetryAt(now, retryCount)
+		nextRetryAt := NextRetryAt(now.UTC(), retryCount)
 		result := tx.Model(&integrationModel.KingdeeLingxingRecord{}).Where("id = ?", id).Updates(map[string]interface{}{"status": integrationModel.SyncStatusFailed, "retry_count": gorm.Expr("retry_count + ?", 1), "next_retry_at": nextRetryAt, "last_error_code": errorCode, "last_error_message": errorMessage, "last_payload_snapshot": payloadSnapshot})
 		if result.Error != nil {
 			return result.Error
@@ -142,13 +142,17 @@ func (s *KingdeeLingxingStateService) MarkRecordFailed(id uint, errorCode, error
 
 // MarkRecordsDue makes failed or retrying records eligible for the next run
 // without resetting their retry count.
+//
+// Retry times are always stored and compared in UTC: callers pass local time,
+// while MarkRecordProcessing checks against UTC, and SQLite compares the stored
+// timestamps as text, so mixed zones would leave due records unclaimed.
 func (s *KingdeeLingxingStateService) MarkRecordsDue(ids []uint, now time.Time) (int64, error) {
 	if len(ids) == 0 {
 		return 0, nil
 	}
 	result := s.db.Model(&integrationModel.KingdeeLingxingRecord{}).
 		Where("id IN ? AND status IN ?", ids, []string{integrationModel.SyncStatusFailed, integrationModel.SyncStatusRetrying}).
-		Update("next_retry_at", now)
+		Update("next_retry_at", now.UTC())
 	return result.RowsAffected, result.Error
 }
 
@@ -166,7 +170,7 @@ func NextRetryAt(now time.Time, retryCount int) time.Time {
 
 func (s *KingdeeLingxingStateService) ListDueRetryRecords(now time.Time, limit int) ([]integrationModel.KingdeeLingxingRecord, error) {
 	var records []integrationModel.KingdeeLingxingRecord
-	err := s.db.Where("status IN ? AND retry_count < ? AND next_retry_at <= ?", []string{integrationModel.SyncStatusFailed, integrationModel.SyncStatusRetrying}, 5, now).Order("next_retry_at ASC, id ASC").Limit(limit).Find(&records).Error
+	err := s.db.Where("status IN ? AND retry_count < ? AND next_retry_at <= ?", []string{integrationModel.SyncStatusFailed, integrationModel.SyncStatusRetrying}, 5, now.UTC()).Order("next_retry_at ASC, id ASC").Limit(limit).Find(&records).Error
 	return records, err
 }
 
