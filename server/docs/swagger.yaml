@@ -1628,6 +1628,19 @@ definitions:
       username:
         type: string
     type: object
+  request.SaveGitHubProjectReq:
+    properties:
+      customDescription:
+        type: string
+      featured:
+        type: boolean
+      isPublic:
+        type: boolean
+      repositoryUrl:
+        type: string
+      sortOrder:
+        type: integer
+    type: object
   request.SaveMappingReq:
     properties:
       id:
@@ -1861,6 +1874,59 @@ definitions:
     - code
     - name
     type: object
+  response.AdminGitHubProject:
+    properties:
+      archived:
+        type: boolean
+      createdAt:
+        type: string
+      customDescription:
+        type: string
+      description:
+        type: string
+      featured:
+        type: boolean
+      forks:
+        type: integer
+      githubDescription:
+        type: string
+      homepageUrl:
+        type: string
+      id:
+        type: integer
+      isPublic:
+        type: boolean
+      language:
+        type: string
+      lastAttemptAt:
+        type: string
+      name:
+        type: string
+      owner:
+        type: string
+      pushedAt:
+        type: string
+      repositoryUrl:
+        type: string
+      sortOrder:
+        type: integer
+      stars:
+        type: integer
+      syncError:
+        type: string
+      syncStatus:
+        type: string
+      syncedAt:
+        type: string
+      topics:
+        items:
+          type: string
+        type: array
+      updatedAt:
+        type: string
+      url:
+        type: string
+    type: object
   response.AdminSiteProfile:
     properties:
       avatarUrl:
@@ -2043,6 +2109,35 @@ definitions:
       verificationUrl:
         type: string
     type: object
+  response.PublicGitHubProject:
+    properties:
+      archived:
+        type: boolean
+      description:
+        type: string
+      featured:
+        type: boolean
+      forks:
+        type: integer
+      homepageUrl:
+        type: string
+      language:
+        type: string
+      name:
+        type: string
+      owner:
+        type: string
+      pushedAt:
+        type: string
+      stars:
+        type: integer
+      topics:
+        items:
+          type: string
+        type: array
+      url:
+        type: string
+    type: object
   response.PublicSiteProfile:
     properties:
       avatarUrl:
@@ -2101,6 +2196,11 @@ definitions:
         items:
           $ref: '#/definitions/integration.KingdeeLingxingSchedule'
         type: array
+    type: object
+  response.SyncAllResult:
+    properties:
+      started:
+        type: boolean
     type: object
   response.SyncRunResponse:
     properties:
@@ -4380,6 +4480,191 @@ paths:
       summary: 发布案例
       tags:
       - Blog
+  /blog/projects:
+    get:
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/response.PageResult'
+                  - properties:
+                      list:
+                        items:
+                          $ref: '#/definitions/response.AdminGitHubProject'
+                        type: array
+                    type: object
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 分页查询开源项目
+      tags:
+      - Blog
+    post:
+      consumes:
+      - application/json
+      description: 保存后立即从 GitHub 同步一次；同步失败不影响保存，结果见 syncStatus
+      parameters:
+      - description: 开源项目
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.SaveGitHubProjectReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.AdminGitHubProject'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 新增开源项目
+      tags:
+      - Blog
+  /blog/projects/{id}:
+    delete:
+      parameters:
+      - description: 项目ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 删除开源项目
+      tags:
+      - Blog
+    get:
+      parameters:
+      - description: 项目ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.AdminGitHubProject'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 查询开源项目详情
+      tags:
+      - Blog
+    put:
+      consumes:
+      - application/json
+      description: 修改仓库地址时清空旧同步数据并立即重新同步
+      parameters:
+      - description: 项目ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 开源项目
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.SaveGitHubProjectReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.AdminGitHubProject'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 更新开源项目
+      tags:
+      - Blog
+  /blog/projects/{id}/sync:
+    post:
+      parameters:
+      - description: 项目ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.AdminGitHubProject'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 立即同步开源项目
+      tags:
+      - Blog
+  /blog/projects/sync:
+    post:
+      description: 在后台启动同步并立即返回；稍后刷新列表查看各项目同步状态
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.SyncAllResult'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 同步全部开源项目
+      tags:
+      - Blog
   /blog/site-profile:
     get:
       produces:
@@ -6277,6 +6562,43 @@ paths:
           schema:
             $ref: '#/definitions/response.Response'
       summary: 获取已发布案例详情
+      tags:
+      - PublicBlog
+  /public/projects:
+    get:
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: pageSize
+        type: integer
+      - description: 仅精选
+        in: query
+        name: featured
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/response.PageResult'
+                  - properties:
+                      list:
+                        items:
+                          $ref: '#/definitions/response.PublicGitHubProject'
+                        type: array
+                    type: object
+              type: object
+      summary: 获取公开开源项目列表
       tags:
       - PublicBlog
   /public/site-profile:
