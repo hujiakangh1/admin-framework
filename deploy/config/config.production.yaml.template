@@ -20,6 +20,9 @@ system:
   # Production hardening: all four of these are mandatory per the deployment plan.
   enable-initdb: false
   disable-auto-migrate: true
+  # Additive-only startup upgrade (create missing tables, add missing columns/indexes,
+  # register module access). Never alters or drops. Set true to turn it off.
+  disable-auto-upgrade: false
   enable-swagger: false
   enable-cors: false
   # Redis is intentionally NOT installed in this environment.

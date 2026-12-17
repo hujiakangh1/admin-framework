@@ -1,6 +1,9 @@
 package main
 
 import (
+	"context"
+	"os"
+
 	"github.com/flipped-aurora/gin-vue-admin/server/core"
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	"github.com/flipped-aurora/gin-vue-admin/server/initialize"
@@ -44,10 +47,16 @@ func initializeSystem() {
 	global.GVA_LOG = core.Zap() // 初始化zap日志库
 	zap.ReplaceGlobals(global.GVA_LOG)
 	global.GVA_DB = initialize.Gorm() // gorm连接数据库
-	initialize.Timer()
 	initialize.DBList()
 	initialize.SetupHandlers() // 注册全局函数
 	if global.GVA_DB != nil {
 		initialize.RegisterTables() // 初始化表
 	}
+	// 只增不减的自动升级：建缺表、补字段索引、登记模块权限；失败则不启动
+	if err := initialize.AutoUpgrade(context.Background()); err != nil {
+		global.GVA_LOG.Error("自动升级失败，服务不会启动", zap.Error(err))
+		os.Exit(1)
+	}
+	// 定时任务在表结构补齐之后再启动，避免首个 tick 读到缺失的表
+	initialize.Timer()
 }

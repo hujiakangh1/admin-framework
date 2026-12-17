@@ -88,6 +88,8 @@ system:
     enable-initdb: false
     enable-swagger: false
     enable-cors: false
+    # 启动时只增不减的自动升级（建缺表、补字段索引、登记模块权限）；设为 true 关闭
+    disable-auto-upgrade: false
     #  严格角色模式 打开后权限将会存在上下级关系
     use-strict-auth: false
 
