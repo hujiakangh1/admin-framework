@@ -2,6 +2,7 @@ package blog
 
 import (
 	"context"
+	"time"
 
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	blogReq "github.com/flipped-aurora/gin-vue-admin/server/model/blog/request"
@@ -124,6 +125,9 @@ func (a *GitHubProjectApi) Update(c *gin.Context) {
 	a.save(c, req, "更新成功")
 }
 
+// saveSyncTimeout bounds how long a save waits for its follow-up sync.
+const saveSyncTimeout = 30 * time.Second
+
 func (a *GitHubProjectApi) save(c *gin.Context, req blogReq.SaveGitHubProjectReq, message string) {
 	result, changed, err := a.service().Save(req)
 	if err != nil {
@@ -133,11 +137,14 @@ func (a *GitHubProjectApi) save(c *gin.Context, req blogReq.SaveGitHubProjectReq
 	if changed {
 		// The project is already saved, so its first sync must finish even if
 		// the admin closes the page: an aborted request would otherwise leave
-		// it unsynced and hidden until the next scheduled run. GitHub failures
-		// are recorded on the row; only a busy lock or a database error lands
-		// here, and the saved project still stands.
-		ctx := context.WithoutCancel(c.Request.Context())
-		if synced, syncErr := a.syncer().SyncOne(ctx, result.ID); syncErr == nil {
+		// it unsynced and hidden until the next scheduled run. If a sync of
+		// the replaced repository is still running, wait for it rather than
+		// skip; the bound covers that fetch and ours (10s timeout each).
+		// GitHub failures are recorded on the row; only the bound or a
+		// database error lands here, and the saved project still stands.
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(c.Request.Context()), saveSyncTimeout)
+		defer cancel()
+		if synced, syncErr := a.syncer().SyncAfterSave(ctx, result.ID); syncErr == nil {
 			result = synced
 		}
 	}
