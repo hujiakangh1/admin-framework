@@ -101,7 +101,8 @@ release 包内不含上述任何内容，也不含密码、密钥、`node_module
 | 键 | 值 | 原因 |
 | --- | --- | --- |
 | `system.enable-initdb` | `false` | 生产禁止自动初始化 |
-| `system.disable-auto-migrate` | `true` | 生产禁止自动迁移 |
+| `system.disable-auto-migrate` | `true` | 生产禁止自动迁移（不改已有表结构） |
+| `system.disable-auto-upgrade` | `false` | 保持开启：启动时只增不减地补齐表结构和模块权限，见 §9 |
 | `system.enable-swagger` | `false` | 不暴露接口文档 |
 | `system.enable-cors` | `false` | 前后端同源，无需跨域 |
 | `system.use-redis` | `false` | 本环境未安装 Redis |
@@ -144,7 +145,7 @@ IIS 应用池读取权限，也不应通过扩大整个 `data` 目录权限解�
 - 数据目录：`D:\gva\data\mysql`
 - 监听：`127.0.0.1:3306`（不对公网开放）
 - 库：`gva_framework_prod`，`utf8mb4` / `utf8mb4_general_ci`，InnoDB
-- 首次建表：因生产禁用自动迁移，需按选定方案导入结构（见交付报告）
+- 首次建表：空库用 `init-schema.ps1` 一次性建表（见 §9）；之后每次发版由后端启动时自动补齐新增的表、字段和索引
 
 ### 备份
 
@@ -270,8 +271,8 @@ TARGET_VERSION  = <release 版本号>   # 留空则回滚到上一版本
 
 ## 9. 首次建表（一次性）
 
-生产配置固定 `enable-initdb: false` 与 `disable-auto-migrate: true`，因此正常发布**不会**建表。
-首次建表通过一次性受控脚本完成：
+生产配置固定 `enable-initdb: false` 与 `disable-auto-migrate: true`，因此正常发布不会做全量迁移，也不会修改已有表结构。
+空库的首次建表通过一次性受控脚本完成：
 
 ```powershell
 D:\gva\scripts\init-schema.ps1 `
@@ -289,6 +290,31 @@ D:\gva\scripts\init-schema.ps1 `
 6. 校验实际建表数量，并写入审计记录
 
 > 这是部署计划中的"方案 B"。仅可在空库或刻意重建时执行。
+
+### 之后的发版：启动时自动升级（只增不减）
+
+首次建表之后，新版本需要的表结构和模块权限由后端在**每次启动时**自动补齐，不需要再登录服务器手动执行任何命令。
+
+自动做的（只增不减）：
+
+- 新建缺少的表（含多对多关联表）；
+- 给已有的表补缺少的字段和索引；
+- 系统集成、个人品牌站两个模块的接口、菜单和超级管理员（角色 888）权限：模块清单变化时才登记一次，记录在 `sys_upgrade_records`。之后在后台手动调整过的权限不会被反复改回。
+
+不会自动做的，仍需手动处理：
+
+- 修改字段类型或长度、删除字段、删除表；
+- 删除旧菜单、旧权限之类的清理（例如 `menu-cleanup`）；
+- 其他角色的权限分配。
+
+执行时机与失败表现：
+
+- 在 `RegisterTables()` 之后执行，使用应用账号 `gva_app`（本来就有本库的 DDL 权限）；
+- 启动日志里会写一行摘要：`自动升级完成：新建表 …；补字段 N 个（…）；补索引 N 个（…）；登记 integration-access`，什么都不用做时写 `自动升级：无需升级`；
+- 角色 888 不存在时只跳过权限登记，写一条 Warn，服务照常启动；
+- 任何一步失败（例如给已有重复数据的列补唯一索引），日志写 `自动升级失败，服务不会启动` 和原因，进程退出。`deploy.ps1` 的健康检查随后判定失败并自动回滚到上一版本；发布前的整库备份照常执行。
+
+开关：`system.disable-auto-upgrade`，默认 `false`（开启）。需要临时关闭时设为 `true` 并重启服务；关闭期间要按 `docs/integration-connections.md`、`docs/operations/blog-provision.md` 中的手动步骤执行。
 
 ---
 
@@ -360,4 +386,4 @@ D:\gva\scripts\health-check.ps1 -ExpectedVersion <version> -PublicHostName go.an
 | Node.js 20 | 已改为 24 LTS | Node 20 已于 2026-04-30 EOL |
 | Jenkins JDK | Temurin 21 | 原 Java 17 已不被当前 Jenkins LTS 支持 |
 | 邮件通知 | 待配置 | 需提供 SMTP 服务器、端口、发件账号与加密方式 |
-| 首次建表 | 待确认方案 | 生产禁用自动迁移，需导入结构 |
+| 首次建表 | 已确定 | 空库用 `init-schema.ps1`；之后发版由启动时自动升级补齐新增表结构和模块权限（只增不减，见 §9） |

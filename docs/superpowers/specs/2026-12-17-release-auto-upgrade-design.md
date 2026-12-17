@@ -124,6 +124,11 @@
 - **`docs/operations/blog-provision.md`、`docs/operations/local-attachments.md`：** 发布步骤中的手动迁移和登记改为自动完成；关闭自动升级时仍按原步骤手动执行。
 - **`aiDoc/`：** 新增需求记录和索引条目。
 
+### 5.7 实施中补充的决定
+
+- **`casbin_rule` 纳入补结构清单。** 该表平时由 Casbin 适配器在首次使用权限时才创建；启动冒烟测试发现，在从未用过权限的库上登记权限会因缺表失败。`initialize/ensure_tables.go` 早已把它列为受管表，所以加进框架模型清单。
+- **只读结构检查改到自动升级之后。** 原来 `RegisterTables()` 在关闭自动迁移时先做附件、博客的只读检查，发版新增字段时会在自动升级补齐之前误报“schema is out of date”。现在自动升级开启时，检查在升级完成后执行；关闭自动升级时仍在原处执行。
+
 ## 6. 测试
 
 - **补结构**（sqlite）：
