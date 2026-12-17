@@ -74,3 +74,14 @@ func TestGiteeFetchDropsUnsafeHomepage(t *testing.T) {
 		require.Equal(t, "", info.HomepageURL, homepage)
 	}
 }
+
+func TestGiteeFetchTreatsExhaustedQuotaAsRateLimited(t *testing.T) {
+	_, err := fetchGitee(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-RateLimit-Remaining", "0")
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"message":"Forbidden"}`))
+	})
+	var fetchErr *GitHubFetchError
+	require.ErrorAs(t, err, &fetchErr)
+	require.Equal(t, model.SyncErrorRateLimited, fetchErr.Code)
+}

@@ -82,9 +82,13 @@ func (c *giteeHTTPClient) FetchRepository(ctx context.Context, ref RepositoryRef
 	}, nil
 }
 
-// giteeForbiddenCode tells Gitee's rate limit, a 403 whose message mentions
-// "rate limit", from other refusals.
+// giteeForbiddenCode tells Gitee's rate limit from other refusals: Gitee
+// sends the same X-RateLimit-Remaining header as GitHub, and its limit
+// message mentions "rate limit".
 func giteeForbiddenCode(resp *http.Response) string {
+	if isRateLimited(resp.Header) {
+		return model.SyncErrorRateLimited
+	}
 	body, fetchErr := readLimitedBody(resp)
 	var payload giteeErrorPayload
 	if fetchErr == nil && json.Unmarshal(body, &payload) == nil &&
