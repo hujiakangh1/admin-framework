@@ -39,3 +39,20 @@ func TestIntegrationSchedulerRegistersBeforeDatabaseExists(t *testing.T) {
 
 	require.Equal(t, 1, integrationTick(now.Add(time.Second)))
 }
+
+func TestBlogProjectSyncRegistersOnceAndSkipsWithoutDatabase(t *testing.T) {
+	previousDB, previousLog := global.GVA_DB, global.GVA_LOG
+	global.GVA_DB, global.GVA_LOG = nil, zap.NewNop()
+	t.Cleanup(func() {
+		StopTimers()
+		global.GVA_DB, global.GVA_LOG = previousDB, previousLog
+	})
+
+	registerBlogProjectSync([]cron.Option{cron.WithSeconds()})
+	registerBlogProjectSync([]cron.Option{cron.WithSeconds()})
+	_, registered := global.GVA_Timer.FindCron(blogProjectSyncCron)
+	require.True(t, registered)
+	_, found := global.GVA_Timer.FindTask(blogProjectSyncCron, "同步博客开源项目 GitHub 数据")
+	require.True(t, found)
+	require.NotPanics(t, blogProjectSyncTick)
+}
