@@ -80,7 +80,7 @@ func (s *GitHubProjectService) Save(req blogReq.SaveGitHubProjectReq) (blogRes.A
 		project.Featured = req.IsPublic && req.Featured
 		return tx.Save(&project).Error
 	})
-	if errors.Is(err, gorm.ErrDuplicatedKey) || (err != nil && strings.Contains(strings.ToLower(err.Error()), "unique")) {
+	if isDuplicateKeyError(err) {
 		err = errDuplicateRepository()
 	}
 	if err != nil {
@@ -90,6 +90,19 @@ func (s *GitHubProjectService) Save(req blogReq.SaveGitHubProjectReq) (blogRes.A
 }
 
 func errDuplicateRepository() error { return invalid("仓库已存在") }
+
+// isDuplicateKeyError catches the unique-index race that the in-transaction
+// check cannot: MySQL reports error 1062 "Duplicate entry", SQLite "UNIQUE".
+func isDuplicateKeyError(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, gorm.ErrDuplicatedKey) {
+		return true
+	}
+	message := strings.ToLower(err.Error())
+	return strings.Contains(message, "duplicate entry") || strings.Contains(message, "error 1062") || strings.Contains(message, "unique constraint")
+}
 
 func resetSyncData(project *blog.GitHubProject) {
 	project.GitHubDescription, project.Language, project.HomepageURL = "", "", ""

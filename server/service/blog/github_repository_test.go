@@ -1,6 +1,7 @@
 package blog
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -52,4 +53,12 @@ func TestMissingBlogSchemaReportsGitHubProjectsTable(t *testing.T) {
 	missing, err := MissingBlogSchema(db)
 	require.NoError(t, err)
 	require.Equal(t, []string{"blog_github_projects"}, missing)
+}
+
+func TestIsDuplicateKeyErrorRecognisesMySQLAndSQLite(t *testing.T) {
+	require.True(t, isDuplicateKeyError(errors.New("Error 1062 (23000): Duplicate entry 'owner/repo' for key 'blog_github_projects.idx_blog_github_projects_full_name_key'")))
+	require.True(t, isDuplicateKeyError(errors.New("UNIQUE constraint failed: blog_github_projects.full_name_key")))
+	require.True(t, isDuplicateKeyError(gorm.ErrDuplicatedKey))
+	require.False(t, isDuplicateKeyError(errors.New("connection refused")))
+	require.False(t, isDuplicateKeyError(nil))
 }
