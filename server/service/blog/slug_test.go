@@ -31,6 +31,7 @@ func newBlogTestDB(t *testing.T) *gorm.DB {
 	require.NoError(t, db.AutoMigrate(
 		&blog.Article{}, &blog.CaseStudy{},
 		&blog.SiteProfile{}, &blog.SlugReservation{},
+		&blog.GitHubProject{},
 	))
 	t.Cleanup(func() { _ = sqlDB.Close() })
 
