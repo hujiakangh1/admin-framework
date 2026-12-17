@@ -25,36 +25,46 @@ var githubSyncColumns = []string{
 // GitHubProjectSyncer copies GitHub metadata into the sync-only columns. One
 // project syncs at most once at a time, and only one full sync runs at once.
 type GitHubProjectSyncer struct {
-	db         *gorm.DB
-	client     GitHubClient
-	now        func() time.Time
-	pause      time.Duration
-	runningMu  sync.Mutex
+	db     *gorm.DB
+	client GitHubClient
+	now    func() time.Time
+	pause  time.Duration
+	locks  *syncLocks
+}
+
+// syncLocks is kept apart from the syncer so that a syncer created for a
+// re-initialised database can take over the locks of the one it replaces.
+type syncLocks struct {
+	mu         sync.Mutex
 	running    map[uint]chan struct{} // closed when that project's sync ends
 	allRunning atomic.Bool
 }
 
+func newSyncLocks() *syncLocks {
+	return &syncLocks{running: map[uint]chan struct{}{}}
+}
+
 func NewGitHubProjectSyncer(db *gorm.DB, client GitHubClient) *GitHubProjectSyncer {
-	return &GitHubProjectSyncer{db: db, client: client, now: time.Now, pause: time.Second, running: map[uint]chan struct{}{}}
+	return &GitHubProjectSyncer{db: db, client: client, now: time.Now, pause: time.Second, locks: newSyncLocks()}
 }
 
 // tryLock claims the project's sync slot, or reports that another sync holds
 // it together with a channel that closes when that sync ends.
 func (s *GitHubProjectSyncer) tryLock(id uint) (bool, <-chan struct{}) {
-	s.runningMu.Lock()
-	defer s.runningMu.Unlock()
-	if done, busy := s.running[id]; busy {
+	s.locks.mu.Lock()
+	defer s.locks.mu.Unlock()
+	if done, busy := s.locks.running[id]; busy {
 		return false, done
 	}
-	s.running[id] = make(chan struct{})
+	s.locks.running[id] = make(chan struct{})
 	return true, nil
 }
 
 func (s *GitHubProjectSyncer) unlock(id uint) {
-	s.runningMu.Lock()
-	defer s.runningMu.Unlock()
-	close(s.running[id])
-	delete(s.running, id)
+	s.locks.mu.Lock()
+	defer s.locks.mu.Unlock()
+	close(s.locks.running[id])
+	delete(s.locks.running, id)
 }
 
 var (
@@ -62,13 +72,19 @@ var (
 	defaultSyncer   *GitHubProjectSyncer
 )
 
-// GitHubProjectSyncerFor shares one syncer, and so one set of locks, between
-// the admin API and the timer for the current database.
+// GitHubProjectSyncerFor shares one syncer between the admin API and the
+// timer for the current database. When the database is re-initialised the new
+// syncer keeps the old one's locks, so a sync still running on the old
+// connection blocks a second sync-all and syncs of the same project.
 func GitHubProjectSyncerFor(db *gorm.DB) *GitHubProjectSyncer {
 	defaultSyncerMu.Lock()
 	defer defaultSyncerMu.Unlock()
 	if defaultSyncer == nil || defaultSyncer.db != db {
-		defaultSyncer = NewGitHubProjectSyncer(db, NewGitHubHTTPClient(DefaultGitHubAPIBaseURL, nil))
+		next := NewGitHubProjectSyncer(db, NewGitHubHTTPClient(DefaultGitHubAPIBaseURL, nil))
+		if defaultSyncer != nil {
+			next.locks = defaultSyncer.locks
+		}
+		defaultSyncer = next
 	}
 	return defaultSyncer
 }
@@ -157,10 +173,10 @@ func (s *GitHubProjectSyncer) syncProject(ctx context.Context, project blog.GitH
 
 // SyncAll syncs every project in turn, continuing past individual failures.
 func (s *GitHubProjectSyncer) SyncAll(ctx context.Context) error {
-	if !s.allRunning.CompareAndSwap(false, true) {
+	if !s.locks.allRunning.CompareAndSwap(false, true) {
 		return ErrSyncAllRunning
 	}
-	defer s.allRunning.Store(false)
+	defer s.locks.allRunning.Store(false)
 	return s.syncAll(ctx)
 }
 
@@ -192,16 +208,16 @@ func (s *GitHubProjectSyncer) syncAll(ctx context.Context) error {
 
 // SyncAllRunning reports whether a sync of every project is in progress.
 func (s *GitHubProjectSyncer) SyncAllRunning() bool {
-	return s.allRunning.Load()
+	return s.locks.allRunning.Load()
 }
 
 // StartSyncAll runs SyncAll in the background so the request returns at once.
 func (s *GitHubProjectSyncer) StartSyncAll() error {
-	if !s.allRunning.CompareAndSwap(false, true) {
+	if !s.locks.allRunning.CompareAndSwap(false, true) {
 		return ErrSyncAllRunning
 	}
 	go func() {
-		defer s.allRunning.Store(false)
+		defer s.locks.allRunning.Store(false)
 		if err := s.syncAll(context.Background()); err != nil && global.GVA_LOG != nil {
 			global.GVA_LOG.Error("开源项目同步失败", zap.Error(err))
 		}
