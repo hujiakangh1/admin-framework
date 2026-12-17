@@ -1904,6 +1904,9 @@ definitions:
         type: string
       owner:
         type: string
+      platform:
+        description: github | gitee
+        type: string
       pushedAt:
         type: string
       repositoryUrl:
@@ -2138,6 +2141,9 @@ definitions:
       name:
         type: string
       owner:
+        type: string
+      platform:
+        description: github | gitee
         type: string
       pushedAt:
         type: string
