@@ -44,7 +44,26 @@ func RegisterTables() {
 
 	db := global.GVA_DB
 
-	err := db.AutoMigrate(
+	err := db.AutoMigrate(systemModels()...)
+	if err != nil {
+		global.GVA_LOG.Error("register table failed", zap.Error(err))
+		os.Exit(0)
+	}
+
+	err = bizModel()
+
+	if err != nil {
+		global.GVA_LOG.Error("register biz_table failed", zap.Error(err))
+		os.Exit(0)
+	}
+
+	global.GVA_LOG.Info("register table success")
+}
+
+// systemModels lists the framework tables. RegisterTables migrates them in
+// full; AutoUpgrade only adds what is missing.
+func systemModels() []interface{} {
+	return []interface{}{
 		system.SysApi{},
 		system.SysIgnoreApi{},
 		system.SysUser{},
@@ -74,18 +93,10 @@ func RegisterTables() {
 		example.ExaFileUploadAndDownload{},
 		example.ExaAttachmentReference{},
 		example.ExaAttachmentCategory{},
-	)
-	if err != nil {
-		global.GVA_LOG.Error("register table failed", zap.Error(err))
-		os.Exit(0)
 	}
+}
 
-	err = bizModel()
-
-	if err != nil {
-		global.GVA_LOG.Error("register biz_table failed", zap.Error(err))
-		os.Exit(0)
-	}
-
-	global.GVA_LOG.Info("register table success")
+// managedModels is every table the server owns, for the additive upgrade.
+func managedModels() []interface{} {
+	return append(systemModels(), bizModels()...)
 }
