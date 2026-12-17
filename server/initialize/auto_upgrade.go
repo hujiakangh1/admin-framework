@@ -24,7 +24,16 @@ func AutoUpgrade(ctx context.Context) error {
 	if logger == nil {
 		logger = zap.NewNop()
 	}
-	return runAutoUpgrade(ctx, global.GVA_DB, global.GVA_CONFIG.System, logger, defaultAccessSteps(global.GVA_DB), time.Now())
+	sys := global.GVA_CONFIG.System
+	if err := runAutoUpgrade(ctx, global.GVA_DB, sys, logger, defaultAccessSteps(global.GVA_DB), time.Now()); err != nil {
+		return err
+	}
+	if sys.DisableAutoMigrate && !sys.DisableAutoUpgrade {
+		// Read-only confirmation that nothing the release needs is still missing.
+		checkManagedFileSchema()
+		checkBlogSchema()
+	}
+	return nil
 }
 
 func runAutoUpgrade(ctx context.Context, db *gorm.DB, sys config.System, logger *zap.Logger, steps []accessStep, now time.Time) error {

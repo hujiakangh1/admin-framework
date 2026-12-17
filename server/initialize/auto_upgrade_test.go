@@ -91,3 +91,39 @@ func TestUpgradeSummaryFormats(t *testing.T) {
 			accessResult{Applied: []string{"integration-access", "blog-access"}},
 		))
 }
+
+// With auto-migrate off, RegisterTables used to report missing columns before
+// the upgrade had a chance to add them. The checks now run after it.
+func TestAutoUpgradeChecksSchemaOnlyAfterUpgrading(t *testing.T) {
+	prevDB, prevLog, prevSys := global.GVA_DB, global.GVA_LOG, global.GVA_CONFIG.System
+	t.Cleanup(func() { global.GVA_DB, global.GVA_LOG, global.GVA_CONFIG.System = prevDB, prevLog, prevSys })
+	db := newUpgradeTestDB(t)
+	_, err := upgradeSchema(db, managedModels())
+	require.NoError(t, err)
+	require.NoError(t, db.Exec("ALTER TABLE blog_site_profiles DROP COLUMN certifications_json").Error)
+	logger, logs := observedLogger()
+	global.GVA_DB, global.GVA_LOG = db, logger
+	global.GVA_CONFIG.System = config.System{DisableAutoMigrate: true}
+
+	RegisterTables()
+	require.Empty(t, logs.FilterLevelExact(zapcore.ErrorLevel).All())
+
+	require.NoError(t, AutoUpgrade(context.Background()))
+	require.Empty(t, logs.FilterLevelExact(zapcore.ErrorLevel).All())
+	require.True(t, db.Migrator().HasColumn("blog_site_profiles", "certifications_json"))
+}
+
+func TestRegisterTablesStillChecksSchemaWhenUpgradeDisabled(t *testing.T) {
+	prevDB, prevLog, prevSys := global.GVA_DB, global.GVA_LOG, global.GVA_CONFIG.System
+	t.Cleanup(func() { global.GVA_DB, global.GVA_LOG, global.GVA_CONFIG.System = prevDB, prevLog, prevSys })
+	db := newUpgradeTestDB(t)
+	_, err := upgradeSchema(db, managedModels())
+	require.NoError(t, err)
+	require.NoError(t, db.Exec("ALTER TABLE blog_site_profiles DROP COLUMN certifications_json").Error)
+	logger, logs := observedLogger()
+	global.GVA_DB, global.GVA_LOG = db, logger
+	global.GVA_CONFIG.System = config.System{DisableAutoMigrate: true, DisableAutoUpgrade: true}
+
+	RegisterTables()
+	require.Len(t, logs.FilterMessageSnippet("blog schema is out of date").All(), 1)
+}

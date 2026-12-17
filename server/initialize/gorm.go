@@ -38,8 +38,12 @@ func Gorm() *gorm.DB {
 func RegisterTables() {
 	if global.GVA_CONFIG.System.DisableAutoMigrate {
 		global.GVA_LOG.Info("auto-migrate is disabled, skipping table registration")
-		checkManagedFileSchema()
-		checkBlogSchema()
+		// With auto-upgrade on, AutoUpgrade adds what is missing first and runs
+		// these checks afterwards; reporting here would be a false alarm.
+		if global.GVA_CONFIG.System.DisableAutoUpgrade {
+			checkManagedFileSchema()
+			checkBlogSchema()
+		}
 		return
 	}
 
