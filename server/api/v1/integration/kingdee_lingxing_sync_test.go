@@ -26,7 +26,7 @@ func syncRouter(t *testing.T) (*gin.Engine, *gorm.DB) {
 	sqlDB, err := db.DB()
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
-	require.NoError(t, db.AutoMigrate(&integrationModel.KingdeeLingxingConfig{}, &integrationModel.KingdeeLingxingMapping{}, &integrationModel.KingdeeLingxingCursor{}, &integrationModel.KingdeeLingxingRecord{}, &integrationModel.KingdeeLingxingRunLog{}, &system.SysOperationRecord{}))
+	require.NoError(t, db.AutoMigrate(&integrationModel.KingdeeLingxingConfig{}, &integrationModel.KingdeeLingxingMapping{}, &integrationModel.KingdeeLingxingCursor{}, &integrationModel.KingdeeLingxingRecord{}, &integrationModel.KingdeeLingxingRunLog{}, &integrationModel.KingdeeLingxingSchedule{}, &system.SysOperationRecord{}))
 	previousDB, previousLog := global.GVA_DB, global.GVA_LOG
 	global.GVA_DB, global.GVA_LOG = db, zap.NewNop()
 	t.Cleanup(func() { global.GVA_DB, global.GVA_LOG = previousDB, previousLog; _ = sqlDB.Close() })

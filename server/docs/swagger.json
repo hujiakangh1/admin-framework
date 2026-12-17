@@ -5198,6 +5198,103 @@
                 }
             }
         },
+        "/integration/kingdeeLingxing/sync/schedule": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "开关某一项自动同步并设置频率。开启后在下一分钟内运行一次；修改频率不会推迟已排定的下次运行。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "KingdeeLingxing"
+                ],
+                "summary": "修改自动同步计划",
+                "parameters": [
+                    {
+                        "description": "计划类型、是否开启、频率（分钟）",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.UpdateScheduleReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "修改后的计划",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/integration.KingdeeLingxingSchedule"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/kingdeeLingxing/sync/scheduleList": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "返回销售订单、仓库、物料、失败重试四项自动同步计划，以及可选的频率（分钟）。所有计划默认关闭。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "KingdeeLingxing"
+                ],
+                "summary": "获取自动同步计划",
+                "responses": {
+                    "200": {
+                        "description": "自动同步计划",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.ScheduleListResponse"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/integration/kingdeeLingxing/sync/warehouse/run": {
             "post": {
                 "security": [
@@ -11427,6 +11524,50 @@
                 }
             }
         },
+        "integration.KingdeeLingxingSchedule": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "description": "主键ID",
+                    "type": "integer"
+                },
+                "createdAt": {
+                    "description": "创建时间",
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "intervalMinutes": {
+                    "type": "integer"
+                },
+                "lastMessage": {
+                    "type": "string"
+                },
+                "lastRunAt": {
+                    "type": "string"
+                },
+                "lastRunId": {
+                    "type": "string"
+                },
+                "lastStatus": {
+                    "type": "string"
+                },
+                "nextRunAt": {
+                    "type": "string"
+                },
+                "scheduleType": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "description": "更新时间",
+                    "type": "string"
+                },
+                "updatedBy": {
+                    "type": "integer"
+                }
+            }
+        },
         "model.Info": {
             "type": "object",
             "properties": {
@@ -12511,6 +12652,20 @@
                 }
             }
         },
+        "request.UpdateScheduleReq": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "intervalMinutes": {
+                    "type": "integer"
+                },
+                "scheduleType": {
+                    "type": "string"
+                }
+            }
+        },
         "request.VersionInfo": {
             "type": "object",
             "required": [
@@ -12882,6 +13037,23 @@
                     "type": "array",
                     "items": {
                         "$ref": "#/definitions/response.SyncRunResponse"
+                    }
+                }
+            }
+        },
+        "response.ScheduleListResponse": {
+            "type": "object",
+            "properties": {
+                "intervals": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "list": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/integration.KingdeeLingxingSchedule"
                     }
                 }
             }

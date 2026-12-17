@@ -23,6 +23,7 @@ func (r *KingdeeLingxingRouter) InitKingdeeLingxingRouter(Router *gin.RouterGrou
 		private.POST("sync/warehouse/run", api.RunWarehouseSync)
 		private.POST("sync/material/run", api.RunMaterialSync)
 		private.POST("sync/retry", api.RetrySync)
+		private.PUT("sync/schedule", api.UpdateSchedule)
 	}
 	{
 		withoutRecord.GET("configList", api.GetConfigList)
@@ -30,5 +31,6 @@ func (r *KingdeeLingxingRouter) InitKingdeeLingxingRouter(Router *gin.RouterGrou
 		withoutRecord.GET("sync/logList", api.GetSyncLogList)
 		withoutRecord.GET("sync/recordList", api.GetSyncRecordList)
 		withoutRecord.GET("sync/record", api.GetSyncRecord)
+		withoutRecord.GET("sync/scheduleList", api.GetScheduleList)
 	}
 }

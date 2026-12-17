@@ -1,6 +1,7 @@
 package integration
 
 import (
+	"errors"
 	"time"
 
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
@@ -10,6 +11,7 @@ import (
 	integrationReq "github.com/flipped-aurora/gin-vue-admin/server/model/integration/request"
 	integrationRes "github.com/flipped-aurora/gin-vue-admin/server/model/integration/response"
 	integrationService "github.com/flipped-aurora/gin-vue-admin/server/service/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/utils"
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 )
@@ -412,4 +414,56 @@ func (a *KingdeeLingxingApi) GetSyncRecord(c *gin.Context) {
 		return
 	}
 	commonRes.OkWithDetailed(record, "获取成功", c)
+}
+
+// GetScheduleList
+// @Tags      KingdeeLingxing
+// @Summary   获取自动同步计划
+// @Description 返回销售订单、仓库、物料、失败重试四项自动同步计划，以及可选的频率（分钟）。所有计划默认关闭。
+// @Security  ApiKeyAuth
+// @accept    application/json
+// @Produce   application/json
+// @Success   200   {object}  commonRes.Response{data=integrationRes.ScheduleListResponse,msg=string} "自动同步计划"
+// @Router    /integration/kingdeeLingxing/sync/scheduleList [get]
+func (a *KingdeeLingxingApi) GetScheduleList(c *gin.Context) {
+	list, err := integrationService.NewKingdeeLingxingScheduleService(global.GVA_DB).List()
+	if err != nil {
+		global.GVA_LOG.Error("获取自动同步计划失败", zap.Error(err))
+		commonRes.FailWithMessage("获取自动同步计划失败", c)
+		return
+	}
+	commonRes.OkWithData(integrationRes.ScheduleListResponse{List: list, Intervals: integrationModel.ScheduleIntervals}, c)
+}
+
+// UpdateSchedule
+// @Tags      KingdeeLingxing
+// @Summary   修改自动同步计划
+// @Description 开关某一项自动同步并设置频率。开启后在下一分钟内运行一次；修改频率不会推迟已排定的下次运行。
+// @Security  ApiKeyAuth
+// @accept    application/json
+// @Produce   application/json
+// @Param     data  body      integrationReq.UpdateScheduleReq true "计划类型、是否开启、频率（分钟）"
+// @Success   200   {object}  commonRes.Response{data=integrationModel.KingdeeLingxingSchedule,msg=string} "修改后的计划"
+// @Router    /integration/kingdeeLingxing/sync/schedule [put]
+func (a *KingdeeLingxingApi) UpdateSchedule(c *gin.Context) {
+	var req integrationReq.UpdateScheduleReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		commonRes.FailWithMessage("自动同步参数格式错误", c)
+		return
+	}
+	row, err := integrationService.NewKingdeeLingxingScheduleService(global.GVA_DB).Update(integrationService.UpdateScheduleInput{
+		ScheduleType:    req.ScheduleType,
+		Enabled:         req.Enabled,
+		IntervalMinutes: req.IntervalMinutes,
+		OperatorID:      utils.GetUserID(c),
+	}, time.Now())
+	switch {
+	case errors.Is(err, integrationService.ErrInvalidSchedule):
+		commonRes.FailWithMessage("自动同步参数错误："+err.Error(), c)
+	case err != nil:
+		global.GVA_LOG.Error("保存自动同步计划失败", zap.Error(err))
+		commonRes.FailWithMessage("保存自动同步计划失败", c)
+	default:
+		commonRes.OkWithDetailed(row, "保存成功", c)
+	}
 }

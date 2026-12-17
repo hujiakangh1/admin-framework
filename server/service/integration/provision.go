@@ -32,6 +32,8 @@ var IntegrationAPIs = []system.SysApi{
 	{ApiGroup: integrationAPIGroup, Method: "GET", Path: integrationRoute + "/sync/logList", Description: "获取同步运行日志"},
 	{ApiGroup: integrationAPIGroup, Method: "GET", Path: integrationRoute + "/sync/recordList", Description: "获取同步记录列表"},
 	{ApiGroup: integrationAPIGroup, Method: "GET", Path: integrationRoute + "/sync/record", Description: "获取同步记录详情"},
+	{ApiGroup: integrationAPIGroup, Method: "GET", Path: integrationRoute + "/sync/scheduleList", Description: "获取自动同步计划"},
+	{ApiGroup: integrationAPIGroup, Method: "PUT", Path: integrationRoute + "/sync/schedule", Description: "修改自动同步计划"},
 }
 
 // IntegrationMenus is the sole manifest for integration navigation; the first
