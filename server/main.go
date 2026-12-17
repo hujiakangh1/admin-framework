@@ -1,6 +1,9 @@
 package main
 
 import (
+	"context"
+	"os"
+
 	"github.com/flipped-aurora/gin-vue-admin/server/core"
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	"github.com/flipped-aurora/gin-vue-admin/server/initialize"
@@ -49,5 +52,10 @@ func initializeSystem() {
 	initialize.SetupHandlers() // 注册全局函数
 	if global.GVA_DB != nil {
 		initialize.RegisterTables() // 初始化表
+	}
+	// 只增不减的自动升级：建缺表、补字段索引、登记模块权限；失败则不启动
+	if err := initialize.AutoUpgrade(context.Background()); err != nil {
+		global.GVA_LOG.Error("自动升级失败，服务不会启动", zap.Error(err))
+		os.Exit(1)
 	}
 }

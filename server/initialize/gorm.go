@@ -3,6 +3,7 @@ package initialize
 import (
 	"os"
 
+	adapter "github.com/casbin/gorm-adapter/v3"
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/example"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/system"
@@ -87,6 +88,9 @@ func systemModels() []interface{} {
 		system.SysApiToken{},
 		system.SysLoginLog{},
 		system.SysUpgradeRecord{},
+		// Created lazily by the Casbin adapter otherwise; access registration
+		// writes to it at startup, so it must exist before that.
+		adapter.CasbinRule{},
 
 		example.ExaFile{},
 		example.ExaCustomer{},

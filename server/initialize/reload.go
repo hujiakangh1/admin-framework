@@ -1,6 +1,8 @@
 package initialize
 
 import (
+	"context"
+
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	"go.uber.org/zap"
 )
@@ -35,6 +37,10 @@ func Reload() error {
 	if global.GVA_DB != nil {
 		// 确保数据库表结构是最新的
 		RegisterTables()
+	}
+	if err := AutoUpgrade(context.Background()); err != nil {
+		global.GVA_LOG.Error("自动升级失败", zap.Error(err))
+		return err
 	}
 
 	// 重新初始化定时任务

@@ -73,6 +73,7 @@ func TestUpgradeSchemaCreatesMissingTables(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, changes.CreatedTables, "kdlx_schedules")
 	require.Contains(t, changes.CreatedTables, "sys_authority_menus")
+	require.Contains(t, changes.CreatedTables, "casbin_rule")
 	for _, model := range managedModels() {
 		require.True(t, db.Migrator().HasTable(model), "%T", model)
 	}

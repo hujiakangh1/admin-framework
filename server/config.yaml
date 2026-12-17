@@ -240,6 +240,8 @@ system:
     use-mongo: false
     use-strict-auth: false
     disable-auto-migrate: false
+    # 启动时只增不减的自动升级（建缺表、补字段索引、登记模块权限）；设为 true 关闭
+    disable-auto-upgrade: false
 tencent-cos:
     bucket: xxxxx-10005608
     region: ap-shanghai

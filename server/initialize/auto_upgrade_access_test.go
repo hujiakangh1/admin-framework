@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	gormadapter "github.com/casbin/gorm-adapter/v3"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/system"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -17,8 +16,6 @@ func newAccessTestDB(t *testing.T, withAuthority bool) *gorm.DB {
 	db := newUpgradeTestDB(t)
 	_, err := upgradeSchema(db, managedModels())
 	require.NoError(t, err)
-	// casbin_rule is created by the Casbin adapter, not by the model lists.
-	require.NoError(t, db.AutoMigrate(&gormadapter.CasbinRule{}))
 	if withAuthority {
 		require.NoError(t, db.Create(&system.SysAuthority{AuthorityId: 888, AuthorityName: "super"}).Error)
 	}
