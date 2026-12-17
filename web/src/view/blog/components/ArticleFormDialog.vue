@@ -5,6 +5,7 @@
   import type { AdminArticle } from '@/types/blog'
   import { articlePayload } from './editor'
   import BlogImagePicker from './BlogImagePicker.vue'
+  import MarkdownEditor from './MarkdownEditor.vue'
   import MarkdownArticle from '@/components/public/MarkdownArticle.vue'
   const open = defineModel<boolean>({ default: false })
   const props = defineProps<{ article?: AdminArticle }>()
@@ -103,12 +104,11 @@
           show-word-limit /></el-form-item
       ><el-tabs v-model="tab"
         ><el-tab-pane label="Markdown 正文" name="edit"
-          ><el-input
+          ><MarkdownEditor
             v-model="form.contentMarkdown"
-            type="textarea"
             :rows="16"
-            maxlength="500000"
-            placeholder="使用 Markdown 编写正文。标题、摘要和正文在发布前必填。" /></el-tab-pane
+            :maxlength="500000"
+            placeholder="使用 Markdown 编写正文，可用工具栏插入图片、表格等。标题、摘要和正文在发布前必填。" /></el-tab-pane
         ><el-tab-pane label="安全预览" name="preview"
           ><MarkdownArticle :markdown="form.contentMarkdown" /></el-tab-pane
       ></el-tabs>

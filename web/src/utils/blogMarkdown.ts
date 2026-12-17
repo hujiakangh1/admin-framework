@@ -2,6 +2,7 @@ import DOMPurify from 'dompurify'
 import { Marked } from 'marked'
 import { markedHighlight } from 'marked-highlight'
 import hljs from 'highlight.js'
+import { getUrl } from '@/utils/image'
 
 export interface TableOfContentsItem {
   depth: number
@@ -11,6 +12,10 @@ export interface TableOfContentsItem {
 export interface RenderedMarkdown {
   html: string
   toc: TableOfContentsItem[]
+}
+export interface RenderBlogMarkdownOptions {
+  /** Render single newlines as <br>, for fields that were plain text before. */
+  breaks?: boolean
 }
 
 const hasControls = (value: string) =>
@@ -40,7 +45,15 @@ export function sanitizeBlogHref(value: string): string {
   }
   return ''
 }
+const hasDotSegment = (value: string) =>
+  value
+    .split(/[?#]/)[0]
+    .split('/')
+    .some((part) =>
+      ['.', '..'].includes(part.toLowerCase().replace(/%2e/g, '.'))
+    )
 export function safeBlogImage(value: string): string {
+  if (hasDotSegment(value)) return ''
   if (
     /^[a-zA-Z0-9_-]+\//.test(value) &&
     !value.split('/').some((part) => part === '..' || part === '.')
@@ -56,6 +69,25 @@ export function safeBlogImage(value: string): string {
   }
 }
 
+const escapeAttribute = (value: string) =>
+  value.replace(
+    /[&<>"']/g,
+    (char) =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[
+        char
+      ] as string
+  )
+// Media library paths are resolved like covers; anything that is not a safe
+// raster image is dropped before sanitizing.
+const blogImageSource = (href: string) =>
+  safeBlogImage(href) ? safeBlogImage(getUrl(href)) : ''
+// Marked hands over alt text already entity-escaped; decode before re-escaping.
+const decodeEntities = (value: string) => {
+  const textarea = document.createElement('textarea')
+  textarea.innerHTML = value
+  return textarea.value
+}
+
 const parser = new Marked(
   markedHighlight({
     langPrefix: 'hljs language-',
@@ -64,12 +96,30 @@ const parser = new Marked(
         ? hljs.highlight(code, { language }).value
         : hljs.highlightAuto(code).value
     }
-  })
+  }),
+  {
+    renderer: {
+      image({ href, title, text }) {
+        const src = blogImageSource(href)
+        if (!src) return ''
+        const titleAttribute = title
+          ? ` title="${escapeAttribute(decodeEntities(title))}"`
+          : ''
+        return `<img src="${escapeAttribute(src)}" alt="${escapeAttribute(decodeEntities(text))}"${titleAttribute} loading="lazy">`
+      }
+    }
+  }
 )
 
-export function renderBlogMarkdown(markdown: string): RenderedMarkdown {
+export function renderBlogMarkdown(
+  markdown: string,
+  options: RenderBlogMarkdownOptions = {}
+): RenderedMarkdown {
   const html = DOMPurify.sanitize(
-    parser.parse(markdown || '', { async: false }) as string,
+    parser.parse(markdown || '', {
+      async: false,
+      breaks: Boolean(options.breaks)
+    }) as string,
     {
       ALLOWED_TAGS: [
         'a',
@@ -87,6 +137,7 @@ export function renderBlogMarkdown(markdown: string): RenderedMarkdown {
         'h5',
         'h6',
         'hr',
+        'img',
         'li',
         'ol',
         'p',
@@ -102,13 +153,22 @@ export function renderBlogMarkdown(markdown: string): RenderedMarkdown {
         'tr',
         'ul'
       ],
-      ALLOWED_ATTR: ['class', 'href', 'id', 'rel', 'target', 'title'],
+      ALLOWED_ATTR: [
+        'alt',
+        'class',
+        'href',
+        'id',
+        'loading',
+        'rel',
+        'src',
+        'target',
+        'title'
+      ],
       FORBID_TAGS: [
         'button',
         'embed',
         'form',
         'iframe',
-        'img',
         'input',
         'math',
         'object',
@@ -153,6 +213,15 @@ export function renderBlogMarkdown(markdown: string): RenderedMarkdown {
         anchor.target = '_blank'
         anchor.rel = 'noopener noreferrer'
       }
+    }
+  })
+  // Raw HTML images bypass the renderer, so every <img> is validated again.
+  container.querySelectorAll('img').forEach((image) => {
+    const src = safeBlogImage(image.getAttribute('src') || '')
+    if (!src) image.remove()
+    else {
+      image.setAttribute('src', src)
+      image.setAttribute('loading', 'lazy')
     }
   })
   return { html: container.innerHTML, toc }

@@ -96,6 +96,17 @@
   height: auto;
   padding-top: 24px;
 }
+.markdown-editor {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  width: 100%;
+}
+.markdown-editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 .blog-case-preview {
   padding: 24px 0;
 }
