@@ -23,6 +23,8 @@ describe('public route boundary', () => {
     expect(routeByPath('/about').meta.public).toBe(true)
     expect(routeByPath('/certifications').name).toBe('PublicCertifications')
     expect(routeByPath('/certifications').meta.public).toBe(true)
+    expect(routeByPath('/projects').name).toBe('PublicProjects')
+    expect(routeByPath('/projects').meta.public).toBe(true)
     expect(routeByPath('/admin').meta.public).not.toBe(true)
   })
 

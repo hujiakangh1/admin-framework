@@ -1201,3 +1201,56 @@
     transition: none;
   }
 }
+
+/* Open source project cards reuse .public-card; these add the metadata rows. */
+.project-card .card-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  box-sizing: border-box;
+}
+.project-link {
+  color: var(--public-ink);
+  overflow-wrap: anywhere;
+}
+.project-link::after {
+  content: ' ↗';
+  color: var(--public-primary);
+}
+.project-link:hover,
+.project-link:focus-visible {
+  color: var(--public-primary);
+}
+.project-archived {
+  color: #a15c07;
+}
+.project-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.project-topics li {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--public-primary) 10%, transparent);
+  color: var(--public-primary);
+  font-size: 12px;
+}
+.project-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: auto 0 0;
+  color: var(--public-muted);
+  font-size: 12px;
+}
+.project-homepage {
+  margin-top: 12px;
+  align-self: flex-start;
+}
+.public-portal[data-theme='dark'] .project-archived {
+  color: #f0b45a;
+}

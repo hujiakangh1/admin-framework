@@ -91,3 +91,38 @@ type AdminSiteProfile struct {
 	CreatedAt      time.Time            `json:"createdAt"`
 	UpdatedAt      time.Time            `json:"updatedAt"`
 }
+
+type PublicGitHubProject struct {
+	Owner       string     `json:"owner"`
+	Name        string     `json:"name"`
+	URL         string     `json:"url"`
+	Description string     `json:"description"`
+	Language    string     `json:"language"`
+	Stars       int        `json:"stars"`
+	Forks       int        `json:"forks"`
+	Topics      []string   `json:"topics"`
+	HomepageURL string     `json:"homepageUrl"`
+	Archived    bool       `json:"archived"`
+	PushedAt    *time.Time `json:"pushedAt"`
+	Featured    bool       `json:"featured"`
+}
+
+type AdminGitHubProject struct {
+	PublicGitHubProject
+	ID                uint       `json:"id"`
+	RepositoryURL     string     `json:"repositoryUrl"`
+	CustomDescription string     `json:"customDescription"`
+	GitHubDescription string     `json:"githubDescription"`
+	SortOrder         int        `json:"sortOrder"`
+	IsPublic          bool       `json:"isPublic"`
+	SyncStatus        string     `json:"syncStatus"`
+	SyncError         string     `json:"syncError"`
+	SyncedAt          *time.Time `json:"syncedAt"`
+	LastAttemptAt     *time.Time `json:"lastAttemptAt"`
+	CreatedAt         time.Time  `json:"createdAt"`
+	UpdatedAt         time.Time  `json:"updatedAt"`
+}
+
+type SyncAllResult struct {
+	Started bool `json:"started"`
+}

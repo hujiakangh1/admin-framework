@@ -1,17 +1,27 @@
 <script setup lang="ts">
   import { computed, onMounted, ref } from 'vue'
-  import { getPublicArticles, getPublicCases } from '@/api/blog/public'
+  import {
+    getPublicArticles,
+    getPublicCases,
+    getPublicProjects
+  } from '@/api/blog/public'
   import { usePublicProfile } from '@/composables/usePublicProfile'
-  import type { PublicArticleSummary, PublicCaseSummary } from '@/types/blog'
+  import type {
+    PublicArticleSummary,
+    PublicCaseSummary,
+    PublicGitHubProject
+  } from '@/types/blog'
   import ArticleCard from '@/components/public/ArticleCard.vue'
   import CaseCard from '@/components/public/CaseCard.vue'
   import ContactPanel from '@/components/public/ContactPanel.vue'
   import ContentState from '@/components/public/ContentState.vue'
   import CertificationGallery from '@/components/public/CertificationGallery.vue'
+  import ProjectGallery from '@/components/public/ProjectGallery.vue'
   import { featuredCertifications } from '@/utils/certifications'
   const { profile, error: profileError, load: loadProfile } = usePublicProfile()
   const articles = ref<PublicArticleSummary[]>([])
   const cases = ref<PublicCaseSummary[]>([])
+  const projects = ref<PublicGitHubProject[]>([])
   const articleError = ref(false)
   const caseError = ref(false)
   const loading = ref(true)
@@ -39,6 +49,14 @@
         })
         .catch(() => {
           caseError.value = true
+        }),
+      // The projects section is optional: it hides on failure or no data.
+      getPublicProjects({ page: 1, pageSize: 3, featured: true })
+        .then((r) => {
+          projects.value = r.code === 0 ? (r.data.list ?? []).slice(0, 3) : []
+        })
+        .catch(() => {
+          projects.value = []
         })
     ])
     loading.value = false
@@ -120,6 +138,16 @@
       >
     </div>
     <CertificationGallery :items="certifications" />
+  </section>
+  <section v-if="projects.length" class="public-section">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">OPEN SOURCE</p>
+        <h2>开源项目</h2>
+      </div>
+      <RouterLink to="/projects" class="text-link">查看全部项目 ↗</RouterLink>
+    </div>
+    <ProjectGallery :items="projects" />
   </section>
   <section class="public-section">
     <div class="section-heading">

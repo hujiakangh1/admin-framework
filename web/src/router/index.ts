@@ -48,6 +48,12 @@ export const staticRoutes: RouteRecordRaw[] = [
         component: () => import('@/view/public/certifications/index.vue')
       },
       {
+        path: 'projects',
+        name: 'PublicProjects',
+        meta: { public: true, title: '开源项目' },
+        component: () => import('@/view/public/projects/index.vue')
+      },
+      {
         path: 'about',
         name: 'PublicAbout',
         meta: { public: true, title: '关于我' },

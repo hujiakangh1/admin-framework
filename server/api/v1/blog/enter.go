@@ -16,6 +16,7 @@ type ApiGroup struct {
 	ArticleApi
 	CaseStudyApi
 	SiteProfileApi
+	GitHubProjectApi
 }
 
 func failPublicNotFound(c *gin.Context) {

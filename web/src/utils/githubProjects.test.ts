@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest'
+import {
+  formatCount,
+  formatUpdatedDate,
+  isLikelyRepositoryUrl,
+  syncStatusLabel
+} from './githubProjects'
+
+describe('formatCount', () => {
+  it('keeps small numbers and abbreviates thousands', () => {
+    expect(formatCount(999)).toBe('999')
+    expect(formatCount(1234)).toBe('1.2k')
+    expect(formatCount(12000)).toBe('12k')
+    expect(formatCount(0)).toBe('0')
+  })
+})
+
+describe('formatUpdatedDate', () => {
+  it('formats in Asia/Shanghai calendar days', () => {
+    expect(formatUpdatedDate('2026-12-16T17:30:00Z')).toBe('2026-12-17')
+  })
+
+  it('returns empty text for missing or invalid dates', () => {
+    expect(formatUpdatedDate(null)).toBe('')
+    expect(formatUpdatedDate('not-a-date')).toBe('')
+  })
+})
+
+describe('isLikelyRepositoryUrl', () => {
+  it('accepts the forms the server accepts', () => {
+    for (const input of [
+      'owner/repo',
+      'github.com/Owner/Repo.js',
+      'https://github.com/a-b/c_d/',
+      'https://github.com/a/b.git',
+      '  https://www.github.com/a/b  '
+    ]) {
+      expect(isLikelyRepositoryUrl(input), input).toBe(true)
+    }
+  })
+
+  it('rejects the forms the server rejects', () => {
+    for (const input of [
+      '',
+      'a',
+      'a/b/c',
+      'https://gitlab.com/a/b',
+      'http://github.com/a/b',
+      'https://user@github.com/a/b',
+      'a/..',
+      'a/.',
+      '-a/b',
+      'a--b/c?x=1',
+      'https://github.com/a/b#x',
+      'a'.repeat(40) + '/b',
+      'a/' + 'b'.repeat(101)
+    ]) {
+      expect(isLikelyRepositoryUrl(input), input).toBe(false)
+    }
+  })
+})
+
+describe('syncStatusLabel', () => {
+  it('describes every sync outcome', () => {
+    expect(syncStatusLabel('ok', '')).toBe('同步成功')
+    expect(syncStatusLabel('pending', '')).toBe('待同步')
+    expect(syncStatusLabel('not_found', '')).toBe('未找到仓库')
+    expect(syncStatusLabel('failed', 'rate_limited')).toBe(
+      '同步失败：GitHub 限流'
+    )
+    expect(syncStatusLabel('failed', 'network')).toBe('同步失败：网络错误')
+    expect(syncStatusLabel('failed', 'bad_response')).toBe('同步失败：响应异常')
+  })
+})

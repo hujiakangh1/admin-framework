@@ -116,3 +116,40 @@ export type ArticlePageResult = PageResult<PublicArticleSummary>
 export type CasePageResult = PageResult<PublicCaseSummary>
 export type AdminArticlePageResult = PageResult<AdminArticle>
 export type AdminCaseStudyPageResult = PageResult<AdminCaseStudy>
+
+export interface PublicGitHubProject {
+  owner: string
+  name: string
+  url: string
+  description: string
+  language: string
+  stars: number
+  forks: number
+  topics: string[]
+  homepageUrl: string
+  archived: boolean
+  pushedAt: string | null
+  featured: boolean
+}
+export type GitHubSyncStatus = 'pending' | 'ok' | 'not_found' | 'failed'
+export interface AdminGitHubProject extends PublicGitHubProject {
+  id: number
+  repositoryUrl: string
+  customDescription: string
+  githubDescription: string
+  sortOrder: number
+  isPublic: boolean
+  syncStatus: GitHubSyncStatus
+  syncError: string
+  syncedAt: string | null
+  lastAttemptAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+export interface SaveGitHubProjectPayload {
+  repositoryUrl: string
+  customDescription: string
+  sortOrder: number
+  isPublic: boolean
+  featured: boolean
+}

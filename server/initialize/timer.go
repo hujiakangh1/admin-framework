@@ -1,11 +1,14 @@
 package initialize
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"time"
 
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
+	blogService "github.com/flipped-aurora/gin-vue-admin/server/service/blog"
 	fileService "github.com/flipped-aurora/gin-vue-admin/server/service/example"
 	integrationService "github.com/flipped-aurora/gin-vue-admin/server/service/integration"
 	"github.com/flipped-aurora/gin-vue-admin/server/task"
@@ -44,7 +47,31 @@ func Timer() {
 		}
 
 		registerIntegrationScheduler(option)
+		registerBlogProjectSync(option)
 	}()
+}
+
+// blogProjectSyncCron refreshes GitHub metadata for the blog's open source
+// projects every six hours.
+const blogProjectSyncCron = "BlogGitHubProjectSync"
+
+func registerBlogProjectSync(option []cron.Option) {
+	global.GVA_Timer.Clear(blogProjectSyncCron)
+	_, err := global.GVA_Timer.AddTaskByFunc(blogProjectSyncCron, "0 0 */6 * * *", blogProjectSyncTick, "同步博客开源项目 GitHub 数据", option...)
+	if err != nil {
+		global.GVA_LOG.Error("注册开源项目同步任务失败", zap.Error(err))
+	}
+}
+
+func blogProjectSyncTick() {
+	db := global.GVA_DB
+	if db == nil {
+		return
+	}
+	err := blogService.GitHubProjectSyncerFor(db).SyncAll(context.Background())
+	if err != nil && !errors.Is(err, blogService.ErrSyncAllRunning) {
+		global.GVA_LOG.Error("开源项目同步失败", zap.Error(err))
+	}
 }
 
 // integrationSchedulerCron owns the one-minute tick that dispatches automatic
