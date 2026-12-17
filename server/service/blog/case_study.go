@@ -34,6 +34,16 @@ func (s *CaseStudyService) Save(req blogReq.SaveCaseStudyReq) (blogRes.AdminCase
 	if err := validateMedia(s.db, strings.TrimSpace(req.CoverImageURL)); err != nil {
 		return blogRes.AdminCaseStudy{}, err
 	}
+	for _, section := range []struct{ label, markdown string }{
+		{"背景与痛点", req.PainPoints},
+		{"解决方案", req.Solution},
+		{"技术实现", req.TechnicalImplementation},
+		{"成果指标", req.ResultMetrics},
+	} {
+		if err := validateMarkdownImages(s.db, section.label, section.markdown); err != nil {
+			return blogRes.AdminCaseStudy{}, err
+		}
+	}
 
 	var caseStudy blog.CaseStudy
 	err = s.db.Transaction(func(tx *gorm.DB) error {
