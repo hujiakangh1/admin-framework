@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	v1 "github.com/flipped-aurora/gin-vue-admin/server/api/v1"
@@ -96,4 +97,36 @@ func TestPublicProjectsSetsNoStore(t *testing.T) {
 	require.NoError(t, json.Unmarshal(writer.Body.Bytes(), &body))
 	require.Equal(t, 0, body.Code)
 	require.Empty(t, body.Data.List)
+}
+
+// contextAwareGitHubClient fails like a real HTTP fetch when its context is
+// already cancelled, and succeeds otherwise.
+type contextAwareGitHubClient struct{}
+
+func (contextAwareGitHubClient) FetchRepository(ctx context.Context, _ blogService.RepositoryRef) (blogService.GitHubRepoInfo, error) {
+	if ctx.Err() != nil {
+		return blogService.GitHubRepoInfo{}, &blogService.GitHubFetchError{Code: blogModel.SyncErrorNetwork}
+	}
+	return blogService.GitHubRepoInfo{Language: "Go", Stars: 3, Topics: []string{}}, nil
+}
+
+func TestCreateProjectSyncSurvivesCancelledRequest(t *testing.T) {
+	engine, db := publicBlogRouter(t)
+	api := &v1.ApiGroupApp.BlogApiGroup.GitHubProjectApi
+	previous := api.NewSyncer
+	syncer := blogService.NewGitHubProjectSyncer(db, contextAwareGitHubClient{})
+	api.NewSyncer = func() *blogService.GitHubProjectSyncer { return syncer }
+	t.Cleanup(func() { api.NewSyncer = previous })
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	request := httptest.NewRequest(http.MethodPost, "/blog/projects", strings.NewReader(`{"repositoryUrl":"owner/repo","isPublic":true}`)).WithContext(ctx)
+	request.Header.Set("Content-Type", "application/json")
+	engine.ServeHTTP(httptest.NewRecorder(), request)
+
+	var project blogModel.GitHubProject
+	require.NoError(t, db.Where("full_name_key = ?", "owner/repo").First(&project).Error)
+	require.Equal(t, blogModel.SyncStatusOK, project.SyncStatus)
+	require.Equal(t, 3, project.Stars)
+	require.NotNil(t, project.SyncedAt)
 }
