@@ -32,6 +32,8 @@ Paginated endpoints return `data` using the existing GVA pagination shape:
 - `GET /sync/logList`: paginated run logs, filters `syncType`, `triggerType`, `status`, newest first.
 - `GET /sync/recordList`: paginated sync records, filters `syncType`, `status`, `lastErrorCode`, `runId` (exact) and `sourceBizNo`, `targetBizNo` (case-insensitive contains), newest first.
 - `GET /sync/record?id=`: one sync record; unknown id fails with `同步记录不存在`.
+- `GET /sync/scheduleList`: `data = { list, intervals }`. `list` holds the four automatic plans in display order (`sales_order_lingxing_to_kingdee`, `warehouse_kingdee_to_lingxing`, `material_kingdee_to_lingxing`, `retry`) with `scheduleType, enabled, intervalMinutes, nextRunAt, lastRunAt, lastStatus, lastMessage, lastRunId, updatedBy`; `intervals` is `[5, 10, 30, 60, 1440]`.
+- `PUT /sync/schedule`: body `{ scheduleType, enabled, intervalMinutes }`; returns the updated plan. Unknown type or interval fails with a message starting `自动同步参数错误`. Operation-recorded.
 
 ## Sync run response
 
@@ -93,9 +95,18 @@ Run statuses:
 - `partial_failed`
 - `failed`
 
+Automatic plan `lastStatus`:
+
+- `success`
+- `partial`
+- `failed`
+- `skipped_running`
+- `skipped_not_configured`
+- `nothing_to_retry`
+
 ## Frontend
 
 - API client: `web/src/api/integration.ts`; types: `web/src/types/integration.ts`; code labels: `web/src/view/integration/labels.ts` (unknown codes are shown as-is).
-- Pages: `view/integration/connections/index.vue` (连接配置), `view/integration/mappings/index.vue` (基础资料映射), `view/integration/sync/index.vue` (同步中心).
+- Pages: `view/integration/connections/index.vue` (连接配置), `view/integration/mappings/index.vue` (基础资料映射), `view/integration/sync/index.vue` (同步中心, with `AutoSyncPanel.vue` for automatic plans; enabling sales orders asks for confirmation, rules in `autoSync.ts`).
 - Connection edits default to `preserveSecrets: true` when the record holds credentials; changing `baseUrl` forces re-entry of all saved credentials (`connectionForm.ts`).
 - Routes are under JWT/Casbin. Fresh installs seed APIs, menus and authority 888 policies; existing deployments run `go run ./cmd/integration-provision --provision --authority=888 --apply` from `server/` and restart the API.

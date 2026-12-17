@@ -107,7 +107,7 @@
 - 删掉现有 4 个只写日志的任务。
 - 改为在专用的 cron 名 `KingdeeLingxingScheduler` 下注册一个每分钟触发的任务（`0 * * * * *`），注册前先 `Clear` 这个 cron 名，这样 `Reload()` 不会重复注册。
 - 任务内容：`global.GVA_DB` 为空时直接返回，否则调用 `Tick`。
-- 服务关闭时（`core/server_run.go` 关闭 HTTP 服务之后）调用调度器的 `Stop()`。
+- 服务关闭时（`main.go` 中 `core.RunServer()` 返回、HTTP 服务已关闭之后）调用 `initialize.StopTimers()`：停止所有定时任务、取消正在进行的自动同步，并最多等 10 秒让它们写回结果。
 
 ### 5.5 接口
 
