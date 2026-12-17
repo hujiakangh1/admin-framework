@@ -728,6 +728,16 @@
   border: 1px solid #dce3ee;
   padding: 9px 15px;
 }
+.markdown-article img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 24px auto;
+  border-radius: 6px;
+}
+.markdown-article th {
+  background: #f5f7fb;
+}
 .markdown-article blockquote {
   margin: 24px 0;
   border-left: 3px solid #9db5e9;
@@ -749,6 +759,12 @@
 .case-section h2 {
   font-size: 24px;
   margin-bottom: 20px;
+}
+.case-section .markdown-article {
+  color: var(--public-muted);
+}
+.case-section .markdown-article > :first-child {
+  margin-top: 0;
 }
 .technology-stack {
   display: flex;

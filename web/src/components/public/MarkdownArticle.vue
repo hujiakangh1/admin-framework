@@ -2,7 +2,9 @@
   import { computed } from 'vue'
   import { renderBlogMarkdown } from '@/utils/blogMarkdown'
   import 'highlight.js/styles/github.css'
-  const props = defineProps<{ markdown: string }>()
-  const rendered = computed(() => renderBlogMarkdown(props.markdown))
+  const props = defineProps<{ markdown: string; breaks?: boolean }>()
+  const rendered = computed(() =>
+    renderBlogMarkdown(props.markdown, { breaks: props.breaks })
+  )
 </script>
 <template><div class="markdown-article" v-html="rendered.html" /></template>

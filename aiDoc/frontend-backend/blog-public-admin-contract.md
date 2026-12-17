@@ -85,6 +85,9 @@
 - 初始化动态菜单后按路径重新解析深层链接，避免旧的 fallback 名称导致刷新卡住。未知后台路径进入受保护 `/layout/404`。
 - 公开 API 使用请求工具的 `publicRequest` 模式：不附加管理令牌，不触发后台加载遮罩或后台错误弹窗。
 - 图片只能由管理员通过已有受保护媒体库上传/选择；保存时核验媒体库记录和图片扩展名。公开页仅消费持久化受控 URL，无上传入口。
-- Markdown 唯一 HTML 输出组件为 `MarkdownArticle.vue`，由 `web/src/utils/blogMarkdown.ts` 统一使用 DOMPurify 白名单清理。仅保留高亮需要的安全 span/class，不允许图片、SVG、内联事件、样式或危险协议。标题目录由清理后的纯文本生成。
+- Markdown 唯一 HTML 输出组件为 `MarkdownArticle.vue`，由 `web/src/utils/blogMarkdown.ts` 统一使用 DOMPurify 白名单清理。仅保留高亮需要的安全 span/class 与经校验的 `<img>`，不允许 SVG、内联事件、样式或危险协议。标题目录由清理后的纯文本生成。
+- 正文图片：`![说明](url)` 经 `getUrl` 解析后再由 `safeBlogImage` 校验，只保留 JPG/PNG/GIF/WebP/AVIF 且协议为 http(s) 或站内路径的图片，拒绝 `data:`、SVG、`.`/`..`（含 `%2e`）路径段；原始 HTML `<img>` 同样二次校验，不合格的直接移除。正文图片仅在前端渲染时校验，后端不核验媒体库记录；后台工具栏只从媒体库选图插入。
+- 案例 `painPoints / solution / technicalImplementation / resultMetrics` 按 Markdown 渲染（`breaks: true`，单个换行保留为换行，兼容旧的纯文本内容）；文章正文 `contentMarkdown` 仍按标准 Markdown（单换行不换行）。接口字段与类型不变。
+- 后台正文编辑器 `web/src/view/blog/components/MarkdownEditor.vue`：工具栏支持标题、加粗、斜体、删除线、行内代码、引用、列表、编号、代码块、链接、表格、图片、分割线，Ctrl/⌘+B、Ctrl/⌘+I 快捷键；文本变换逻辑在 `markdownToolbar.ts`。
 
 发布顺序：后端 → 博客迁移与初始化 → 重启服务加载策略 → API 验证 → 前端。见 `docs/operations/blog-provision.md`。

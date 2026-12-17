@@ -5,6 +5,8 @@
   import type { AdminCaseStudy } from '@/types/blog'
   import { casePayload } from './editor'
   import BlogImagePicker from './BlogImagePicker.vue'
+  import MarkdownEditor from './MarkdownEditor.vue'
+  import MarkdownArticle from '@/components/public/MarkdownArticle.vue'
   const open = defineModel<boolean>({ default: false })
   const props = defineProps<{ item?: AdminCaseStudy }>()
   const emit = defineEmits<{ saved: [] }>()
@@ -95,7 +97,12 @@
       <p>{{ form.scenario }} · {{ form.resultSummary }}</p>
       <section v-for="section in sections" :key="section.key">
         <h2>{{ section.label }}</h2>
-        <p class="preserve-lines">{{ form[section.key] || '暂未填写' }}</p>
+        <MarkdownArticle
+          v-if="form[section.key]"
+          :markdown="form[section.key]"
+          breaks
+        />
+        <p v-else class="preserve-lines">暂未填写</p>
       </section>
     </div>
     <el-form
@@ -123,11 +130,11 @@
         v-for="section in sections"
         :key="section.key"
         :label="section.label"
-        ><el-input
+        ><MarkdownEditor
           v-model="form[section.key]"
-          type="textarea"
-          :rows="4"
-          maxlength="100000" /></el-form-item
+          :rows="6"
+          :maxlength="100000"
+          placeholder="支持 Markdown，可用工具栏插入图片、表格等。" /></el-form-item
       ><el-form-item label="技术栈（最多 20 项）"
         ><div class="blog-repeat-list">
           <div
