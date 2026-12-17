@@ -25,6 +25,7 @@ func bizModel() error {
 		blog.CaseStudy{},
 		blog.SiteProfile{},
 		blog.SlugReservation{},
+		blog.GitHubProject{},
 	)
 	if err != nil {
 		return err

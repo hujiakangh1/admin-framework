@@ -42,7 +42,7 @@ func TestStartupSchemaCheckReportsMissingBlogColumns(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, raw.Close())
 	})
-	require.NoError(t, db.AutoMigrate(&blog.Article{}, &blog.CaseStudy{}, &blog.SiteProfile{}, &blog.SlugReservation{}))
+	require.NoError(t, db.AutoMigrate(&blog.Article{}, &blog.CaseStudy{}, &blog.SiteProfile{}, &blog.SlugReservation{}, &blog.GitHubProject{}))
 	require.NoError(t, db.Exec("ALTER TABLE blog_site_profiles DROP COLUMN certifications_json").Error)
 	global.GVA_DB, global.GVA_LOG = db, zap.NewNop()
 	require.Equal(t, []string{"blog_site_profiles.certifications_json"}, checkBlogSchema())

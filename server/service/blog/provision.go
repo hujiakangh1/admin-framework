@@ -99,6 +99,7 @@ func (p *Provisioner) Migrate(ctx context.Context) error {
 	return p.db.WithContext(ctx).AutoMigrate(
 		&blogModel.Article{}, &blogModel.CaseStudy{},
 		&blogModel.SiteProfile{}, &blogModel.SlugReservation{},
+		&blogModel.GitHubProject{},
 	)
 }
 

@@ -98,7 +98,7 @@ func TestProvisionerMigrateCreatesOnlyBlogTables(t *testing.T) {
 	t.Cleanup(func() { _ = sqlDB.Close() })
 
 	require.NoError(t, NewProvisioner(db, 888).Migrate(context.Background()))
-	for _, model := range []interface{}{&blogModel.Article{}, &blogModel.CaseStudy{}, &blogModel.SiteProfile{}, &blogModel.SlugReservation{}} {
+	for _, model := range []interface{}{&blogModel.Article{}, &blogModel.CaseStudy{}, &blogModel.SiteProfile{}, &blogModel.SlugReservation{}, &blogModel.GitHubProject{}} {
 		require.True(t, db.Migrator().HasTable(model))
 	}
 	for _, model := range []interface{}{&system.SysApi{}, &system.SysIgnoreApi{}, &system.SysBaseMenu{}, &system.SysAuthority{}, &gormadapter.CasbinRule{}} {
