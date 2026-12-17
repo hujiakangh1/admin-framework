@@ -29,12 +29,32 @@ type GitHubProjectSyncer struct {
 	client     GitHubClient
 	now        func() time.Time
 	pause      time.Duration
-	running    sync.Map
+	runningMu  sync.Mutex
+	running    map[uint]chan struct{} // closed when that project's sync ends
 	allRunning atomic.Bool
 }
 
 func NewGitHubProjectSyncer(db *gorm.DB, client GitHubClient) *GitHubProjectSyncer {
-	return &GitHubProjectSyncer{db: db, client: client, now: time.Now, pause: time.Second}
+	return &GitHubProjectSyncer{db: db, client: client, now: time.Now, pause: time.Second, running: map[uint]chan struct{}{}}
+}
+
+// tryLock claims the project's sync slot, or reports that another sync holds
+// it together with a channel that closes when that sync ends.
+func (s *GitHubProjectSyncer) tryLock(id uint) (bool, <-chan struct{}) {
+	s.runningMu.Lock()
+	defer s.runningMu.Unlock()
+	if done, busy := s.running[id]; busy {
+		return false, done
+	}
+	s.running[id] = make(chan struct{})
+	return true, nil
+}
+
+func (s *GitHubProjectSyncer) unlock(id uint) {
+	s.runningMu.Lock()
+	defer s.runningMu.Unlock()
+	close(s.running[id])
+	delete(s.running, id)
 }
 
 var (
@@ -54,10 +74,33 @@ func GitHubProjectSyncerFor(db *gorm.DB) *GitHubProjectSyncer {
 }
 
 func (s *GitHubProjectSyncer) SyncOne(ctx context.Context, id uint) (blogRes.AdminGitHubProject, error) {
-	if _, busy := s.running.LoadOrStore(id, struct{}{}); busy {
+	if ok, _ := s.tryLock(id); !ok {
 		return blogRes.AdminGitHubProject{}, invalid("该项目正在同步，请稍后")
 	}
-	defer s.running.Delete(id)
+	return s.syncLocked(ctx, id)
+}
+
+// SyncAfterSave syncs a project whose repository was just saved. Unlike
+// SyncOne it waits for a sync already running on the project, which may be
+// fetching the replaced repository and whose result is then discarded, so the
+// new repository is never silently left unsynced. It gives up when ctx ends.
+func (s *GitHubProjectSyncer) SyncAfterSave(ctx context.Context, id uint) (blogRes.AdminGitHubProject, error) {
+	for {
+		ok, done := s.tryLock(id)
+		if ok {
+			return s.syncLocked(ctx, id)
+		}
+		select {
+		case <-done:
+		case <-ctx.Done():
+			return blogRes.AdminGitHubProject{}, ctx.Err()
+		}
+	}
+}
+
+// syncLocked runs with the project's sync slot held and releases it.
+func (s *GitHubProjectSyncer) syncLocked(ctx context.Context, id uint) (blogRes.AdminGitHubProject, error) {
+	defer s.unlock(id)
 	var project blog.GitHubProject
 	if err := s.db.WithContext(ctx).First(&project, id).Error; err != nil {
 		return blogRes.AdminGitHubProject{}, err
@@ -135,11 +178,11 @@ func (s *GitHubProjectSyncer) syncAll(ctx context.Context) error {
 			case <-time.After(s.pause):
 			}
 		}
-		if _, busy := s.running.LoadOrStore(project.ID, struct{}{}); busy {
+		if ok, _ := s.tryLock(project.ID); !ok {
 			continue
 		}
 		err := s.syncProject(ctx, project)
-		s.running.Delete(project.ID)
+		s.unlock(project.ID)
 		if err != nil && firstErr == nil {
 			firstErr = err
 		}

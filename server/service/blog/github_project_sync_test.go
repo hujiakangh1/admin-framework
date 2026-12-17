@@ -256,3 +256,73 @@ func TestGitHubProjectSyncerForReusesInstancePerDB(t *testing.T) {
 	require.Same(t, GitHubProjectSyncerFor(db), GitHubProjectSyncerFor(db))
 	require.NotSame(t, GitHubProjectSyncerFor(db), GitHubProjectSyncerFor(newSyncTestDB(t)))
 }
+
+func TestSyncAfterSaveWaitsForInFlightSyncOfOldRepository(t *testing.T) {
+	db := newSyncTestDB(t)
+	project := addProject(t, db, "owner/old", true)
+	entered, release := make(chan struct{}), make(chan struct{})
+	client := &fakeGitHubClient{
+		before: func(ref RepositoryRef) {
+			if ref.Key() == "owner/old" {
+				close(entered)
+				<-release
+			}
+		},
+		result: func(RepositoryRef) (GitHubRepoInfo, error) { return okInfo(7), nil },
+	}
+	syncer := newTestSyncer(db, client)
+	require.NoError(t, syncer.StartSyncAll())
+	<-entered
+
+	// The admin points the project at another repository while the old one
+	// is still being fetched.
+	_, changed, err := NewGitHubProjectService(db).Save(blogReq.SaveGitHubProjectReq{
+		ID: project.ID, RepositoryURL: "owner/new", IsPublic: true,
+	})
+	require.NoError(t, err)
+	require.True(t, changed)
+
+	done := make(chan struct{})
+	var synced blogRes.AdminGitHubProject
+	var syncErr error
+	go func() {
+		synced, syncErr = syncer.SyncAfterSave(context.Background(), project.ID)
+		close(done)
+	}()
+	select {
+	case <-done:
+		t.Fatalf("SyncAfterSave returned before the in-flight sync finished: %v", syncErr)
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(release)
+	<-done
+	require.NoError(t, syncErr)
+	require.Equal(t, model.SyncStatusOK, synced.SyncStatus)
+	require.Equal(t, "new", synced.Name)
+	require.Equal(t, 7, synced.Stars)
+	require.Equal(t, 1, client.count("owner/new"))
+}
+
+func TestSyncAfterSaveGivesUpWhenContextEnds(t *testing.T) {
+	db := newSyncTestDB(t)
+	project := addProject(t, db, "owner/repo", true)
+	entered, release := make(chan struct{}), make(chan struct{})
+	defer close(release)
+	syncer := newTestSyncer(db, &fakeGitHubClient{
+		before: func(RepositoryRef) {
+			select {
+			case <-entered:
+			default:
+				close(entered)
+			}
+			<-release
+		},
+		result: func(RepositoryRef) (GitHubRepoInfo, error) { return okInfo(1), nil },
+	})
+	go func() { _, _ = syncer.SyncOne(context.Background(), project.ID) }()
+	<-entered
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Millisecond)
+	defer cancel()
+	_, err := syncer.SyncAfterSave(ctx, project.ID)
+	require.ErrorIs(t, err, context.DeadlineExceeded)
+}

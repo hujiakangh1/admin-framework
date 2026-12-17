@@ -44,7 +44,7 @@
 | `GET /blog/projects` | 开源项目管理分页（最多 30 条）；`data` 额外带 `syncAllRunning`，表示全部同步（含定时任务）是否仍在进行 |
 | `POST /blog/projects` | `{ repositoryUrl, customDescription, sortOrder, isPublic, featured }`；保存后立即同步一次，同步失败不影响保存 |
 | `GET /blog/projects/:id` | 管理详情 |
-| `PUT /blog/projects/:id` | 同创建字段；仓库地址变化时清空旧同步数据并重新同步 |
+| `PUT /blog/projects/:id` | 同创建字段；仓库地址变化时清空旧同步数据并重新同步。若该项目正被全部同步或定时任务同步，会等那次同步结束（旧仓库的结果被丢弃）再同步新仓库，最多等 30 秒 |
 | `DELETE /blog/projects/:id` | 硬删除，可重新添加同一仓库 |
 | `POST /blog/projects/:id/sync` | 立即同步该项目，返回最新记录；同一项目同步中返回业务提示 |
 | `POST /blog/projects/sync` | 后台启动全部同步并立即返回 `{ started: true }`；运行中返回业务提示 |
