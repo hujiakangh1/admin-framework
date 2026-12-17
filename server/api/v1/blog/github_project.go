@@ -1,6 +1,8 @@
 package blog
 
 import (
+	"context"
+
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	blogReq "github.com/flipped-aurora/gin-vue-admin/server/model/blog/request"
 	blogRes "github.com/flipped-aurora/gin-vue-admin/server/model/blog/response"
@@ -126,9 +128,13 @@ func (a *GitHubProjectApi) save(c *gin.Context, req blogReq.SaveGitHubProjectReq
 		return
 	}
 	if changed {
-		// GitHub failures are recorded on the row; only a busy lock or a
-		// database error lands here, and the saved project still stands.
-		if synced, syncErr := a.syncer().SyncOne(c.Request.Context(), result.ID); syncErr == nil {
+		// The project is already saved, so its first sync must finish even if
+		// the admin closes the page: an aborted request would otherwise leave
+		// it unsynced and hidden until the next scheduled run. GitHub failures
+		// are recorded on the row; only a busy lock or a database error lands
+		// here, and the saved project still stands.
+		ctx := context.WithoutCancel(c.Request.Context())
+		if synced, syncErr := a.syncer().SyncOne(ctx, result.ID); syncErr == nil {
 			result = synced
 		}
 	}
