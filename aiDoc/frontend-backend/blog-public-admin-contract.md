@@ -41,7 +41,7 @@
 | `POST /blog/cases/:id/offline` | 无请求正文，恢复草稿 |
 | `GET /blog/site-profile` | ID=1 单例管理详情，包含私人渠道 |
 | `PUT /blog/site-profile` | 上方公开资料字段集合，允许传入未公开渠道 |
-| `GET /blog/projects` | 开源项目管理分页（最多 30 条）；`data` 额外带 `syncAllRunning`，表示全部同步（含定时任务）是否仍在进行 |
+| `GET /blog/projects` | 开源项目管理分页（最多 30 条，新增在进程内串行执行，并发新增不会超限；仅覆盖单个 API 进程）；`data` 额外带 `syncAllRunning`，表示全部同步（含定时任务）是否仍在进行 |
 | `POST /blog/projects` | `{ repositoryUrl, customDescription, sortOrder, isPublic, featured }`；保存后立即同步一次，同步失败不影响保存 |
 | `GET /blog/projects/:id` | 管理详情 |
 | `PUT /blog/projects/:id` | 同创建字段；仓库地址变化时清空旧同步数据并重新同步。若该项目正被全部同步或定时任务同步，会等那次同步结束（旧仓库的结果被丢弃）再同步新仓库，最多等 30 秒 |
