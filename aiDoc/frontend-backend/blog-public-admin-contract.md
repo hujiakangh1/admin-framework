@@ -10,6 +10,7 @@
 | `GET /public/articles/:slug` | 文章列表条目加 `contentMarkdown, seoDescription` |
 | `GET /public/cases` | 分页；条目只包含 `title, slug, scenario, resultSummary, coverImageUrl, featured` |
 | `GET /public/cases/:slug` | 案例条目加 `painPoints, solution, technicalImplementation, resultMetrics, technologyStack, publishedAt` |
+| `GET /public/projects` | 分页；条目只包含 `owner, name, url, description, language, stars, forks, topics, homepageUrl, archived, pushedAt, featured`；支持 `featured=true` |
 | `GET /public/site-profile` | `brandName, roleDescription, heroTitle, heroSummary, avatarUrl, brandLogoUrl, capabilities, biography, professionalFocus, collaborationApproach, contactChannels, certifications` |
 
 公开 DTO 不包含数据库 ID、发布状态、创建/更新时间。联系渠道 `{ kind, label, value, isPublic }` 仅返回明确 `isPublic=true` 的条目；前端再次过滤。资料未初始化时使用统一不存在响应，不由匿名 GET 创建记录；初始化命令或后台资料读取负责建立单例。
@@ -40,10 +41,28 @@
 | `POST /blog/cases/:id/offline` | 无请求正文，恢复草稿 |
 | `GET /blog/site-profile` | ID=1 单例管理详情，包含私人渠道 |
 | `PUT /blog/site-profile` | 上方公开资料字段集合，允许传入未公开渠道 |
+| `GET /blog/projects` | 开源项目管理分页（最多 30 条） |
+| `POST /blog/projects` | `{ repositoryUrl, customDescription, sortOrder, isPublic, featured }`；保存后立即同步一次，同步失败不影响保存 |
+| `GET /blog/projects/:id` | 管理详情 |
+| `PUT /blog/projects/:id` | 同创建字段；仓库地址变化时清空旧同步数据并重新同步 |
+| `DELETE /blog/projects/:id` | 硬删除，可重新添加同一仓库 |
+| `POST /blog/projects/:id/sync` | 立即同步该项目，返回最新记录；同一项目同步中返回业务提示 |
+| `POST /blog/projects/sync` | 后台启动全部同步并立即返回 `{ started: true }`；运行中返回业务提示 |
 
 管理内容 DTO 在公开详情字段基础上增加 `id, status, createdAt, updatedAt`，案例另含 `sortOrder`；单例另含 `id=1, createdAt, updatedAt`。未发布内容的 `publishedAt=null`，前端类型如实保留空值。请求正文不能指定 ID 或发布状态，ID 只取正整数路径参数。
 
 新建和普通保存不改变发布状态。已发布内容保存时会校验完整性并立即更新公开版本；如需私下编辑，先下线。发布时间不是预约任务，发布立即生效。Slug 在文章与案例之间全局唯一，首次发布后不可修改。
+
+## 开源项目
+
+表 `blog_github_projects` 分开存放管理员字段（仓库、自定义简介、排序、公开、精选）与同步字段（GitHub 简介、语言、Star、Fork、topics、主页、归档、最近推送、同步状态）。同步只写同步字段，且以仓库键为条件，避免覆盖同步期间的后台编辑。
+
+- 仓库地址接受 `owner/repo`、`github.com/owner/repo`、`https://github.com/owner/repo`（可带末尾 `/` 或 `.git`）；按小写 `owner/repo` 查重。前端 `isLikelyRepositoryUrl` 与服务端 `ParseRepository` 规则一致，服务端为准。
+- 自定义简介最多 300 字符、单行；排序 -100000 至 100000；未公开时精选强制为 false。
+- 同步请求 `GET https://api.github.com/repos/{owner}/{repo}`（未认证，不保存令牌），10 秒超时，1 MiB 响应上限。`syncStatus`：`pending | ok | not_found | failed`；`syncError`：`rate_limited | network | bad_response`。失败保留上次成功数据，`syncedAt` 仅记录成功时间，`lastAttemptAt` 记录每次尝试。
+- 定时任务 `BlogGitHubProjectSync` 每 6 小时串行同步全部项目，间隔 1 秒；与后台「全部同步」共用一把锁。
+- 公开条件：`isPublic` 且 `syncStatus != not_found` 且曾成功同步。排序 `sort_order ASC, stars DESC, id ASC`。`description` 取自定义简介，否则取 GitHub 简介；`homepageUrl` 仅保留 HTTPS。
+- 前端：公开页 `/projects`（`PublicProjects`），首页「开源项目」最多 3 个精选、无数据或失败时隐藏；后台菜单「个人品牌站 → 开源项目」（`view/blog/projects/index.vue`，`blogProject`）。
 
 ## 前端与媒体
 
