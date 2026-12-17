@@ -11,6 +11,7 @@ import type {
   PublishPayload,
   AdminListParams,
   AdminGitHubProject,
+  AdminProjectListResult,
   SaveGitHubProjectPayload
 } from '@/types/blog'
 
@@ -105,7 +106,7 @@ export const publishAdminCase = publishCase
 export const offlineAdminCase = offlineCase
 export const saveAdminSiteProfile = updateSiteProfile
 export const getAdminProjects = (params: AdminListParams = {}) =>
-  request<ApiResponse<PageResult<AdminGitHubProject>>>({
+  request<ApiResponse<AdminProjectListResult>>({
     url: '/blog/projects',
     method: 'get',
     params

@@ -1,9 +1,13 @@
 <script setup lang="ts">
-  import { computed, onMounted, ref } from 'vue'
+  import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import * as api from '@/api/blog/admin'
   import type { AdminGitHubProject, GitHubSyncStatus } from '@/types/blog'
-  import { formatCount, syncStatusLabel } from '@/utils/githubProjects'
+  import {
+    formatCount,
+    summarizeSyncAll,
+    syncStatusLabel
+  } from '@/utils/githubProjects'
   import ProjectFormDialog from '../components/ProjectFormDialog.vue'
   import '@/style/blog-admin.scss'
   defineOptions({ name: 'BlogProject' })
@@ -13,6 +17,15 @@
   const error = ref(false)
   const busy = ref(false)
   const syncingId = ref<number>()
+  // Sync-all runs in the background; while it does, poll the list so the
+  // table updates and a summary can be shown once it ends.
+  const syncAllRunning = ref(false)
+  const pollInterval = 3000
+  const pollLimit = 15 * 60 * 1000
+  let pollTimer: ReturnType<typeof setTimeout> | undefined
+  let pollDeadline = 0
+  let announce = false
+  let unmounted = false
   const editOpen = ref(false)
   const selected = ref<AdminGitHubProject>()
   const full = computed(() => rows.value.length >= maxProjects)
@@ -20,18 +33,51 @@
     GitHubSyncStatus,
     'success' | 'info' | 'warning' | 'danger'
   > = { ok: 'success', pending: 'info', not_found: 'warning', failed: 'danger' }
-  async function load() {
-    loading.value = true
+  async function load(quiet = false) {
+    if (!quiet) loading.value = true
     error.value = false
     try {
       const response = await api.getAdminProjects({ page: 1, pageSize: 100 })
       if (response.code !== 0) throw new Error()
       rows.value = response.data.list ?? []
+      syncAllRunning.value = !!response.data.syncAllRunning
+      if (syncAllRunning.value) schedulePoll()
     } catch {
       error.value = true
     } finally {
-      loading.value = false
+      if (!quiet) loading.value = false
     }
+  }
+  function stopPolling() {
+    clearTimeout(pollTimer)
+    pollTimer = undefined
+  }
+  function schedulePoll() {
+    if (pollTimer || unmounted) return
+    if (!pollDeadline) pollDeadline = Date.now() + pollLimit
+    pollTimer = setTimeout(poll, pollInterval)
+  }
+  async function poll() {
+    pollTimer = undefined
+    await load(true)
+    if (unmounted || error.value) {
+      pollDeadline = 0
+      announce = false
+      return
+    }
+    if (syncAllRunning.value) {
+      if (Date.now() < pollDeadline) return
+      stopPolling()
+      pollDeadline = 0
+      if (announce) ElMessage.info('同步仍在进行，请稍后刷新查看结果')
+      announce = false
+      return
+    }
+    pollDeadline = 0
+    if (!announce) return
+    announce = false
+    const summary = summarizeSyncAll(rows.value)
+    ElMessage({ type: summary.type, message: summary.message, duration: 5000 })
   }
   function edit(row?: AdminGitHubProject) {
     selected.value = row
@@ -64,8 +110,11 @@
     busy.value = true
     try {
       const response = await api.syncAllProjects()
-      if (response.code === 0)
-        ElMessage.success('已开始同步，请稍后刷新查看结果')
+      if (response.code === 0) ElMessage.success('已开始同步，完成后会提示结果')
+      // Also covers a sync-all that was already running (e.g. the timer):
+      // either way, report the result when it ends.
+      announce = true
+      await load(true)
     } catch {
       ElMessage.error('同步请求失败，请重试')
     } finally {
@@ -98,7 +147,11 @@
   }
   const date = (value: string | null) =>
     value ? new Date(value).toLocaleString('zh-CN') : '—'
-  onMounted(load)
+  onMounted(() => load())
+  onBeforeUnmount(() => {
+    unmounted = true
+    stopPolling()
+  })
 </script>
 <template>
   <div class="blog-admin">
@@ -123,10 +176,13 @@
             >
           </span>
         </el-tooltip>
-        <el-button :disabled="busy || !rows.length" @click="syncAll"
-          >全部同步</el-button
+        <el-button
+          :loading="syncAllRunning"
+          :disabled="busy || !rows.length"
+          @click="syncAll"
+          >{{ syncAllRunning ? '同步中…' : '全部同步' }}</el-button
         >
-        <el-button :loading="loading" @click="load">刷新</el-button>
+        <el-button :loading="loading" @click="load()">刷新</el-button>
       </div>
       <el-alert
         v-if="error"

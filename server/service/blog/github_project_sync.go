@@ -147,6 +147,11 @@ func (s *GitHubProjectSyncer) syncAll(ctx context.Context) error {
 	return firstErr
 }
 
+// SyncAllRunning reports whether a sync of every project is in progress.
+func (s *GitHubProjectSyncer) SyncAllRunning() bool {
+	return s.allRunning.Load()
+}
+
 // StartSyncAll runs SyncAll in the background so the request returns at once.
 func (s *GitHubProjectSyncer) StartSyncAll() error {
 	if !s.allRunning.CompareAndSwap(false, true) {
