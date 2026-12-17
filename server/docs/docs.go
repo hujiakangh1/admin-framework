@@ -2807,6 +2807,334 @@ const docTemplate = `{
                 }
             }
         },
+        "/blog/projects": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Blog"
+                ],
+                "summary": "分页查询开源项目",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页数量",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "syncAllRunning 为 true 表示全部同步仍在进行",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/definitions/response.AdminProjectListResult"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "list": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "$ref": "#/definitions/response.AdminGitHubProject"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "保存后立即从 GitHub 同步一次；同步失败不影响保存，结果见 syncStatus",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Blog"
+                ],
+                "summary": "新增开源项目",
+                "parameters": [
+                    {
+                        "description": "开源项目",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.SaveGitHubProjectReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.AdminGitHubProject"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/blog/projects/sync": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "在后台启动同步并立即返回；稍后刷新列表查看各项目同步状态",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Blog"
+                ],
+                "summary": "同步全部开源项目",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.SyncAllResult"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/blog/projects/{id}": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Blog"
+                ],
+                "summary": "查询开源项目详情",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "项目ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.AdminGitHubProject"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "修改仓库地址时清空旧同步数据并立即重新同步",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Blog"
+                ],
+                "summary": "更新开源项目",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "项目ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "开源项目",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.SaveGitHubProjectReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.AdminGitHubProject"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Blog"
+                ],
+                "summary": "删除开源项目",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "项目ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/blog/projects/{id}/sync": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Blog"
+                ],
+                "summary": "立即同步开源项目",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "项目ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.AdminGitHubProject"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/blog/site-profile": {
             "get": {
                 "security": [
@@ -4857,7 +5185,22 @@ const docTemplate = `{
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/response.PageResult"
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/definitions/response.PageResult"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "list": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "$ref": "#/definitions/integration.KingdeeLingxingRunLog"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ]
                                         },
                                         "msg": {
                                             "type": "string"
@@ -4877,6 +5220,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
+                "description": "使用启用的默认金蝶、领星连接同步执行一次。支持 fullSync 忽略游标，不接受时间范围。运行有失败或连接器未就绪时返回失败码，data 仍包含本次运行结果。",
                 "consumes": [
                     "application/json"
                 ],
@@ -4886,7 +5230,7 @@ const docTemplate = `{
                 "tags": [
                     "KingdeeLingxing"
                 ],
-                "summary": "手动触发物料同步",
+                "summary": "手动触发物料同步（金蝶 → 领星）",
                 "parameters": [
                     {
                         "description": "手动同步参数",
@@ -4900,7 +5244,7 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "手动触发物料同步",
+                        "description": "本次运行结果",
                         "schema": {
                             "allOf": [
                                 {
@@ -4961,7 +5305,7 @@ const docTemplate = `{
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "type": "object"
+                                            "$ref": "#/definitions/integration.KingdeeLingxingRecord"
                                         },
                                         "msg": {
                                             "type": "string"
@@ -4981,6 +5325,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
+                "description": "sourceBizNo、targetBizNo 为不区分大小写的模糊匹配，其余条件为精确匹配，按 ID 倒序。",
                 "consumes": [
                     "application/json"
                 ],
@@ -5017,6 +5362,11 @@ const docTemplate = `{
                     },
                     {
                         "type": "string",
+                        "name": "runId",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
                         "name": "sourceBizNo",
                         "in": "query"
                     },
@@ -5048,7 +5398,22 @@ const docTemplate = `{
                                     "type": "object",
                                     "properties": {
                                         "data": {
-                                            "$ref": "#/definitions/response.PageResult"
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/definitions/response.PageResult"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "list": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "$ref": "#/definitions/integration.KingdeeLingxingRecord"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ]
                                         },
                                         "msg": {
                                             "type": "string"
@@ -5068,6 +5433,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
+                "description": "给 recordId 重试单条失败记录；给 runId 重试该批次全部失败记录；都不给则重试所有已到期的失败记录。记录被置为立即到期后重新运行其同步类型，不重置重试次数。",
                 "consumes": [
                     "application/json"
                 ],
@@ -5077,7 +5443,7 @@ const docTemplate = `{
                 "tags": [
                     "KingdeeLingxing"
                 ],
-                "summary": "手动触发失败记录重试",
+                "summary": "重试失败的同步记录",
                 "parameters": [
                     {
                         "description": "重试参数",
@@ -5091,7 +5457,7 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "手动触发失败记录重试",
+                        "description": "重试运行结果",
                         "schema": {
                             "allOf": [
                                 {
@@ -5100,6 +5466,9 @@ const docTemplate = `{
                                 {
                                     "type": "object",
                                     "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.RetrySyncResponse"
+                                        },
                                         "msg": {
                                             "type": "string"
                                         }
@@ -5118,6 +5487,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
+                "description": "使用启用的默认金蝶、领星连接同步执行一次。startTime/endTime 为可选 RFC3339 时间，不支持 fullSync。运行有失败或连接器未就绪时返回失败码，data 仍包含本次运行结果。",
                 "consumes": [
                     "application/json"
                 ],
@@ -5127,7 +5497,7 @@ const docTemplate = `{
                 "tags": [
                     "KingdeeLingxing"
                 ],
-                "summary": "手动触发销售订单同步",
+                "summary": "手动触发销售订单同步（领星 → 金蝶）",
                 "parameters": [
                     {
                         "description": "手动同步参数",
@@ -5141,7 +5511,7 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "手动触发销售订单同步",
+                        "description": "本次运行结果",
                         "schema": {
                             "allOf": [
                                 {
@@ -5164,13 +5534,14 @@ const docTemplate = `{
                 }
             }
         },
-        "/integration/kingdeeLingxing/sync/warehouse/run": {
-            "post": {
+        "/integration/kingdeeLingxing/sync/schedule": {
+            "put": {
                 "security": [
                     {
                         "ApiKeyAuth": []
                     }
                 ],
+                "description": "开关某一项自动同步并设置频率。开启后在下一分钟内运行一次；修改频率不会推迟已排定的下次运行。",
                 "consumes": [
                     "application/json"
                 ],
@@ -5180,7 +5551,104 @@ const docTemplate = `{
                 "tags": [
                     "KingdeeLingxing"
                 ],
-                "summary": "手动触发仓库同步",
+                "summary": "修改自动同步计划",
+                "parameters": [
+                    {
+                        "description": "计划类型、是否开启、频率（分钟）",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.UpdateScheduleReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "修改后的计划",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/integration.KingdeeLingxingSchedule"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/kingdeeLingxing/sync/scheduleList": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "返回销售订单、仓库、物料、失败重试四项自动同步计划，以及可选的频率（分钟）。所有计划默认关闭。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "KingdeeLingxing"
+                ],
+                "summary": "获取自动同步计划",
+                "responses": {
+                    "200": {
+                        "description": "自动同步计划",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.ScheduleListResponse"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/kingdeeLingxing/sync/warehouse/run": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "使用启用的默认金蝶、领星连接同步执行一次。支持 fullSync 忽略游标，不接受时间范围。运行有失败或连接器未就绪时返回失败码，data 仍包含本次运行结果。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "KingdeeLingxing"
+                ],
+                "summary": "手动触发仓库同步（金蝶 → 领星）",
                 "parameters": [
                     {
                         "description": "手动同步参数",
@@ -5194,7 +5662,7 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "手动触发仓库同步",
+                        "description": "本次运行结果",
                         "schema": {
                             "allOf": [
                                 {
@@ -5971,6 +6439,72 @@ const docTemplate = `{
                         "description": "OK",
                         "schema": {
                             "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/public/projects": {
+            "get": {
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "PublicBlog"
+                ],
+                "summary": "获取公开开源项目列表",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页数量",
+                        "name": "pageSize",
+                        "in": "query"
+                    },
+                    {
+                        "type": "boolean",
+                        "description": "仅精选",
+                        "name": "featured",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/definitions/response.PageResult"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "list": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "$ref": "#/definitions/response.PublicGitHubProject"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
                         }
                     }
                 }
@@ -11277,6 +11811,165 @@ const docTemplate = `{
                 }
             }
         },
+        "integration.KingdeeLingxingRecord": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "description": "主键ID",
+                    "type": "integer"
+                },
+                "createdAt": {
+                    "description": "创建时间",
+                    "type": "string"
+                },
+                "idempotencyKey": {
+                    "type": "string"
+                },
+                "lastErrorCode": {
+                    "type": "string"
+                },
+                "lastErrorMessage": {
+                    "type": "string"
+                },
+                "lastPayloadSnapshot": {
+                    "type": "string"
+                },
+                "nextRetryAt": {
+                    "type": "string"
+                },
+                "retryCount": {
+                    "type": "integer"
+                },
+                "runId": {
+                    "type": "string"
+                },
+                "sourceBizNo": {
+                    "type": "string"
+                },
+                "sourceSystem": {
+                    "type": "string"
+                },
+                "sourceUpdatedAt": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "syncType": {
+                    "type": "string"
+                },
+                "targetBizId": {
+                    "type": "string"
+                },
+                "targetBizNo": {
+                    "type": "string"
+                },
+                "targetBizType": {
+                    "type": "string"
+                },
+                "targetSystem": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "description": "更新时间",
+                    "type": "string"
+                }
+            }
+        },
+        "integration.KingdeeLingxingRunLog": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "description": "主键ID",
+                    "type": "integer"
+                },
+                "createdAt": {
+                    "description": "创建时间",
+                    "type": "string"
+                },
+                "failedCount": {
+                    "type": "integer"
+                },
+                "finishedAt": {
+                    "type": "string"
+                },
+                "runId": {
+                    "type": "string"
+                },
+                "skippedCount": {
+                    "type": "integer"
+                },
+                "startedAt": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "successCount": {
+                    "type": "integer"
+                },
+                "summary": {
+                    "type": "string"
+                },
+                "syncType": {
+                    "type": "string"
+                },
+                "totalCount": {
+                    "type": "integer"
+                },
+                "triggerType": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "description": "更新时间",
+                    "type": "string"
+                }
+            }
+        },
+        "integration.KingdeeLingxingSchedule": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "description": "主键ID",
+                    "type": "integer"
+                },
+                "createdAt": {
+                    "description": "创建时间",
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "intervalMinutes": {
+                    "type": "integer"
+                },
+                "lastMessage": {
+                    "type": "string"
+                },
+                "lastRunAt": {
+                    "type": "string"
+                },
+                "lastRunId": {
+                    "type": "string"
+                },
+                "lastStatus": {
+                    "type": "string"
+                },
+                "nextRunAt": {
+                    "type": "string"
+                },
+                "scheduleType": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "description": "更新时间",
+                    "type": "string"
+                },
+                "updatedBy": {
+                    "type": "integer"
+                }
+            }
+        },
         "model.Info": {
             "type": "object",
             "properties": {
@@ -12062,6 +12755,26 @@ const docTemplate = `{
                 }
             }
         },
+        "request.SaveGitHubProjectReq": {
+            "type": "object",
+            "properties": {
+                "customDescription": {
+                    "type": "string"
+                },
+                "featured": {
+                    "type": "boolean"
+                },
+                "isPublic": {
+                    "type": "boolean"
+                },
+                "repositoryUrl": {
+                    "type": "string"
+                },
+                "sortOrder": {
+                    "type": "integer"
+                }
+            }
+        },
         "request.SaveMappingReq": {
             "type": "object",
             "properties": {
@@ -12361,6 +13074,20 @@ const docTemplate = `{
                 }
             }
         },
+        "request.UpdateScheduleReq": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "intervalMinutes": {
+                    "type": "integer"
+                },
+                "scheduleType": {
+                    "type": "string"
+                }
+            }
+        },
         "request.VersionInfo": {
             "type": "object",
             "required": [
@@ -12383,6 +13110,104 @@ const docTemplate = `{
                 "name": {
                     "description": "版本名称",
                     "type": "string"
+                }
+            }
+        },
+        "response.AdminGitHubProject": {
+            "type": "object",
+            "properties": {
+                "archived": {
+                    "type": "boolean"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "customDescription": {
+                    "type": "string"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "featured": {
+                    "type": "boolean"
+                },
+                "forks": {
+                    "type": "integer"
+                },
+                "githubDescription": {
+                    "type": "string"
+                },
+                "homepageUrl": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "isPublic": {
+                    "type": "boolean"
+                },
+                "language": {
+                    "type": "string"
+                },
+                "lastAttemptAt": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "owner": {
+                    "type": "string"
+                },
+                "pushedAt": {
+                    "type": "string"
+                },
+                "repositoryUrl": {
+                    "type": "string"
+                },
+                "sortOrder": {
+                    "type": "integer"
+                },
+                "stars": {
+                    "type": "integer"
+                },
+                "syncError": {
+                    "type": "string"
+                },
+                "syncStatus": {
+                    "type": "string"
+                },
+                "syncedAt": {
+                    "type": "string"
+                },
+                "topics": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "updatedAt": {
+                    "type": "string"
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
+        "response.AdminProjectListResult": {
+            "type": "object",
+            "properties": {
+                "list": {},
+                "page": {
+                    "type": "integer"
+                },
+                "pageSize": {
+                    "type": "integer"
+                },
+                "syncAllRunning": {
+                    "type": "boolean"
+                },
+                "total": {
+                    "type": "integer"
                 }
             }
         },
@@ -12663,6 +13488,50 @@ const docTemplate = `{
                 }
             }
         },
+        "response.PublicGitHubProject": {
+            "type": "object",
+            "properties": {
+                "archived": {
+                    "type": "boolean"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "featured": {
+                    "type": "boolean"
+                },
+                "forks": {
+                    "type": "integer"
+                },
+                "homepageUrl": {
+                    "type": "string"
+                },
+                "language": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "owner": {
+                    "type": "string"
+                },
+                "pushedAt": {
+                    "type": "string"
+                },
+                "stars": {
+                    "type": "integer"
+                },
+                "topics": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "url": {
+                    "type": "string"
+                }
+            }
+        },
         "response.PublicSiteProfile": {
             "type": "object",
             "properties": {
@@ -12725,10 +13594,70 @@ const docTemplate = `{
                 }
             }
         },
+        "response.RetrySyncResponse": {
+            "type": "object",
+            "properties": {
+                "runs": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/response.SyncRunResponse"
+                    }
+                }
+            }
+        },
+        "response.ScheduleListResponse": {
+            "type": "object",
+            "properties": {
+                "intervals": {
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "list": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/integration.KingdeeLingxingSchedule"
+                    }
+                }
+            }
+        },
+        "response.SyncAllResult": {
+            "type": "object",
+            "properties": {
+                "started": {
+                    "type": "boolean"
+                }
+            }
+        },
         "response.SyncRunResponse": {
             "type": "object",
             "properties": {
+                "failedCount": {
+                    "type": "integer"
+                },
                 "runId": {
+                    "type": "string"
+                },
+                "skippedCount": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "successCount": {
+                    "type": "integer"
+                },
+                "summary": {
+                    "type": "string"
+                },
+                "syncType": {
+                    "type": "string"
+                },
+                "totalCount": {
+                    "type": "integer"
+                },
+                "triggerType": {
                     "type": "string"
                 }
             }

@@ -9,7 +9,10 @@ import type {
   SaveCaseStudyPayload,
   SaveSiteProfilePayload,
   PublishPayload,
-  AdminListParams
+  AdminListParams,
+  AdminGitHubProject,
+  AdminProjectListResult,
+  SaveGitHubProjectPayload
 } from '@/types/blog'
 
 export const getAdminArticles = (params: AdminListParams = {}) =>
@@ -102,3 +105,38 @@ export const deleteAdminCase = deleteCase
 export const publishAdminCase = publishCase
 export const offlineAdminCase = offlineCase
 export const saveAdminSiteProfile = updateSiteProfile
+export const getAdminProjects = (params: AdminListParams = {}) =>
+  request<ApiResponse<AdminProjectListResult>>({
+    url: '/blog/projects',
+    method: 'get',
+    params
+  })
+export const getAdminProject = (id: number) =>
+  request<ApiResponse<AdminGitHubProject>>({
+    url: `/blog/projects/${id}`,
+    method: 'get'
+  })
+export const createProject = (data: SaveGitHubProjectPayload) =>
+  request<ApiResponse<AdminGitHubProject>>({
+    url: '/blog/projects',
+    method: 'post',
+    data
+  })
+export const updateProject = (id: number, data: SaveGitHubProjectPayload) =>
+  request<ApiResponse<AdminGitHubProject>>({
+    url: `/blog/projects/${id}`,
+    method: 'put',
+    data
+  })
+export const deleteProject = (id: number) =>
+  request<ApiResponse>({ url: `/blog/projects/${id}`, method: 'delete' })
+export const syncProject = (id: number) =>
+  request<ApiResponse<AdminGitHubProject>>({
+    url: `/blog/projects/${id}/sync`,
+    method: 'post'
+  })
+export const syncAllProjects = () =>
+  request<ApiResponse<{ started: boolean }>>({
+    url: '/blog/projects/sync',
+    method: 'post'
+  })

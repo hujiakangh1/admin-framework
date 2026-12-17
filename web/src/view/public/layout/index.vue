@@ -60,6 +60,8 @@
             >技术文章</RouterLink
           ><RouterLink to="/certifications" active-class="current"
             >认证资质</RouterLink
+          ><RouterLink to="/projects" active-class="current"
+            >开源项目</RouterLink
           ><RouterLink to="/about" active-class="current"
             >关于我 <span aria-hidden="true">↗</span></RouterLink
           >

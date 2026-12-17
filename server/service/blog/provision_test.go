@@ -98,7 +98,7 @@ func TestProvisionerMigrateCreatesOnlyBlogTables(t *testing.T) {
 	t.Cleanup(func() { _ = sqlDB.Close() })
 
 	require.NoError(t, NewProvisioner(db, 888).Migrate(context.Background()))
-	for _, model := range []interface{}{&blogModel.Article{}, &blogModel.CaseStudy{}, &blogModel.SiteProfile{}, &blogModel.SlugReservation{}} {
+	for _, model := range []interface{}{&blogModel.Article{}, &blogModel.CaseStudy{}, &blogModel.SiteProfile{}, &blogModel.SlugReservation{}, &blogModel.GitHubProject{}} {
 		require.True(t, db.Migrator().HasTable(model))
 	}
 	for _, model := range []interface{}{&system.SysApi{}, &system.SysIgnoreApi{}, &system.SysBaseMenu{}, &system.SysAuthority{}, &gormadapter.CasbinRule{}} {
@@ -128,6 +128,7 @@ func TestPublicGETPathsReturnsDefensiveCopy(t *testing.T) {
 		"/public/cases",
 		"/public/cases/:slug",
 		"/public/site-profile",
+		"/public/projects",
 	}
 
 	paths := PublicGETPaths()
@@ -143,9 +144,12 @@ func TestProvisionerManifestContainsOnlyPrivateBlogMetadata(t *testing.T) {
 	for _, policy := range BlogPolicies(888) {
 		require.NotContains(t, policy.V1, "/public/")
 	}
-	require.Len(t, BlogAPIs, 16)
-	require.Len(t, BlogPolicies(888), 16)
-	require.Len(t, BlogMenus, 4)
+	require.Len(t, BlogAPIs, 23)
+	require.Len(t, BlogPolicies(888), 23)
+	require.Len(t, BlogMenus, 5)
+	require.Equal(t, "blogProject", BlogMenus[4].Name)
+	require.Equal(t, "view/blog/projects/index.vue", BlogMenus[4].Component)
+	require.Contains(t, PublicGETPaths(), "/public/projects")
 }
 
 func TestProvisionerApplyReportsAuthorityNotFound(t *testing.T) {

@@ -89,6 +89,7 @@ func (s *KingdeeLingxingSalesOrderService) RunSalesOrderSync(ctx context.Context
 	total, success, failed, skipped := len(orders), 0, 0, 0
 	var maxUpdatedAt *time.Time
 	var operationErr error
+	holdCursor := false
 	for _, order := range orders {
 		if maxUpdatedAt == nil || order.UpdatedAt.After(*maxUpdatedAt) {
 			t := order.UpdatedAt
@@ -106,6 +107,9 @@ func (s *KingdeeLingxingSalesOrderService) RunSalesOrderSync(ctx context.Context
 		}
 		if err = s.state.MarkRecordProcessing(record.ID, run.RunID); err != nil {
 			if errors.Is(err, ErrStateTransitionConflict) {
+				// The record is still owned by a retry window or another run;
+				// keep the cursor behind it so a later pull sees it again.
+				holdCursor = true
 				skipped++
 				continue
 			}
@@ -157,7 +161,7 @@ func (s *KingdeeLingxingSalesOrderService) RunSalesOrderSync(ctx context.Context
 		}
 		success++
 	}
-	if maxUpdatedAt != nil && failed == 0 {
+	if maxUpdatedAt != nil && failed == 0 && !holdCursor {
 		if err := s.state.AdvanceCursor(integrationModel.SyncTypeSalesOrderLingxingToKingdee, options.ProfileID, *maxUpdatedAt, options.Now); err != nil {
 			failed++
 			operationErr = errors.Join(operationErr, err)
@@ -200,7 +204,7 @@ func (s *KingdeeLingxingSalesOrderService) buildKingdeeSalesOrderPayload(order l
 		payload.Lines = append(payload.Lines, kingdee.SalesOrderLinePayload{MaterialCode: materialCode, WarehouseCode: warehouseCode, Quantity: line.Quantity, UnitPrice: line.UnitPrice, Amount: line.Amount})
 	}
 	if len(payload.Lines) == 0 {
-		return kingdee.SalesOrderPayload{}, errors.New("sales order lines are required")
+		return kingdee.SalesOrderPayload{}, errors.New("sales order lines are required; for Lingxing orders this means the order detail (line prices) was not returned, retry later")
 	}
 	return payload, nil
 }

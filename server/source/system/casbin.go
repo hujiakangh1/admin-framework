@@ -5,6 +5,7 @@ import (
 
 	adapter "github.com/casbin/gorm-adapter/v3"
 	blogService "github.com/flipped-aurora/gin-vue-admin/server/service/blog"
+	integrationService "github.com/flipped-aurora/gin-vue-admin/server/service/integration"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/system"
 	"github.com/pkg/errors"
 	"gorm.io/gorm"
@@ -377,6 +378,7 @@ func (i *initCasbin) InitializeData(ctx context.Context) (context.Context, error
 		{Ptype: "p", V0: "9528", V1: "/user/getUserInfo", V2: "GET"},
 	}
 	entities = append(entities, blogService.BlogPolicies(888)...)
+	entities = append(entities, integrationService.IntegrationPolicies(888)...)
 	if err := db.Create(&entities).Error; err != nil {
 		return ctx, errors.Wrap(err, "Casbin 表 ("+i.InitializerName()+") 数据初始化失败!")
 	}

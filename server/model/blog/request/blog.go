@@ -63,3 +63,16 @@ type AdminListReq struct {
 	Status string `json:"status" form:"status"`
 	commonReq.PageInfo
 }
+
+type SaveGitHubProjectReq struct {
+	ID                uint   `json:"id" form:"id" swaggerignore:"true"`
+	RepositoryURL     string `json:"repositoryUrl" form:"repositoryUrl"`
+	CustomDescription string `json:"customDescription" form:"customDescription"`
+	SortOrder         int    `json:"sortOrder" form:"sortOrder"`
+	IsPublic          bool   `json:"isPublic" form:"isPublic"`
+	Featured          bool   `json:"featured" form:"featured"`
+}
+
+type AdminProjectListReq struct {
+	commonReq.PageInfo
+}

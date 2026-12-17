@@ -6,6 +6,7 @@ type RouterGroup struct {
 	ArticleRouter
 	CaseStudyRouter
 	SiteProfileRouter
+	GitHubProjectRouter
 }
 
 func noStore(c *gin.Context) {
@@ -17,4 +18,5 @@ func (r *RouterGroup) InitBlogRouter(privateGroup, publicGroup *gin.RouterGroup)
 	r.ArticleRouter.InitArticleRouter(privateGroup, publicGroup)
 	r.CaseStudyRouter.InitCaseStudyRouter(privateGroup, publicGroup)
 	r.SiteProfileRouter.InitSiteProfileRouter(privateGroup, publicGroup)
+	r.GitHubProjectRouter.InitGitHubProjectRouter(privateGroup, publicGroup)
 }

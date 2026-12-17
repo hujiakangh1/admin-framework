@@ -81,5 +81,12 @@ type SyncRecordListReq struct {
 	SourceBizNo   string `json:"sourceBizNo" form:"sourceBizNo"`
 	TargetBizNo   string `json:"targetBizNo" form:"targetBizNo"`
 	LastErrorCode string `json:"lastErrorCode" form:"lastErrorCode"`
+	RunID         string `json:"runId" form:"runId"`
 	commonReq.PageInfo
+}
+
+type UpdateScheduleReq struct {
+	ScheduleType    string `json:"scheduleType" form:"scheduleType"`
+	Enabled         bool   `json:"enabled" form:"enabled"`
+	IntervalMinutes int    `json:"intervalMinutes" form:"intervalMinutes"`
 }

@@ -9,7 +9,16 @@ import (
 
 func bizModel() error {
 	db := global.GVA_DB
-	err := db.AutoMigrate(
+	err := db.AutoMigrate(bizModels()...)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+// bizModels lists the business tables migrated by bizModel.
+func bizModels() []interface{} {
+	return []interface{}{
 		example.ExaFile{},
 
 		example.ExaFileChunk{},
@@ -20,13 +29,11 @@ func bizModel() error {
 		integration.KingdeeLingxingCursor{},
 		integration.KingdeeLingxingRecord{},
 		integration.KingdeeLingxingRunLog{},
+		integration.KingdeeLingxingSchedule{},
 		blog.Article{},
 		blog.CaseStudy{},
 		blog.SiteProfile{},
 		blog.SlugReservation{},
-	)
-	if err != nil {
-		return err
+		blog.GitHubProject{},
 	}
-	return nil
 }

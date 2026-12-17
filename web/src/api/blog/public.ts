@@ -7,7 +7,8 @@ import type {
   PublicCaseSummary,
   PublicCaseDetail,
   PublicSiteProfile,
-  PublicListParams
+  PublicListParams,
+  PublicGitHubProject
 } from '@/types/blog'
 
 const config = {
@@ -42,4 +43,10 @@ export const getPublicCase = (slug: string) =>
   request<ApiResponse<PublicCaseDetail>>({
     ...config,
     url: `/public/cases/${encodeURIComponent(slug)}`
+  })
+export const getPublicProjects = (params: PublicListParams = {}) =>
+  request<ApiResponse<PageResult<PublicGitHubProject>>>({
+    ...config,
+    url: '/public/projects',
+    params
   })

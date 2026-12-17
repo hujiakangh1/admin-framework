@@ -968,6 +968,114 @@ definitions:
         description: 收件人:多个以英文逗号分隔 例：a@qq.com b@qq.com 正式开发中请把此项目作为参数使用
         type: string
     type: object
+  integration.KingdeeLingxingRecord:
+    properties:
+      ID:
+        description: 主键ID
+        type: integer
+      createdAt:
+        description: 创建时间
+        type: string
+      idempotencyKey:
+        type: string
+      lastErrorCode:
+        type: string
+      lastErrorMessage:
+        type: string
+      lastPayloadSnapshot:
+        type: string
+      nextRetryAt:
+        type: string
+      retryCount:
+        type: integer
+      runId:
+        type: string
+      sourceBizNo:
+        type: string
+      sourceSystem:
+        type: string
+      sourceUpdatedAt:
+        type: string
+      status:
+        type: string
+      syncType:
+        type: string
+      targetBizId:
+        type: string
+      targetBizNo:
+        type: string
+      targetBizType:
+        type: string
+      targetSystem:
+        type: string
+      updatedAt:
+        description: 更新时间
+        type: string
+    type: object
+  integration.KingdeeLingxingRunLog:
+    properties:
+      ID:
+        description: 主键ID
+        type: integer
+      createdAt:
+        description: 创建时间
+        type: string
+      failedCount:
+        type: integer
+      finishedAt:
+        type: string
+      runId:
+        type: string
+      skippedCount:
+        type: integer
+      startedAt:
+        type: string
+      status:
+        type: string
+      successCount:
+        type: integer
+      summary:
+        type: string
+      syncType:
+        type: string
+      totalCount:
+        type: integer
+      triggerType:
+        type: string
+      updatedAt:
+        description: 更新时间
+        type: string
+    type: object
+  integration.KingdeeLingxingSchedule:
+    properties:
+      ID:
+        description: 主键ID
+        type: integer
+      createdAt:
+        description: 创建时间
+        type: string
+      enabled:
+        type: boolean
+      intervalMinutes:
+        type: integer
+      lastMessage:
+        type: string
+      lastRunAt:
+        type: string
+      lastRunId:
+        type: string
+      lastStatus:
+        type: string
+      nextRunAt:
+        type: string
+      scheduleType:
+        type: string
+      updatedAt:
+        description: 更新时间
+        type: string
+      updatedBy:
+        type: integer
+    type: object
   model.Info:
     properties:
       ID:
@@ -1520,6 +1628,19 @@ definitions:
       username:
         type: string
     type: object
+  request.SaveGitHubProjectReq:
+    properties:
+      customDescription:
+        type: string
+      featured:
+        type: boolean
+      isPublic:
+        type: boolean
+      repositoryUrl:
+        type: string
+      sortOrder:
+        type: integer
+    type: object
   request.SaveMappingReq:
     properties:
       id:
@@ -1726,6 +1847,15 @@ definitions:
       systemType:
         type: string
     type: object
+  request.UpdateScheduleReq:
+    properties:
+      enabled:
+        type: boolean
+      intervalMinutes:
+        type: integer
+      scheduleType:
+        type: string
+    type: object
   request.VersionInfo:
     properties:
       code:
@@ -1743,6 +1873,71 @@ definitions:
     required:
     - code
     - name
+    type: object
+  response.AdminGitHubProject:
+    properties:
+      archived:
+        type: boolean
+      createdAt:
+        type: string
+      customDescription:
+        type: string
+      description:
+        type: string
+      featured:
+        type: boolean
+      forks:
+        type: integer
+      githubDescription:
+        type: string
+      homepageUrl:
+        type: string
+      id:
+        type: integer
+      isPublic:
+        type: boolean
+      language:
+        type: string
+      lastAttemptAt:
+        type: string
+      name:
+        type: string
+      owner:
+        type: string
+      pushedAt:
+        type: string
+      repositoryUrl:
+        type: string
+      sortOrder:
+        type: integer
+      stars:
+        type: integer
+      syncError:
+        type: string
+      syncStatus:
+        type: string
+      syncedAt:
+        type: string
+      topics:
+        items:
+          type: string
+        type: array
+      updatedAt:
+        type: string
+      url:
+        type: string
+    type: object
+  response.AdminProjectListResult:
+    properties:
+      list: {}
+      page:
+        type: integer
+      pageSize:
+        type: integer
+      syncAllRunning:
+        type: boolean
+      total:
+        type: integer
     type: object
   response.AdminSiteProfile:
     properties:
@@ -1926,6 +2121,35 @@ definitions:
       verificationUrl:
         type: string
     type: object
+  response.PublicGitHubProject:
+    properties:
+      archived:
+        type: boolean
+      description:
+        type: string
+      featured:
+        type: boolean
+      forks:
+        type: integer
+      homepageUrl:
+        type: string
+      language:
+        type: string
+      name:
+        type: string
+      owner:
+        type: string
+      pushedAt:
+        type: string
+      stars:
+        type: integer
+      topics:
+        items:
+          type: string
+        type: array
+      url:
+        type: string
+    type: object
   response.PublicSiteProfile:
     properties:
       avatarUrl:
@@ -1967,9 +2191,48 @@ definitions:
       msg:
         type: string
     type: object
+  response.RetrySyncResponse:
+    properties:
+      runs:
+        items:
+          $ref: '#/definitions/response.SyncRunResponse'
+        type: array
+    type: object
+  response.ScheduleListResponse:
+    properties:
+      intervals:
+        items:
+          type: integer
+        type: array
+      list:
+        items:
+          $ref: '#/definitions/integration.KingdeeLingxingSchedule'
+        type: array
+    type: object
+  response.SyncAllResult:
+    properties:
+      started:
+        type: boolean
+    type: object
   response.SyncRunResponse:
     properties:
+      failedCount:
+        type: integer
       runId:
+        type: string
+      skippedCount:
+        type: integer
+      status:
+        type: string
+      successCount:
+        type: integer
+      summary:
+        type: string
+      syncType:
+        type: string
+      totalCount:
+        type: integer
+      triggerType:
         type: string
     type: object
   response.SysAPIListResponse:
@@ -4229,6 +4492,191 @@ paths:
       summary: 发布案例
       tags:
       - Blog
+  /blog/projects:
+    get:
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: syncAllRunning 为 true 表示全部同步仍在进行
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/response.AdminProjectListResult'
+                  - properties:
+                      list:
+                        items:
+                          $ref: '#/definitions/response.AdminGitHubProject'
+                        type: array
+                    type: object
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 分页查询开源项目
+      tags:
+      - Blog
+    post:
+      consumes:
+      - application/json
+      description: 保存后立即从 GitHub 同步一次；同步失败不影响保存，结果见 syncStatus
+      parameters:
+      - description: 开源项目
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.SaveGitHubProjectReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.AdminGitHubProject'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 新增开源项目
+      tags:
+      - Blog
+  /blog/projects/{id}:
+    delete:
+      parameters:
+      - description: 项目ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 删除开源项目
+      tags:
+      - Blog
+    get:
+      parameters:
+      - description: 项目ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.AdminGitHubProject'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 查询开源项目详情
+      tags:
+      - Blog
+    put:
+      consumes:
+      - application/json
+      description: 修改仓库地址时清空旧同步数据并立即重新同步
+      parameters:
+      - description: 项目ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 开源项目
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.SaveGitHubProjectReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.AdminGitHubProject'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 更新开源项目
+      tags:
+      - Blog
+  /blog/projects/{id}/sync:
+    post:
+      parameters:
+      - description: 项目ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.AdminGitHubProject'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 立即同步开源项目
+      tags:
+      - Blog
+  /blog/projects/sync:
+    post:
+      description: 在后台启动同步并立即返回；稍后刷新列表查看各项目同步状态
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.SyncAllResult'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 同步全部开源项目
+      tags:
+      - Blog
   /blog/site-profile:
     get:
       produces:
@@ -5405,7 +5853,14 @@ paths:
             - $ref: '#/definitions/response.Response'
             - properties:
                 data:
-                  $ref: '#/definitions/response.PageResult'
+                  allOf:
+                  - $ref: '#/definitions/response.PageResult'
+                  - properties:
+                      list:
+                        items:
+                          $ref: '#/definitions/integration.KingdeeLingxingRunLog'
+                        type: array
+                    type: object
                 msg:
                   type: string
               type: object
@@ -5418,6 +5873,8 @@ paths:
     post:
       consumes:
       - application/json
+      description: 使用启用的默认金蝶、领星连接同步执行一次。支持 fullSync 忽略游标，不接受时间范围。运行有失败或连接器未就绪时返回失败码，data
+        仍包含本次运行结果。
       parameters:
       - description: 手动同步参数
         in: body
@@ -5429,7 +5886,7 @@ paths:
       - application/json
       responses:
         "200":
-          description: 手动触发物料同步
+          description: 本次运行结果
           schema:
             allOf:
             - $ref: '#/definitions/response.Response'
@@ -5441,7 +5898,7 @@ paths:
               type: object
       security:
       - ApiKeyAuth: []
-      summary: 手动触发物料同步
+      summary: 手动触发物料同步（金蝶 → 领星）
       tags:
       - KingdeeLingxing
   /integration/kingdeeLingxing/sync/record:
@@ -5464,7 +5921,7 @@ paths:
             - $ref: '#/definitions/response.Response'
             - properties:
                 data:
-                  type: object
+                  $ref: '#/definitions/integration.KingdeeLingxingRecord'
                 msg:
                   type: string
               type: object
@@ -5477,6 +5934,7 @@ paths:
     get:
       consumes:
       - application/json
+      description: sourceBizNo、targetBizNo 为不区分大小写的模糊匹配，其余条件为精确匹配，按 ID 倒序。
       parameters:
       - description: 关键字
         in: query
@@ -5493,6 +5951,9 @@ paths:
         in: query
         name: pageSize
         type: integer
+      - in: query
+        name: runId
+        type: string
       - in: query
         name: sourceBizNo
         type: string
@@ -5515,7 +5976,14 @@ paths:
             - $ref: '#/definitions/response.Response'
             - properties:
                 data:
-                  $ref: '#/definitions/response.PageResult'
+                  allOf:
+                  - $ref: '#/definitions/response.PageResult'
+                  - properties:
+                      list:
+                        items:
+                          $ref: '#/definitions/integration.KingdeeLingxingRecord'
+                        type: array
+                    type: object
                 msg:
                   type: string
               type: object
@@ -5528,6 +5996,7 @@ paths:
     post:
       consumes:
       - application/json
+      description: 给 recordId 重试单条失败记录；给 runId 重试该批次全部失败记录；都不给则重试所有已到期的失败记录。记录被置为立即到期后重新运行其同步类型，不重置重试次数。
       parameters:
       - description: 重试参数
         in: body
@@ -5539,23 +6008,27 @@ paths:
       - application/json
       responses:
         "200":
-          description: 手动触发失败记录重试
+          description: 重试运行结果
           schema:
             allOf:
             - $ref: '#/definitions/response.Response'
             - properties:
+                data:
+                  $ref: '#/definitions/response.RetrySyncResponse'
                 msg:
                   type: string
               type: object
       security:
       - ApiKeyAuth: []
-      summary: 手动触发失败记录重试
+      summary: 重试失败的同步记录
       tags:
       - KingdeeLingxing
   /integration/kingdeeLingxing/sync/salesOrder/run:
     post:
       consumes:
       - application/json
+      description: 使用启用的默认金蝶、领星连接同步执行一次。startTime/endTime 为可选 RFC3339 时间，不支持 fullSync。运行有失败或连接器未就绪时返回失败码，data
+        仍包含本次运行结果。
       parameters:
       - description: 手动同步参数
         in: body
@@ -5567,7 +6040,7 @@ paths:
       - application/json
       responses:
         "200":
-          description: 手动触发销售订单同步
+          description: 本次运行结果
           schema:
             allOf:
             - $ref: '#/definitions/response.Response'
@@ -5579,13 +6052,70 @@ paths:
               type: object
       security:
       - ApiKeyAuth: []
-      summary: 手动触发销售订单同步
+      summary: 手动触发销售订单同步（领星 → 金蝶）
+      tags:
+      - KingdeeLingxing
+  /integration/kingdeeLingxing/sync/schedule:
+    put:
+      consumes:
+      - application/json
+      description: 开关某一项自动同步并设置频率。开启后在下一分钟内运行一次；修改频率不会推迟已排定的下次运行。
+      parameters:
+      - description: 计划类型、是否开启、频率（分钟）
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.UpdateScheduleReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 修改后的计划
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/integration.KingdeeLingxingSchedule'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 修改自动同步计划
+      tags:
+      - KingdeeLingxing
+  /integration/kingdeeLingxing/sync/scheduleList:
+    get:
+      consumes:
+      - application/json
+      description: 返回销售订单、仓库、物料、失败重试四项自动同步计划，以及可选的频率（分钟）。所有计划默认关闭。
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 自动同步计划
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.ScheduleListResponse'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取自动同步计划
       tags:
       - KingdeeLingxing
   /integration/kingdeeLingxing/sync/warehouse/run:
     post:
       consumes:
       - application/json
+      description: 使用启用的默认金蝶、领星连接同步执行一次。支持 fullSync 忽略游标，不接受时间范围。运行有失败或连接器未就绪时返回失败码，data
+        仍包含本次运行结果。
       parameters:
       - description: 手动同步参数
         in: body
@@ -5597,7 +6127,7 @@ paths:
       - application/json
       responses:
         "200":
-          description: 手动触发仓库同步
+          description: 本次运行结果
           schema:
             allOf:
             - $ref: '#/definitions/response.Response'
@@ -5609,7 +6139,7 @@ paths:
               type: object
       security:
       - ApiKeyAuth: []
-      summary: 手动触发仓库同步
+      summary: 手动触发仓库同步（金蝶 → 领星）
       tags:
       - KingdeeLingxing
   /jwt/jsonInBlacklist:
@@ -6044,6 +6574,43 @@ paths:
           schema:
             $ref: '#/definitions/response.Response'
       summary: 获取已发布案例详情
+      tags:
+      - PublicBlog
+  /public/projects:
+    get:
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: pageSize
+        type: integer
+      - description: 仅精选
+        in: query
+        name: featured
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/response.PageResult'
+                  - properties:
+                      list:
+                        items:
+                          $ref: '#/definitions/response.PublicGitHubProject'
+                        type: array
+                    type: object
+              type: object
+      summary: 获取公开开源项目列表
       tags:
       - PublicBlog
   /public/site-profile:

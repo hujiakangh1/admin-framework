@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest'
+import type { ConnectionConfig } from '@/types/integration'
+import {
+  emptyForm,
+  formFromConfig,
+  mustReenterSecrets,
+  toPayload,
+  validateForm
+} from './connectionForm'
+
+const saved: ConnectionConfig = {
+  id: 7,
+  createdAt: '',
+  updatedAt: '',
+  name: '金蝶正式',
+  systemType: 'kingdee',
+  baseUrl: 'https://erp.example.com/K3Cloud',
+  tenantId: '',
+  accountId: 'DC01',
+  appKey: 'ap****ey',
+  appSecret: '****',
+  username: '****',
+  password: '',
+  extraConfigJson: '{"authMode":"app","lcid":1033}',
+  isActive: true,
+  isDefault: true,
+  remark: ''
+}
+
+describe('connection form', () => {
+  it('starts editing with saved credentials preserved', () => {
+    const form = formFromConfig(saved)
+    expect(form.preserveSecrets).toBe(true)
+    expect(form.hasSavedSecrets).toBe(true)
+    expect(form.appSecret).toBe('')
+    expect(form.authMode).toBe('app')
+    expect(form.lcid).toBe(1033)
+    expect(toPayload(form)).toMatchObject({
+      id: 7,
+      appKey: 'ap****ey',
+      appSecret: '',
+      username: '',
+      password: '',
+      preserveSecrets: true,
+      extraConfigJson: '{"authMode":"app","lcid":1033}'
+    })
+  })
+
+  it('requires re-entering credentials after the address changes', () => {
+    const form = formFromConfig(saved)
+    form.baseUrl = 'https://erp2.example.com/K3Cloud'
+    expect(mustReenterSecrets(form)).toBe(true)
+    expect(validateForm(form)).toBe('修改接口地址后必须重新填写全部凭据')
+    form.preserveSecrets = false
+    form.appSecret = 'new-secret'
+    form.username = 'integration'
+    expect(validateForm(form)).toBeNull()
+    expect(toPayload(form).preserveSecrets).toBe(false)
+  })
+
+  it('rejects replacing only some saved credentials', () => {
+    const form = formFromConfig(saved)
+    form.preserveSecrets = false
+    form.appSecret = 'new-secret'
+    expect(validateForm(form)).toBe('请重新填写已保存的全部凭据：用户名')
+  })
+
+  it('builds lingxing payloads without kingdee options', () => {
+    const form = emptyForm('lingxing')
+    form.name = '领星'
+    form.baseUrl = 'https://openapi.lingxing.com'
+    form.authMode = 'password'
+    form.lcid = 2052
+    expect(validateForm(form)).toBeNull()
+    expect(toPayload(form)).toMatchObject({
+      systemType: 'lingxing',
+      extraConfigJson: '{}',
+      preserveSecrets: false
+    })
+  })
+
+  it('requires a name and an http(s) address', () => {
+    const form = emptyForm('kingdee')
+    expect(validateForm(form)).toBe('请填写连接名称')
+    form.name = 'x'
+    form.baseUrl = 'ftp://erp.example.com'
+    expect(validateForm(form)).toBe('接口地址必须以 http:// 或 https:// 开头')
+  })
+
+  it('round-trips kingdee sales order options', () => {
+    const form = formFromConfig({
+      ...saved,
+      extraConfigJson:
+        '{"authMode":"app","externalOrderNoField":"F_ABC_LxOrderNo","taxRate":13,"useOrgNumber":"100","salerNumber":"S01","saleDeptNumber":"D01","salesOrderBillType":"XSDD02"}'
+    })
+    expect(form.externalOrderNoField).toBe('F_ABC_LxOrderNo')
+    expect(form.taxRate).toBe(13)
+    expect(JSON.parse(toPayload(form).extraConfigJson)).toEqual({
+      authMode: 'app',
+      externalOrderNoField: 'F_ABC_LxOrderNo',
+      salesOrderBillType: 'XSDD02',
+      salerNumber: 'S01',
+      saleDeptNumber: 'D01',
+      taxRate: 13,
+      useOrgNumber: '100'
+    })
+  })
+
+  it('omits empty kingdee options', () => {
+    const form = emptyForm('kingdee')
+    form.externalOrderNoField = '  '
+    expect(toPayload(form).extraConfigJson).toBe('{"authMode":"app"}')
+  })
+
+  it('keeps a zero tax rate', () => {
+    const form = emptyForm('kingdee')
+    form.taxRate = 0
+    expect(JSON.parse(toPayload(form).extraConfigJson).taxRate).toBe(0)
+  })
+
+  it('writes lingxing lookback only', () => {
+    const form = emptyForm('lingxing')
+    expect(toPayload(form).extraConfigJson).toBe('{}')
+    form.initialLookbackHours = 48
+    form.externalOrderNoField = 'F_X'
+    expect(toPayload(form).extraConfigJson).toBe('{"initialLookbackHours":48}')
+    const loaded = formFromConfig({
+      ...saved,
+      systemType: 'lingxing',
+      extraConfigJson: '{"initialLookbackHours":48}'
+    })
+    expect(loaded.initialLookbackHours).toBe(48)
+  })
+
+  it('rejects unsafe field key', () => {
+    const form = emptyForm('kingdee')
+    form.name = '金蝶'
+    form.baseUrl = 'https://erp.example.com/K3Cloud'
+    form.externalOrderNoField = "F_X' OR"
+    expect(validateForm(form)).toBe(
+      '领星单号字段标识须以 F 开头，只含字母、数字、下划线'
+    )
+    form.externalOrderNoField = 'F_ABC_LxOrderNo'
+    expect(validateForm(form)).toBeNull()
+  })
+
+  it('rejects out-of-range tax rate and lookback', () => {
+    const kingdee = emptyForm('kingdee')
+    kingdee.name = '金蝶'
+    kingdee.baseUrl = 'https://erp.example.com/K3Cloud'
+    kingdee.taxRate = 101
+    expect(validateForm(kingdee)).toBe('税率须在 0 到 100 之间')
+    const lingxing = emptyForm('lingxing')
+    lingxing.name = '领星'
+    lingxing.baseUrl = 'https://openapi.lingxing.com'
+    lingxing.initialLookbackHours = 721
+    expect(validateForm(lingxing)).toBe('首次回看小时数须为 1 到 720 的整数')
+    lingxing.initialLookbackHours = 1.5
+    expect(validateForm(lingxing)).toBe('首次回看小时数须为 1 到 720 的整数')
+  })
+})

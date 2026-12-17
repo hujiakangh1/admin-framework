@@ -1,13 +1,8 @@
 package kingdee
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
-	"errors"
-	"fmt"
 	"net/http"
-	"strings"
 	"time"
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
@@ -18,6 +13,10 @@ type HTTPClient struct {
 	config      integrationModel.KingdeeLingxingConfig
 	httpClient  *http.Client
 	credentials transport.Credentials
+
+	// Session state lives for one client, which the runtime builds per sync run.
+	cookies  []*http.Cookie
+	loggedIn bool
 }
 
 func NewHTTPClient(config integrationModel.KingdeeLingxingConfig, httpClient *http.Client, credentials ...transport.Credentials) *HTTPClient {
@@ -32,65 +31,5 @@ func NewHTTPClient(config integrationModel.KingdeeLingxingConfig, httpClient *ht
 }
 
 func (c *HTTPClient) TestConnection(ctx context.Context) error {
-	options, err := transport.ParseOptions("kingdee", c.config.ExtraConfigJSON)
-	if err != nil {
-		return err
-	}
-	if strings.TrimSpace(c.config.AccountID) == "" || strings.TrimSpace(c.credentials.Username) == "" {
-		return errors.New("configuration_error: kingdee accountId and username are required")
-	}
-	mode := options.AuthMode
-	if mode == "" {
-		mode = "password"
-		if c.config.AppKey != "" {
-			mode = "app"
-		}
-	}
-	payload := map[string]any{"acctID": c.config.AccountID, "username": c.credentials.Username, "lcid": options.LCID}
-	endpoint := "Kingdee.BOS.WebApi.ServicesStub.AuthService."
-	if mode == "app" {
-		if strings.TrimSpace(c.config.AppKey) == "" || c.credentials.AppSecret == "" {
-			return errors.New("configuration_error: kingdee appKey and appSecret are required for app authentication")
-		}
-		endpoint += "LoginByAppSecret.common.kdsvc"
-		payload["appid"], payload["appsecret"] = c.config.AppKey, c.credentials.AppSecret
-	} else {
-		if c.credentials.Password == "" {
-			return errors.New("configuration_error: kingdee password is required")
-		}
-		endpoint += "ValidateUser.common.kdsvc"
-		payload["password"] = c.credentials.Password
-	}
-	body, err := json.Marshal(payload)
-	if err != nil {
-		return errors.New("configuration_error: could not encode kingdee credentials")
-	}
-	data, err := transport.Post(ctx, c.httpClient, c.config.BaseURL, endpoint, "application/json", bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	var result struct{ LoginResultType *int }
-	if json.Unmarshal(data, &result) != nil || result.LoginResultType == nil {
-		return errors.New("invalid_response: kingdee did not return a login result")
-	}
-	if *result.LoginResultType != 1 {
-		return fmt.Errorf("auth_failed: kingdee login rejected (result %d); check account, credentials and third-party authorization", *result.LoginResultType)
-	}
-	return nil
-}
-
-func (c *HTTPClient) ListEnabledOrdinaryWarehouses(ctx context.Context, updatedAfter *time.Time) ([]Warehouse, error) {
-	return nil, errors.New("kingdee warehouse API is not configured")
-}
-
-func (c *HTTPClient) ListSellableOrdinaryMaterials(ctx context.Context, updatedAfter *time.Time) ([]Material, error) {
-	return nil, errors.New("kingdee material API is not configured")
-}
-
-func (c *HTTPClient) FindSalesOrderByExternalNo(ctx context.Context, externalNo string) (*SalesOrderResult, error) {
-	return nil, errors.New("kingdee sales order lookup API is not configured")
-}
-
-func (c *HTTPClient) CreateSalesOrder(ctx context.Context, payload SalesOrderPayload) (SalesOrderResult, error) {
-	return SalesOrderResult{}, errors.New("kingdee sales order create API is not configured")
+	return c.login(ctx)
 }

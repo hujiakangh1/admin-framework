@@ -23,7 +23,7 @@ func TestBlogRouterRegistersOnlyPublicReadContracts(t *testing.T) {
 	sqlDB, err := db.DB()
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
-	require.NoError(t, db.AutoMigrate(&blogModel.Article{}, &blogModel.CaseStudy{}, &blogModel.SiteProfile{}, &blogModel.SlugReservation{}))
+	require.NoError(t, db.AutoMigrate(&blogModel.Article{}, &blogModel.CaseStudy{}, &blogModel.SiteProfile{}, &blogModel.SlugReservation{}, &blogModel.GitHubProject{}))
 	previousDB, previousLog := global.GVA_DB, global.GVA_LOG
 	global.GVA_DB, global.GVA_LOG = db, zap.NewNop()
 	t.Cleanup(func() {
@@ -41,6 +41,7 @@ func TestBlogRouterRegistersOnlyPublicReadContracts(t *testing.T) {
 		"GET /public/articles/:slug": false,
 		"GET /public/cases":          false,
 		"GET /public/cases/:slug":    false,
+		"GET /public/projects":       false,
 	}
 	for _, route := range engine.Routes() {
 		if strings.HasPrefix(route.Path, "/public/") {
@@ -53,5 +54,22 @@ func TestBlogRouterRegistersOnlyPublicReadContracts(t *testing.T) {
 	}
 	for route, registered := range expectedPublic {
 		require.True(t, registered, "missing public route %s", route)
+	}
+}
+
+func TestBlogRouterRegistersGitHubProjectAdminRoutes(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	private, public := engine.Group(""), engine.Group("")
+	(&blog.RouterGroup{}).InitBlogRouter(private, public)
+	registered := map[string]bool{}
+	for _, route := range engine.Routes() {
+		registered[route.Method+" "+route.Path] = true
+	}
+	for _, route := range []string{
+		"GET /blog/projects", "POST /blog/projects", "GET /blog/projects/:id", "PUT /blog/projects/:id",
+		"DELETE /blog/projects/:id", "POST /blog/projects/:id/sync", "POST /blog/projects/sync",
+	} {
+		require.True(t, registered[route], route)
 	}
 }

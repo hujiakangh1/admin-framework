@@ -1,0 +1,185 @@
+package integration
+
+import (
+	"context"
+	"errors"
+	"strconv"
+
+	gormadapter "github.com/casbin/gorm-adapter/v3"
+	"github.com/flipped-aurora/gin-vue-admin/server/model/system"
+	systemService "github.com/flipped-aurora/gin-vue-admin/server/service/system"
+	"gorm.io/gorm"
+)
+
+const (
+	integrationAPIGroup = "系统集成"
+	integrationRoute    = "/integration/kingdeeLingxing"
+)
+
+// IntegrationAPIs is the sole manifest for integration API metadata.
+var IntegrationAPIs = []system.SysApi{
+	{ApiGroup: integrationAPIGroup, Method: "POST", Path: integrationRoute + "/config", Description: "新建集成连接配置"},
+	{ApiGroup: integrationAPIGroup, Method: "PUT", Path: integrationRoute + "/config", Description: "编辑集成连接配置"},
+	{ApiGroup: integrationAPIGroup, Method: "GET", Path: integrationRoute + "/configList", Description: "获取集成连接配置列表"},
+	{ApiGroup: integrationAPIGroup, Method: "POST", Path: integrationRoute + "/config/setDefault", Description: "设置默认集成连接"},
+	{ApiGroup: integrationAPIGroup, Method: "POST", Path: integrationRoute + "/config/testConnection", Description: "测试集成连接认证"},
+	{ApiGroup: integrationAPIGroup, Method: "POST", Path: integrationRoute + "/mapping", Description: "保存基础资料映射"},
+	{ApiGroup: integrationAPIGroup, Method: "GET", Path: integrationRoute + "/mappingList", Description: "获取基础资料映射列表"},
+	{ApiGroup: integrationAPIGroup, Method: "POST", Path: integrationRoute + "/sync/salesOrder/run", Description: "手动同步销售订单"},
+	{ApiGroup: integrationAPIGroup, Method: "POST", Path: integrationRoute + "/sync/warehouse/run", Description: "手动同步仓库"},
+	{ApiGroup: integrationAPIGroup, Method: "POST", Path: integrationRoute + "/sync/material/run", Description: "手动同步物料"},
+	{ApiGroup: integrationAPIGroup, Method: "POST", Path: integrationRoute + "/sync/retry", Description: "重试失败的同步记录"},
+	{ApiGroup: integrationAPIGroup, Method: "GET", Path: integrationRoute + "/sync/logList", Description: "获取同步运行日志"},
+	{ApiGroup: integrationAPIGroup, Method: "GET", Path: integrationRoute + "/sync/recordList", Description: "获取同步记录列表"},
+	{ApiGroup: integrationAPIGroup, Method: "GET", Path: integrationRoute + "/sync/record", Description: "获取同步记录详情"},
+	{ApiGroup: integrationAPIGroup, Method: "GET", Path: integrationRoute + "/sync/scheduleList", Description: "获取自动同步计划"},
+	{ApiGroup: integrationAPIGroup, Method: "PUT", Path: integrationRoute + "/sync/schedule", Description: "修改自动同步计划"},
+}
+
+// IntegrationMenus is the sole manifest for integration navigation; the first
+// entry is the parent of the rest.
+var IntegrationMenus = []system.SysBaseMenu{
+	{MenuLevel: 0, ParentId: 0, Path: "integration", Name: "integration", Component: "view/routerHolder.vue", Sort: 2, Meta: system.Meta{Title: "系统集成", Icon: "connection"}},
+	{MenuLevel: 1, Path: "connections", Name: "integrationConnections", Component: "view/integration/connections/index.vue", Sort: 1, Meta: system.Meta{Title: "连接配置", Icon: "link"}},
+	{MenuLevel: 1, Path: "mappings", Name: "integrationMappings", Component: "view/integration/mappings/index.vue", Sort: 2, Meta: system.Meta{Title: "基础资料映射", Icon: "switch"}},
+	{MenuLevel: 1, Path: "sync", Name: "integrationSync", Component: "view/integration/sync/index.vue", Sort: 3, Meta: system.Meta{Title: "同步中心", Icon: "refresh"}},
+}
+
+// IntegrationPolicies returns the access rules for one authority.
+func IntegrationPolicies(authorityID uint) []gormadapter.CasbinRule {
+	authority := strconv.Itoa(int(authorityID))
+	policies := make([]gormadapter.CasbinRule, 0, len(IntegrationAPIs))
+	for _, api := range IntegrationAPIs {
+		policies = append(policies, gormadapter.CasbinRule{Ptype: "p", V0: authority, V1: api.Path, V2: api.Method})
+	}
+	return policies
+}
+
+// Provisioner appends integration APIs, menus and policies to an existing
+// deployment without touching any other access.
+type Provisioner struct {
+	db           *gorm.DB
+	authorityID  uint
+	reloadCasbin func() error
+}
+
+func NewProvisioner(db *gorm.DB, authorityID uint) *Provisioner {
+	return &Provisioner{db: db, authorityID: authorityID, reloadCasbin: systemService.CasbinServiceApp.FreshCasbin}
+}
+
+// SetPolicyReloader lets one-shot commands skip refreshing a serving enforcer.
+func (p *Provisioner) SetPolicyReloader(reload func() error) { p.reloadCasbin = reload }
+
+// Apply is idempotent.
+func (p *Provisioner) Apply(ctx context.Context) error {
+	if p.authorityID == 0 {
+		return errors.New("integration provisioner requires a non-zero authority ID")
+	}
+	if p.db == nil {
+		return errors.New("integration provisioner requires a database")
+	}
+	policyChanged := false
+	err := p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		if err := upsertIntegrationAPIs(tx); err != nil {
+			return err
+		}
+		if err := upsertIntegrationMenus(tx, p.authorityID); err != nil {
+			return err
+		}
+		changed, err := appendIntegrationPolicies(tx, p.authorityID)
+		policyChanged = changed
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if policyChanged && p.reloadCasbin != nil {
+		return p.reloadCasbin()
+	}
+	return nil
+}
+
+func upsertIntegrationAPIs(tx *gorm.DB) error {
+	for _, desired := range IntegrationAPIs {
+		var existing system.SysApi
+		err := tx.Where("method = ? AND path = ?", desired.Method, desired.Path).First(&existing).Error
+		switch {
+		case errors.Is(err, gorm.ErrRecordNotFound):
+			if err := tx.Create(&desired).Error; err != nil {
+				return err
+			}
+		case err != nil:
+			return err
+		case existing.ApiGroup != desired.ApiGroup || existing.Description != desired.Description:
+			if err := tx.Model(&existing).Updates(map[string]interface{}{"api_group": desired.ApiGroup, "description": desired.Description}).Error; err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func upsertIntegrationMenus(tx *gorm.DB, authorityID uint) error {
+	var authority system.SysAuthority
+	if err := tx.Where("authority_id = ?", authorityID).First(&authority).Error; err != nil {
+		return err
+	}
+	menus := make([]system.SysBaseMenu, len(IntegrationMenus))
+	var parentID uint
+	for index, desired := range IntegrationMenus {
+		menu, err := upsertIntegrationMenu(tx, desired, parentID)
+		if err != nil {
+			return err
+		}
+		if index == 0 {
+			parentID = menu.ID
+		}
+		menus[index] = menu
+	}
+	for _, menu := range menus {
+		var count int64
+		if err := tx.Table("sys_authority_menus").Where("sys_authority_authority_id = ? AND sys_base_menu_id = ?", authority.AuthorityId, menu.ID).Count(&count).Error; err != nil {
+			return err
+		}
+		if count == 0 {
+			if err := tx.Model(&authority).Association("SysBaseMenus").Append(&menu); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func upsertIntegrationMenu(tx *gorm.DB, desired system.SysBaseMenu, parentID uint) (system.SysBaseMenu, error) {
+	desired.ParentId = parentID
+	var existing system.SysBaseMenu
+	err := tx.Where("name = ?", desired.Name).First(&existing).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return desired, tx.Create(&desired).Error
+	}
+	if err != nil {
+		return system.SysBaseMenu{}, err
+	}
+	err = tx.Model(&existing).Updates(map[string]interface{}{
+		"menu_level": desired.MenuLevel, "parent_id": parentID, "path": desired.Path,
+		"component": desired.Component, "sort": desired.Sort, "title": desired.Meta.Title, "icon": desired.Meta.Icon,
+	}).Error
+	return existing, err
+}
+
+func appendIntegrationPolicies(tx *gorm.DB, authorityID uint) (bool, error) {
+	changed := false
+	for _, desired := range IntegrationPolicies(authorityID) {
+		var count int64
+		if err := tx.Model(&gormadapter.CasbinRule{}).Where("ptype = ? AND v0 = ? AND v1 = ? AND v2 = ?", desired.Ptype, desired.V0, desired.V1, desired.V2).Count(&count).Error; err != nil {
+			return false, err
+		}
+		if count == 0 {
+			if err := tx.Create(&desired).Error; err != nil {
+				return false, err
+			}
+			changed = true
+		}
+	}
+	return changed, nil
+}

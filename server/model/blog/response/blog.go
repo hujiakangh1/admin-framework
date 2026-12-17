@@ -4,6 +4,7 @@ import (
 	"time"
 
 	blog "github.com/flipped-aurora/gin-vue-admin/server/model/blog"
+	commonRes "github.com/flipped-aurora/gin-vue-admin/server/model/common/response"
 )
 
 type PublicArticleSummary struct {
@@ -90,4 +91,46 @@ type AdminSiteProfile struct {
 	ID             uint                 `json:"id"`
 	CreatedAt      time.Time            `json:"createdAt"`
 	UpdatedAt      time.Time            `json:"updatedAt"`
+}
+
+type PublicGitHubProject struct {
+	Owner       string     `json:"owner"`
+	Name        string     `json:"name"`
+	URL         string     `json:"url"`
+	Description string     `json:"description"`
+	Language    string     `json:"language"`
+	Stars       int        `json:"stars"`
+	Forks       int        `json:"forks"`
+	Topics      []string   `json:"topics"`
+	HomepageURL string     `json:"homepageUrl"`
+	Archived    bool       `json:"archived"`
+	PushedAt    *time.Time `json:"pushedAt"`
+	Featured    bool       `json:"featured"`
+}
+
+type AdminGitHubProject struct {
+	PublicGitHubProject
+	ID                uint       `json:"id"`
+	RepositoryURL     string     `json:"repositoryUrl"`
+	CustomDescription string     `json:"customDescription"`
+	GitHubDescription string     `json:"githubDescription"`
+	SortOrder         int        `json:"sortOrder"`
+	IsPublic          bool       `json:"isPublic"`
+	SyncStatus        string     `json:"syncStatus"`
+	SyncError         string     `json:"syncError"`
+	SyncedAt          *time.Time `json:"syncedAt"`
+	LastAttemptAt     *time.Time `json:"lastAttemptAt"`
+	CreatedAt         time.Time  `json:"createdAt"`
+	UpdatedAt         time.Time  `json:"updatedAt"`
+}
+
+// AdminProjectListResult is the admin project page plus whether a sync-all is
+// still running, so the admin page can tell when it has finished.
+type AdminProjectListResult struct {
+	commonRes.PageResult
+	SyncAllRunning bool `json:"syncAllRunning"`
+}
+
+type SyncAllResult struct {
+	Started bool `json:"started"`
 }

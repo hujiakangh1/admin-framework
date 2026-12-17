@@ -2,7 +2,9 @@ package initialize
 
 import (
 	"os"
+	"reflect"
 
+	adapter "github.com/casbin/gorm-adapter/v3"
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/example"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/system"
@@ -37,14 +39,37 @@ func Gorm() *gorm.DB {
 func RegisterTables() {
 	if global.GVA_CONFIG.System.DisableAutoMigrate {
 		global.GVA_LOG.Info("auto-migrate is disabled, skipping table registration")
-		checkManagedFileSchema()
-		checkBlogSchema()
+		// With auto-upgrade on, AutoUpgrade adds what is missing first and runs
+		// these checks afterwards; reporting here would be a false alarm.
+		if global.GVA_CONFIG.System.DisableAutoUpgrade {
+			checkManagedFileSchema()
+			checkBlogSchema()
+		}
 		return
 	}
 
 	db := global.GVA_DB
 
-	err := db.AutoMigrate(
+	err := db.AutoMigrate(systemModels()...)
+	if err != nil {
+		global.GVA_LOG.Error("register table failed", zap.Error(err))
+		os.Exit(0)
+	}
+
+	err = bizModel()
+
+	if err != nil {
+		global.GVA_LOG.Error("register biz_table failed", zap.Error(err))
+		os.Exit(0)
+	}
+
+	global.GVA_LOG.Info("register table success")
+}
+
+// systemModels lists the framework tables. RegisterTables migrates them in
+// full; AutoUpgrade only adds what is missing.
+func systemModels() []interface{} {
+	return []interface{}{
 		system.SysApi{},
 		system.SysIgnoreApi{},
 		system.SysUser{},
@@ -67,6 +92,10 @@ func RegisterTables() {
 		system.SysError{},
 		system.SysApiToken{},
 		system.SysLoginLog{},
+		system.SysUpgradeRecord{},
+		// Created lazily by the Casbin adapter otherwise; access registration
+		// writes to it at startup, so it must exist before that.
+		adapter.CasbinRule{},
 
 		example.ExaFile{},
 		example.ExaCustomer{},
@@ -74,18 +103,19 @@ func RegisterTables() {
 		example.ExaFileUploadAndDownload{},
 		example.ExaAttachmentReference{},
 		example.ExaAttachmentCategory{},
-	)
-	if err != nil {
-		global.GVA_LOG.Error("register table failed", zap.Error(err))
-		os.Exit(0)
 	}
+}
 
-	err = bizModel()
-
-	if err != nil {
-		global.GVA_LOG.Error("register biz_table failed", zap.Error(err))
-		os.Exit(0)
+// managedModels is every table the server owns, for the additive upgrade.
+func managedModels() []interface{} {
+	// Some example models appear in both lists; check each table once.
+	seen := map[reflect.Type]bool{}
+	var models []interface{}
+	for _, m := range append(systemModels(), bizModels()...) {
+		if t := reflect.TypeOf(m); !seen[t] {
+			seen[t] = true
+			models = append(models, m)
+		}
 	}
-
-	global.GVA_LOG.Info("register table success")
+	return models
 }

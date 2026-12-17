@@ -6,23 +6,70 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 )
 
-// Post never returns remote bodies or URL-bearing transport errors as error text.
-func Post(ctx context.Context, client *http.Client, baseURL, endpoint, contentType string, body io.Reader) ([]byte, error) {
-	if err := ValidateBaseURL(baseURL); err != nil {
-		return nil, err
+const (
+	defaultMaxBytes int64 = 1024 * 1024
+	// BusinessMaxBytes caps order and master-data pages, which can exceed 1 MiB.
+	BusinessMaxBytes int64 = 8 << 20
+)
+
+// Request describes one call to an external system. Operation names the call
+// in error text, so errors never need the URL or the remote body.
+type Request struct {
+	Method      string
+	BaseURL     string
+	Endpoint    string
+	Query       url.Values
+	ContentType string
+	Body        io.Reader
+	Cookies     []*http.Cookie
+	MaxBytes    int64
+	Operation   string
+}
+
+type Response struct {
+	Body    []byte
+	Cookies []*http.Cookie
+}
+
+// Do never returns remote bodies or URL-bearing transport errors as error text.
+func Do(ctx context.Context, client *http.Client, r Request) (Response, error) {
+	if err := ValidateBaseURL(r.BaseURL); err != nil {
+		return Response{}, err
+	}
+	op := r.Operation
+	if op == "" {
+		op = "authentication"
+	}
+	method := r.Method
+	if method == "" {
+		method = http.MethodPost
+	}
+	maxBytes := r.MaxBytes
+	if maxBytes <= 0 {
+		maxBytes = defaultMaxBytes
+	}
+	target := strings.TrimRight(r.BaseURL, "/") + "/" + strings.TrimLeft(r.Endpoint, "/")
+	if len(r.Query) > 0 {
+		target += "?" + r.Query.Encode()
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(baseURL, "/")+"/"+endpoint, body)
+	req, err := http.NewRequestWithContext(ctx, method, target, r.Body)
 	if err != nil {
-		return nil, errors.New("configuration_error: invalid authentication request")
+		return Response{}, fmt.Errorf("configuration_error: invalid %s request", op)
 	}
-	req.Header.Set("Content-Type", contentType)
+	if r.ContentType != "" {
+		req.Header.Set("Content-Type", r.ContentType)
+	}
 	req.Header.Set("Accept", "application/json")
+	for _, cookie := range r.Cookies {
+		req.AddCookie(cookie)
+	}
 	safeClient := http.Client{Timeout: 30 * time.Second}
 	if client != nil {
 		safeClient = *client
@@ -32,24 +79,78 @@ func Post(ctx context.Context, client *http.Client, baseURL, endpoint, contentTy
 	response, err := safeClient.Do(req)
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
-			return nil, errors.New("request_canceled: authentication check canceled")
+			return Response{}, fmt.Errorf("request_canceled: %s canceled", op)
 		}
 		if errors.Is(err, context.DeadlineExceeded) {
-			return nil, errors.New("network_timeout: authentication check timed out")
+			return Response{}, fmt.Errorf("network_timeout: %s timed out", op)
 		}
-		return nil, errors.New("network_error: authentication request failed; check the address, network and TLS certificate")
+		return Response{}, fmt.Errorf("network_error: %s request failed; check the address, network and TLS certificate", op)
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return nil, fmt.Errorf("remote_error: authentication endpoint returned HTTP %d", response.StatusCode)
+		return Response{}, fmt.Errorf("remote_error: %s endpoint returned HTTP %d", op, response.StatusCode)
 	}
-	const maxResponseSize = 1024 * 1024
-	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponseSize+1))
+	data, err := io.ReadAll(io.LimitReader(response.Body, maxBytes+1))
 	if err != nil {
-		return nil, errors.New("network_error: authentication response could not be read")
+		return Response{}, fmt.Errorf("network_error: %s response could not be read", op)
 	}
-	if len(data) > maxResponseSize {
-		return nil, errors.New("invalid_response: authentication response exceeds size limit")
+	if int64(len(data)) > maxBytes {
+		return Response{}, fmt.Errorf("invalid_response: %s response exceeds size limit", op)
 	}
-	return data, nil
+	return Response{Body: data, Cookies: response.Cookies()}, nil
+}
+
+// Post is the authentication-check form of Do kept for existing callers.
+func Post(ctx context.Context, client *http.Client, baseURL, endpoint, contentType string, body io.Reader) ([]byte, error) {
+	resp, err := Login(ctx, client, baseURL, endpoint, contentType, body)
+	return resp.Body, err
+}
+
+// Login posts an authentication request and also returns the session cookies.
+func Login(ctx context.Context, client *http.Client, baseURL, endpoint, contentType string, body io.Reader) (Response, error) {
+	resp, err := Do(ctx, client, Request{Method: http.MethodPost, BaseURL: baseURL, Endpoint: endpoint, ContentType: contentType, Body: body, Operation: "authentication"})
+	if err != nil {
+		return Response{}, authWording(err)
+	}
+	return resp, nil
+}
+
+// authWording keeps the long-standing authentication error texts.
+func authWording(err error) error {
+	msg := err.Error()
+	switch {
+	case strings.HasPrefix(msg, "request_canceled:"):
+		return errors.New("request_canceled: authentication check canceled")
+	case strings.HasPrefix(msg, "network_timeout:"):
+		return errors.New("network_timeout: authentication check timed out")
+	case strings.HasPrefix(msg, "configuration_error: invalid authentication"):
+		return errors.New("configuration_error: invalid authentication request")
+	}
+	return err
+}
+
+// Truncate shortens a remote business message for display: one line, at most
+// n runes, never the raw response.
+func Truncate(msg string, n int) string {
+	msg = strings.Join(strings.Fields(msg), " ")
+	runes := []rune(msg)
+	if len(runes) <= n {
+		return msg
+	}
+	return string(runes[:n]) + "…"
+}
+
+// ChinaTime is the zone both Kingdee and Lingxing use for unzoned timestamps.
+var ChinaTime = time.FixedZone("CST", 8*3600)
+
+const TimeLayout = "2006-01-02 15:04:05"
+
+func ParseChinaTime(s string) (time.Time, error) {
+	s = strings.TrimSpace(s)
+	for _, layout := range []string{TimeLayout, "2006-01-02T15:04:05", "2006-01-02 15:04:05.999999999", "2006-01-02T15:04:05.999999999"} {
+		if t, err := time.ParseInLocation(layout, s, ChinaTime); err == nil {
+			return t, nil
+		}
+	}
+	return time.Time{}, errors.New("invalid time value")
 }
