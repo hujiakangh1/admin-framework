@@ -13,4 +13,4 @@
 - 不在本次：修改字段类型、删除字段或表、旧菜单清理、其他角色授权、Jenkins/deploy.ps1 改动。
 - 部署：合并后的下一次发版自动建 `kdlx_schedules`、`sys_upgrade_records`，并登记集成与博客权限；无需再手动执行建表 SQL 或 provision 命令。
 - 审查后补充：拒绝给已有表补没有默认值的 NOT NULL 字段（回滚安全）；权限指纹只取登记程序写入的字段；`sys_upgrade_records` 不软删除；定时任务在自动升级后启动；查询不用 MySQL 专属反引号，兼容 PostgreSQL / SQL Server。
-- 限制：模块清单一旦变化，会整体重新登记该模块的菜单和 888 权限（后台删掉的会加回，标题图标排序恢复）；`Reload()` 后 Casbin 仍绑定旧连接是原有问题，未处理。
+- 限制：模块清单一旦变化，会整体重新登记该模块的菜单和 888 权限（后台删掉的会加回，标题图标排序恢复）；`Reload()` 后 Casbin 绑定旧连接的原有问题已于 2026-12-17 另行修复（`utils.GetCasbin` 随 `global.GVA_DB` 更换重建）。
