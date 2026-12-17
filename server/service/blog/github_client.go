@@ -101,16 +101,9 @@ func (c *githubHTTPClient) FetchRepository(ctx context.Context, ref RepositoryRe
 	case resp.StatusCode != http.StatusOK:
 		return GitHubRepoInfo{}, &GitHubFetchError{Code: model.SyncErrorBadResponse}
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, githubMaxBody+1))
-	if err != nil {
-		var netErr interface{ Timeout() bool }
-		if errors.As(err, &netErr) {
-			return GitHubRepoInfo{}, &GitHubFetchError{Code: model.SyncErrorNetwork}
-		}
-		return GitHubRepoInfo{}, &GitHubFetchError{Code: model.SyncErrorBadResponse}
-	}
-	if len(body) > githubMaxBody {
-		return GitHubRepoInfo{}, &GitHubFetchError{Code: model.SyncErrorBadResponse}
+	body, fetchErr := readLimitedBody(resp)
+	if fetchErr != nil {
+		return GitHubRepoInfo{}, fetchErr
 	}
 	var payload githubRepoPayload
 	if err := json.Unmarshal(body, &payload); err != nil {
@@ -132,6 +125,23 @@ func (c *githubHTTPClient) FetchRepository(ctx context.Context, ref RepositoryRe
 		Archived:    payload.Archived,
 		PushedAt:    payload.PushedAt,
 	}, nil
+}
+
+// readLimitedBody reads at most githubMaxBody bytes; a larger body is a bad
+// response, a timeout while reading a network error.
+func readLimitedBody(resp *http.Response) ([]byte, *GitHubFetchError) {
+	body, err := io.ReadAll(io.LimitReader(resp.Body, githubMaxBody+1))
+	if err != nil {
+		var netErr interface{ Timeout() bool }
+		if errors.As(err, &netErr) {
+			return nil, &GitHubFetchError{Code: model.SyncErrorNetwork}
+		}
+		return nil, &GitHubFetchError{Code: model.SyncErrorBadResponse}
+	}
+	if len(body) > githubMaxBody {
+		return nil, &GitHubFetchError{Code: model.SyncErrorBadResponse}
+	}
+	return body, nil
 }
 
 // isRateLimited follows GitHub's documented signals: an exhausted primary

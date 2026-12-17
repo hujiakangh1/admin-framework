@@ -80,7 +80,10 @@ func GitHubProjectSyncerFor(db *gorm.DB) *GitHubProjectSyncer {
 	defaultSyncerMu.Lock()
 	defer defaultSyncerMu.Unlock()
 	if defaultSyncer == nil || defaultSyncer.db != db {
-		next := NewGitHubProjectSyncer(db, NewGitHubHTTPClient(DefaultGitHubAPIBaseURL, nil))
+		next := NewGitHubProjectSyncer(db, NewPlatformClient(
+			NewGitHubHTTPClient(DefaultGitHubAPIBaseURL, nil),
+			NewGiteeHTTPClient(DefaultGiteeAPIBaseURL, nil),
+		))
 		if defaultSyncer != nil {
 			next.locks = defaultSyncer.locks
 		}
