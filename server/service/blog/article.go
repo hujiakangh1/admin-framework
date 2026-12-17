@@ -29,6 +29,9 @@ func (s *ArticleService) Save(req blogReq.SaveArticleReq) (blogRes.AdminArticle,
 	if err := validateMedia(s.db, strings.TrimSpace(req.CoverImageURL)); err != nil {
 		return blogRes.AdminArticle{}, err
 	}
+	if err := validateMarkdownImages(s.db, "正文", req.ContentMarkdown); err != nil {
+		return blogRes.AdminArticle{}, err
+	}
 
 	var article blog.Article
 	err = s.db.Transaction(func(tx *gorm.DB) error {

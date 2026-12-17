@@ -79,8 +79,19 @@ const escapeAttribute = (value: string) =>
   )
 // Media library paths are resolved like covers; anything that is not a safe
 // raster image is dropped before sanitizing.
+// Body images must be media library uploads, referenced by their relative
+// library path (e.g. uploads/file/a.png); external and absolute URLs are dropped.
 const blogImageSource = (href: string) =>
-  safeBlogImage(href) ? safeBlogImage(getUrl(href)) : ''
+  /^[a-zA-Z0-9_-]+\//.test(href) && safeBlogImage(href)
+    ? safeBlogImage(getUrl(href))
+    : ''
+// Marks images produced by the renderer for this call, so raw HTML <img> tags
+// (which cannot know the marker) are removed after sanitizing.
+let imageMarker = ''
+const newImageMarker = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+    byte.toString(16).padStart(2, '0')
+  ).join('')
 // Marked hands over alt text already entity-escaped; decode before re-escaping.
 const decodeEntities = (value: string) => {
   const textarea = document.createElement('textarea')
@@ -105,7 +116,7 @@ const parser = new Marked(
         const titleAttribute = title
           ? ` title="${escapeAttribute(decodeEntities(title))}"`
           : ''
-        return `<img src="${escapeAttribute(src)}" alt="${escapeAttribute(decodeEntities(text))}"${titleAttribute} loading="lazy">`
+        return `<img src="${escapeAttribute(src)}" alt="${escapeAttribute(decodeEntities(text))}"${titleAttribute} loading="lazy" data-blog-image="${imageMarker}">`
       }
     }
   }
@@ -115,6 +126,7 @@ export function renderBlogMarkdown(
   markdown: string,
   options: RenderBlogMarkdownOptions = {}
 ): RenderedMarkdown {
+  imageMarker = newImageMarker()
   const html = DOMPurify.sanitize(
     parser.parse(markdown || '', {
       async: false,
@@ -215,9 +227,11 @@ export function renderBlogMarkdown(
       }
     }
   })
-  // Raw HTML images bypass the renderer, so every <img> is validated again.
+  // Only renderer images survive; each is validated again after sanitizing.
   container.querySelectorAll('img').forEach((image) => {
-    const src = safeBlogImage(image.getAttribute('src') || '')
+    const marked = image.getAttribute('data-blog-image') === imageMarker
+    image.removeAttribute('data-blog-image')
+    const src = marked ? safeBlogImage(image.getAttribute('src') || '') : ''
     if (!src) image.remove()
     else {
       image.setAttribute('src', src)
