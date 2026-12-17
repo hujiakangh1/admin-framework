@@ -140,14 +140,26 @@
         row-key="id"
         empty-text="还没有项目，点击「新增项目」添加第一个 GitHub 仓库。"
       >
-        <el-table-column label="仓库" min-width="190">
+        <el-table-column label="仓库" min-width="180">
           <template #default="{ row }">
             <a :href="row.url" target="_blank" rel="noopener noreferrer"
               >{{ row.owner }}/{{ row.name }} ↗</a
             >
           </template>
         </el-table-column>
-        <el-table-column label="简介" min-width="200" show-overflow-tooltip>
+        <el-table-column label="同步状态" width="200">
+          <template #default="{ row }">
+            <el-tooltip
+              :content="`最近尝试：${date(row.lastAttemptAt)}`"
+              placement="top"
+            >
+              <el-tag :type="tagType[row.syncStatus as GitHubSyncStatus]">{{
+                syncStatusLabel(row.syncStatus, row.syncError)
+              }}</el-tag>
+            </el-tooltip>
+          </template>
+        </el-table-column>
+        <el-table-column label="简介" min-width="160" show-overflow-tooltip>
           <template #default="{ row }">{{
             row.customDescription || row.githubDescription || '—'
           }}</template>
@@ -155,7 +167,7 @@
         <el-table-column label="Star" width="80">
           <template #default="{ row }">{{ formatCount(row.stars) }}</template>
         </el-table-column>
-        <el-table-column label="语言" width="110">
+        <el-table-column label="语言" width="90">
           <template #default="{ row }">{{ row.language || '—' }}</template>
         </el-table-column>
         <el-table-column label="公开" width="70">
@@ -169,19 +181,7 @@
           }}</template>
         </el-table-column>
         <el-table-column prop="sortOrder" label="排序" width="70" />
-        <el-table-column label="同步状态" min-width="170">
-          <template #default="{ row }">
-            <el-tooltip
-              :content="`最近尝试：${date(row.lastAttemptAt)}`"
-              placement="top"
-            >
-              <el-tag :type="tagType[row.syncStatus as GitHubSyncStatus]">{{
-                syncStatusLabel(row.syncStatus, row.syncError)
-              }}</el-tag>
-            </el-tooltip>
-          </template>
-        </el-table-column>
-        <el-table-column label="最近成功同步" min-width="170">
+        <el-table-column label="最近成功同步" width="170">
           <template #default="{ row }">{{ date(row.syncedAt) }}</template>
         </el-table-column>
         <el-table-column label="操作" width="200" fixed="right">
