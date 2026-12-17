@@ -11,6 +11,7 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/task"
 	"github.com/robfig/cron/v3"
 	"go.uber.org/zap"
+	"gorm.io/gorm"
 )
 
 func Timer() {
@@ -56,44 +57,60 @@ const integrationShutdownWait = 10 * time.Second
 var (
 	integrationSchedulerMu sync.Mutex
 	integrationScheduler   *integrationService.KingdeeLingxingScheduler
+	integrationSchedulerDB *gorm.DB
 )
 
-// registerIntegrationScheduler replaces any earlier scheduler, so Reload()
-// calling Timer() again never leaves two ticks running.
+// registerIntegrationScheduler (re)registers the one-minute tick. It is
+// registered even without a database: a first start through the web DB-init
+// page sets GVA_DB later without calling Timer() again. Clearing first means
+// Reload() calling Timer() again never leaves two ticks running.
 func registerIntegrationScheduler(option []cron.Option) {
 	integrationSchedulerMu.Lock()
-	defer integrationSchedulerMu.Unlock()
 	if integrationScheduler != nil {
 		integrationScheduler.Stop()
-		integrationScheduler = nil
+		integrationScheduler, integrationSchedulerDB = nil, nil
 	}
+	integrationSchedulerMu.Unlock()
 	global.GVA_Timer.Clear(integrationSchedulerCron)
-	db := global.GVA_DB
-	if db == nil {
-		return
-	}
-	scheduler := integrationService.NewKingdeeLingxingScheduler(db, func() (integrationService.ScheduleRunner, error) {
-		runtime, err := integrationService.NewDefaultRuntime(db)
-		if err != nil {
-			return nil, err
-		}
-		return runtime, nil
-	}, global.GVA_LOG)
 	_, err := global.GVA_Timer.AddTaskByFunc(integrationSchedulerCron, "0 * * * * *", func() {
-		scheduler.Tick(time.Now())
+		integrationTick(time.Now())
 	}, "金蝶领星自动同步派发", option...)
 	if err != nil {
 		global.GVA_LOG.Error("注册金蝶领星自动同步任务失败", zap.Error(err))
-		return
 	}
-	integrationScheduler = scheduler
+}
+
+// integrationTick dispatches due plans with a scheduler bound to the current
+// database, replacing it when GVA_DB has changed. It returns how many started.
+func integrationTick(now time.Time) int {
+	db := global.GVA_DB
+	if db == nil {
+		return 0
+	}
+	integrationSchedulerMu.Lock()
+	if integrationScheduler == nil || integrationSchedulerDB != db {
+		if integrationScheduler != nil {
+			integrationScheduler.Stop()
+		}
+		integrationScheduler = integrationService.NewKingdeeLingxingScheduler(db, func() (integrationService.ScheduleRunner, error) {
+			runtime, err := integrationService.NewDefaultRuntime(db)
+			if err != nil {
+				return nil, err
+			}
+			return runtime, nil
+		}, global.GVA_LOG)
+		integrationSchedulerDB = db
+	}
+	scheduler := integrationScheduler
+	integrationSchedulerMu.Unlock()
+	return scheduler.Tick(now)
 }
 
 // StopTimers stops every timer and cancels running automatic syncs.
 func StopTimers() {
 	integrationSchedulerMu.Lock()
 	scheduler := integrationScheduler
-	integrationScheduler = nil
+	integrationScheduler, integrationSchedulerDB = nil, nil
 	integrationSchedulerMu.Unlock()
 	global.GVA_Timer.Close()
 	if scheduler == nil {
