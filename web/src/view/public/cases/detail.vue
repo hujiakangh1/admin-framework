@@ -3,6 +3,7 @@
   import { getPublicCase } from '@/api/blog/public'
   import { usePublicDetail } from '@/composables/usePublicContent'
   import ContentState from '@/components/public/ContentState.vue'
+  import MarkdownArticle from '@/components/public/MarkdownArticle.vue'
   import PublicNotFound from '@/view/public/not-found.vue'
   const { item, loading, error, missing, load } = usePublicDetail(getPublicCase)
   watch(item, (value) => {
@@ -47,7 +48,8 @@
       <p class="eyebrow">0{{ index + 1 }}</p>
       <div>
         <h2>{{ section.title }}</h2>
-        <p class="preserve-lines">{{ section.text || '暂无补充说明。' }}</p>
+        <MarkdownArticle v-if="section.text" :markdown="section.text" breaks />
+        <p v-else class="preserve-lines">暂无补充说明。</p>
       </div>
     </section>
     <div class="detail-links">
