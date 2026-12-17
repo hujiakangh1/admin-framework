@@ -12,12 +12,15 @@ import type {
   RetryPayload,
   RunLog,
   RunLogParams,
+  Schedule,
+  ScheduleList,
   SaveConfigPayload,
   SaveMappingPayload,
   SyncRecord,
   SyncRun,
   SyncType,
-  SystemType
+  SystemType,
+  UpdateSchedulePayload
 } from '@/types/integration'
 
 const base = '/integration/kingdeeLingxing'
@@ -108,4 +111,17 @@ export const getSyncRecord = (id: number) =>
     url: `${base}/sync/record`,
     method: 'get',
     params: { id }
+  })
+
+export const getScheduleList = () =>
+  request<ApiResponse<ScheduleList>>({
+    url: `${base}/sync/scheduleList`,
+    method: 'get'
+  })
+
+export const updateSchedule = (data: UpdateSchedulePayload) =>
+  request<ApiResponse<Schedule>>({
+    url: `${base}/sync/schedule`,
+    method: 'put',
+    data
   })

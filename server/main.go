@@ -32,6 +32,8 @@ func main() {
 	initializeSystem()
 	// 运行服务器
 	core.RunServer()
+	// 服务关闭后停止定时任务，取消正在进行的自动同步
+	initialize.StopTimers()
 }
 
 // initializeSystem 初始化系统所有组件

@@ -42,6 +42,14 @@ Manual sync, retry, run-log and record queries are wired (`kingdee_lingxing_runt
 - Failed records store stable error codes, retry counts, next retry time, and payload summaries.
 - Retry jobs list due failed/retrying records and summarize due counts by sales order, warehouse, and material sync type.
 
+Automatic sync (design: `docs/superpowers/specs/2026-12-16-kingdee-lingxing-scheduled-sync-design.md`):
+
+- Plans live in `kdlx_schedules` (`KingdeeLingxingSchedule`), one row per type: the three sync types plus `retry`. All disabled by default; intervals limited to 5/10/30/60/1440 minutes.
+- `kingdee_lingxing_schedule.go`: `List` seeds missing rows; `Update` (enable → due now; interval change never delays the next run; disable clears it); `ClaimDue` claims with a conditional update on `next_run_at` so a doubled tick runs a plan once; `RecordResult` returns the replaced status.
+- `kingdee_lingxing_scheduler.go`: `Tick` dispatches each claimed plan in its own goroutine with a 30-minute timeout, through `ScheduleRunner` (`Run` with trigger `scheduled`, or `Retry` with an empty request). Not-configured runs record `skipped_not_configured`, write no run log and warn once per streak. `Stop` cancels running syncs.
+- `initialize/timer.go` registers one `KingdeeLingxingScheduler` cron (`0 * * * * *`) after clearing it, so `Reload()` does not duplicate it; `main.go` calls `initialize.StopTimers()` after the HTTP server shuts down.
+- `SyncErrorMessage` (service) is the single source of operator-facing sync error text for the API and the scheduler.
+
 ## Access and pages
 
 - `service/integration/provision.go` is the manifest of integration APIs, menus (`integration` → `integrationConnections`, `integrationMappings`, `integrationSync`) and authority policies. Fresh installs use it from `source/system`; existing deployments run `cmd/integration-provision`.
@@ -49,10 +57,9 @@ Manual sync, retry, run-log and record queries are wired (`kingdee_lingxing_runt
 
 ## Deferred work
 
-- Runtime cron editing from UI.
+- Cron expressions or fixed times of day for automatic sync (only fixed intervals).
 - Full field-mapping designer.
 - Multiple active synchronization profiles running in parallel.
 - GVA plugin packaging.
 - Lingxing multi-platform (non-Amazon) orders; Kingdee sales order submit/audit; creating Lingxing warehouses (no OpenAPI).
-- Scheduled execution and automatic retry dispatch (manual retry is available).
 - Mapping deletion (use `isActive`).

@@ -54,3 +54,9 @@ type RetrySyncResponse struct {
 func MappingResponseFromModel(m integrationModel.KingdeeLingxingMapping) integrationModel.KingdeeLingxingMapping {
 	return m
 }
+
+// ScheduleListResponse lists every automatic sync plan and the frequencies a plan may use.
+type ScheduleListResponse struct {
+	List      []integrationModel.KingdeeLingxingSchedule `json:"list"`
+	Intervals []int                                      `json:"intervals"`
+}

@@ -25,10 +25,13 @@
     syncStatusTag,
     syncTypeLabel,
     syncTypeOptions,
-    triggerTypeLabel
+    triggerTypeLabel,
+    triggerTypeOptions
   } from '../labels'
   import { usePagedList } from '../usePagedList'
   import RecordDrawer from './RecordDrawer.vue'
+  import AutoSyncPanel from './AutoSyncPanel.vue'
+  import type { LogFilter } from './autoSync'
   import '../integration.scss'
 
   defineOptions({ name: 'IntegrationSync' })
@@ -79,7 +82,7 @@
     sourceBizNo: '',
     runId: ''
   })
-  const logFilters = reactive({ syncType: '', status: '' })
+  const logFilters = reactive({ syncType: '', triggerType: '', status: '' })
   const records = usePagedList<SyncRecord, RecordParams>(
     getSyncRecordList,
     () => ({ ...recordFilters })
@@ -157,6 +160,14 @@
     void records.search()
   }
 
+  function showScheduleLogs(filter: LogFilter) {
+    logFilters.syncType = filter.syncType ?? ''
+    logFilters.triggerType = filter.triggerType
+    logFilters.status = ''
+    activeTab.value = 'logs'
+    void logs.search()
+  }
+
   const canRetry = (status: string) =>
     status === 'failed' || status === 'retrying'
 
@@ -171,6 +182,8 @@
         手动触发同步、查看每条单据的结果并处理失败。同步使用“连接配置”中启用的默认连接；失败的单据会按退避时间自动等待重试，也可以在这里立即重试。
       </p>
     </div>
+
+    <AutoSyncPanel @show-logs="showScheduleLogs" />
 
     <div class="integration-cards">
       <div v-for="card in cards" :key="card.type" class="integration-card">
@@ -379,6 +392,21 @@
               >
                 <el-option
                   v-for="option in syncTypeOptions"
+                  :key="option.value"
+                  :label="option.label"
+                  :value="option.value"
+                />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="触发方式">
+              <el-select
+                v-model="logFilters.triggerType"
+                clearable
+                placeholder="全部"
+                style="width: 110px"
+              >
+                <el-option
+                  v-for="option in triggerTypeOptions"
                   :key="option.value"
                   :label="option.label"
                   :value="option.value"

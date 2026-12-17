@@ -11,7 +11,7 @@ import (
 	integrationReq "github.com/flipped-aurora/gin-vue-admin/server/model/integration/request"
 	integrationRes "github.com/flipped-aurora/gin-vue-admin/server/model/integration/response"
 	integrationService "github.com/flipped-aurora/gin-vue-admin/server/service/integration"
-	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
+	"github.com/flipped-aurora/gin-vue-admin/server/utils"
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 )
@@ -264,7 +264,7 @@ func (a *KingdeeLingxingApi) runSync(c *gin.Context, syncType string) {
 	}
 	input, err := integrationService.ParseManualSyncInput(syncType, req)
 	if err != nil {
-		commonRes.FailWithMessage(syncErrorMessage(err), c)
+		commonRes.FailWithMessage(integrationService.SyncErrorMessage(err), c)
 		return
 	}
 	runtime, err := runtimeProvider()
@@ -274,40 +274,18 @@ func (a *KingdeeLingxingApi) runSync(c *gin.Context, syncType string) {
 	}
 	run, err := runtime.Run(c.Request.Context(), input)
 	if run.RunID == "" {
-		commonRes.FailWithMessage(syncErrorMessage(err), c)
+		commonRes.FailWithMessage(integrationService.SyncErrorMessage(err), c)
 		return
 	}
 	data := integrationRes.SyncRunResponseFromModel(run)
 	switch {
 	case err != nil:
 		global.GVA_LOG.Warn("集成同步运行失败", zap.String("runId", run.RunID), zap.String("syncType", syncType), zap.Error(err))
-		commonRes.FailWithDetailed(data, syncErrorMessage(err), c)
+		commonRes.FailWithDetailed(data, integrationService.SyncErrorMessage(err), c)
 	case run.Status != integrationModel.RunStatusSuccess:
 		commonRes.FailWithDetailed(data, "同步完成但有失败记录，请在同步记录中查看原因", c)
 	default:
 		commonRes.OkWithDetailed(data, "同步完成", c)
-	}
-}
-
-// syncErrorMessage turns service errors into operator-facing text.
-func syncErrorMessage(err error) string {
-	switch {
-	case err == nil:
-		return "同步失败"
-	case errors.Is(err, integrationService.ErrInvalidSyncRequest):
-		return "同步参数错误：" + err.Error()
-	case errors.Is(err, integrationService.ErrRuntimeNotConfigured):
-		return "请先为金蝶和领星设置启用的默认连接（" + err.Error() + "）"
-	case errors.Is(err, integrationService.ErrSyncAlreadyRunning):
-		return "同类同步正在运行，请稍后再试"
-	case errors.Is(err, transport.ErrNotImplemented):
-		return "连接器未就绪：" + err.Error() + "；本次运行已记录为失败"
-	case errors.Is(err, integrationService.ErrNothingToRetry):
-		return "没有可重试的失败记录"
-	case errors.Is(err, integrationService.ErrStateNotFound):
-		return "同步记录不存在"
-	default:
-		return "同步失败，详情请查看运行日志"
 	}
 }
 
@@ -341,10 +319,10 @@ func (a *KingdeeLingxingApi) RetrySync(c *gin.Context) {
 	}
 	switch {
 	case err != nil && len(runs) == 0:
-		commonRes.FailWithMessage(syncErrorMessage(err), c)
+		commonRes.FailWithMessage(integrationService.SyncErrorMessage(err), c)
 	case err != nil:
 		global.GVA_LOG.Warn("集成同步重试失败", zap.Error(err))
-		commonRes.FailWithDetailed(data, syncErrorMessage(err), c)
+		commonRes.FailWithDetailed(data, integrationService.SyncErrorMessage(err), c)
 	case !allSucceeded:
 		commonRes.FailWithDetailed(data, "重试完成但仍有失败记录，请在同步记录中查看原因", c)
 	default:
@@ -432,8 +410,60 @@ func (a *KingdeeLingxingApi) GetSyncRecord(c *gin.Context) {
 	}
 	record, err := integrationService.NewKingdeeLingxingQueryService(global.GVA_DB).GetRecord(req.ID)
 	if err != nil {
-		commonRes.FailWithMessage(syncErrorMessage(err), c)
+		commonRes.FailWithMessage(integrationService.SyncErrorMessage(err), c)
 		return
 	}
 	commonRes.OkWithDetailed(record, "获取成功", c)
+}
+
+// GetScheduleList
+// @Tags      KingdeeLingxing
+// @Summary   获取自动同步计划
+// @Description 返回销售订单、仓库、物料、失败重试四项自动同步计划，以及可选的频率（分钟）。所有计划默认关闭。
+// @Security  ApiKeyAuth
+// @accept    application/json
+// @Produce   application/json
+// @Success   200   {object}  commonRes.Response{data=integrationRes.ScheduleListResponse,msg=string} "自动同步计划"
+// @Router    /integration/kingdeeLingxing/sync/scheduleList [get]
+func (a *KingdeeLingxingApi) GetScheduleList(c *gin.Context) {
+	list, err := integrationService.NewKingdeeLingxingScheduleService(global.GVA_DB).List()
+	if err != nil {
+		global.GVA_LOG.Error("获取自动同步计划失败", zap.Error(err))
+		commonRes.FailWithMessage("获取自动同步计划失败", c)
+		return
+	}
+	commonRes.OkWithData(integrationRes.ScheduleListResponse{List: list, Intervals: integrationModel.ScheduleIntervals}, c)
+}
+
+// UpdateSchedule
+// @Tags      KingdeeLingxing
+// @Summary   修改自动同步计划
+// @Description 开关某一项自动同步并设置频率。开启后在下一分钟内运行一次；修改频率不会推迟已排定的下次运行。
+// @Security  ApiKeyAuth
+// @accept    application/json
+// @Produce   application/json
+// @Param     data  body      integrationReq.UpdateScheduleReq true "计划类型、是否开启、频率（分钟）"
+// @Success   200   {object}  commonRes.Response{data=integrationModel.KingdeeLingxingSchedule,msg=string} "修改后的计划"
+// @Router    /integration/kingdeeLingxing/sync/schedule [put]
+func (a *KingdeeLingxingApi) UpdateSchedule(c *gin.Context) {
+	var req integrationReq.UpdateScheduleReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		commonRes.FailWithMessage("自动同步参数格式错误", c)
+		return
+	}
+	row, err := integrationService.NewKingdeeLingxingScheduleService(global.GVA_DB).Update(integrationService.UpdateScheduleInput{
+		ScheduleType:    req.ScheduleType,
+		Enabled:         req.Enabled,
+		IntervalMinutes: req.IntervalMinutes,
+		OperatorID:      utils.GetUserID(c),
+	}, time.Now())
+	switch {
+	case errors.Is(err, integrationService.ErrInvalidSchedule):
+		commonRes.FailWithMessage("自动同步参数错误："+err.Error(), c)
+	case err != nil:
+		global.GVA_LOG.Error("保存自动同步计划失败", zap.Error(err))
+		commonRes.FailWithMessage("保存自动同步计划失败", c)
+	default:
+		commonRes.OkWithDetailed(row, "保存成功", c)
+	}
 }

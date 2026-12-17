@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest'
 import {
   errorCodeLabel,
   formatDateTime,
+  intervalLabel,
   mappingTypeLabel,
   runStatusTag,
+  scheduleStatusTag,
+  scheduleTypeLabel,
   syncStatusTag,
   syncTypeLabel,
   systemLabel,
@@ -39,5 +42,36 @@ describe('integration labels', () => {
     expect(formatDateTime('2026-12-14T08:05:09Z')).toMatch(
       /^2026-12-14 \d{2}:05:09$/
     )
+  })
+})
+
+describe('schedule labels', () => {
+  it('labels intervals', () => {
+    expect(intervalLabel(60)).toBe('每小时')
+    expect(intervalLabel(1440)).toBe('每天')
+    expect(intervalLabel(5)).toBe('每 5 分钟')
+    expect(intervalLabel(7)).toBe('7 分钟')
+  })
+
+  it('names schedule types', () => {
+    expect(scheduleTypeLabel('retry')).toBe('失败重试')
+    expect(scheduleTypeLabel('sales_order_lingxing_to_kingdee')).toBe(
+      '销售订单'
+    )
+  })
+
+  it('tags schedule statuses', () => {
+    expect(scheduleStatusTag('skipped_not_configured')).toEqual({
+      label: '跳过：未配置连接',
+      type: 'warning'
+    })
+    expect(scheduleStatusTag('partial')).toEqual({
+      label: '部分失败',
+      type: 'warning'
+    })
+    expect(scheduleStatusTag('unknown')).toEqual({
+      label: 'unknown',
+      type: 'info'
+    })
   })
 })

@@ -62,3 +62,16 @@ func TestIntegrationProvisionerRequiresAuthority(t *testing.T) {
 	require.Error(t, NewProvisioner(newProvisionDB(t), 0).Apply(context.Background()))
 	require.Error(t, NewProvisioner(newProvisionDB(t), 777).Apply(context.Background()))
 }
+
+func TestIntegrationAPIsIncludeSchedule(t *testing.T) {
+	want := map[string]string{
+		integrationRoute + "/sync/scheduleList": "GET",
+		integrationRoute + "/sync/schedule":     "PUT",
+	}
+	for _, api := range IntegrationAPIs {
+		if method, ok := want[api.Path]; ok && method == api.Method {
+			delete(want, api.Path)
+		}
+	}
+	require.Empty(t, want)
+}

@@ -25,6 +25,7 @@ func migrateIntegrationModels(t *testing.T, db *gorm.DB) {
 		&integrationModel.KingdeeLingxingCursor{},
 		&integrationModel.KingdeeLingxingRecord{},
 		&integrationModel.KingdeeLingxingRunLog{},
+		&integrationModel.KingdeeLingxingSchedule{},
 	)
 	require.NoError(t, err)
 }
