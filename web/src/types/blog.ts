@@ -116,3 +116,18 @@ export type ArticlePageResult = PageResult<PublicArticleSummary>
 export type CasePageResult = PageResult<PublicCaseSummary>
 export type AdminArticlePageResult = PageResult<AdminArticle>
 export type AdminCaseStudyPageResult = PageResult<AdminCaseStudy>
+
+export interface PublicGitHubProject {
+  owner: string
+  name: string
+  url: string
+  description: string
+  language: string
+  stars: number
+  forks: number
+  topics: string[]
+  homepageUrl: string
+  archived: boolean
+  pushedAt: string | null
+  featured: boolean
+}
