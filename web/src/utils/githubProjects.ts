@@ -22,10 +22,19 @@ export function formatUpdatedDate(iso: string | null | undefined): string {
 
 const ownerPattern = /^[A-Za-z0-9](?:[A-Za-z0-9]|-[A-Za-z0-9]){0,38}$/
 const repoPattern = /^[A-Za-z0-9._-]{1,100}$/
-const prefixes = [
+const giteeOwnerPattern = /^[A-Za-z0-9][A-Za-z0-9._-]{0,38}$/
+const giteeRepoPattern = /^[A-Za-z0-9._-]{1,94}$/
+const githubPrefixes = [
   'https://github.com/',
   'https://www.github.com/',
-  'github.com/'
+  'github.com/',
+  'www.github.com/'
+]
+const giteePrefixes = [
+  'https://gitee.com/',
+  'https://www.gitee.com/',
+  'gitee.com/',
+  'www.gitee.com/'
 ]
 
 // Mirrors the server's ParseRepository so obvious mistakes show before saving;
@@ -34,14 +43,16 @@ export function isLikelyRepositoryUrl(input: string): boolean {
   let value = input.trim()
   if (!value || /[?#@\s]/.test(value)) return false
   const lower = value.toLowerCase()
-  if (
-    value.includes('://') ||
-    lower.startsWith('github.com/') ||
-    lower.startsWith('www.github.com/')
-  ) {
-    const prefix = prefixes.find((item) => lower.startsWith(item))
-    if (!prefix) return false
-    value = value.slice(prefix.length)
+  let gitee = false
+  const giteePrefix = giteePrefixes.find((item) => lower.startsWith(item))
+  const githubPrefix = githubPrefixes.find((item) => lower.startsWith(item))
+  if (giteePrefix) {
+    value = value.slice(giteePrefix.length)
+    gitee = true
+  } else if (githubPrefix) {
+    value = value.slice(githubPrefix.length)
+  } else if (value.includes('://')) {
+    return false
   }
   if (value.endsWith('/')) value = value.slice(0, -1)
   if (value.endsWith('.git')) value = value.slice(0, -4)
@@ -49,25 +60,38 @@ export function isLikelyRepositoryUrl(input: string): boolean {
   if (parts.length !== 2) return false
   const [owner, repo] = parts
   return (
-    ownerPattern.test(owner) &&
-    repoPattern.test(repo) &&
+    (gitee ? giteeOwnerPattern : ownerPattern).test(owner) &&
+    (gitee ? giteeRepoPattern : repoPattern).test(repo) &&
     repo !== '.' &&
     repo !== '..'
   )
 }
 
+export function platformLabel(platform: string | undefined): string {
+  return platform === 'gitee' ? 'Gitee' : 'GitHub'
+}
+
 const syncErrors: Record<string, string> = {
-  rate_limited: 'GitHub 限流',
-  forbidden: 'GitHub 拒绝访问',
+  rate_limited: '限流',
+  forbidden: '拒绝访问',
   network: '网络错误',
   bad_response: '响应异常'
 }
+const platformErrors = new Set(['rate_limited', 'forbidden'])
 
-export function syncStatusLabel(status: string, error: string): string {
+export function syncStatusLabel(
+  status: string,
+  error: string,
+  platform?: string
+): string {
   if (status === 'ok') return '同步成功'
   if (status === 'pending') return '待同步'
   if (status === 'not_found') return '未找到仓库'
-  return `同步失败：${syncErrors[error] || '未知原因'}`
+  const reason = syncErrors[error]
+  if (!reason) return '同步失败：未知原因'
+  return platformErrors.has(error)
+    ? `同步失败：${platformLabel(platform)} ${reason}`
+    : `同步失败：${reason}`
 }
 
 export interface SyncAllSummary {

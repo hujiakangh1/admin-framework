@@ -1240,6 +1240,13 @@
 .project-archived {
   color: #a15c07;
 }
+.project-platform {
+  padding: 0 6px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font-size: 0.85em;
+  opacity: 0.8;
+}
 .project-topics {
   display: flex;
   flex-wrap: wrap;
