@@ -3,6 +3,7 @@ package blog
 import (
 	"errors"
 	"strings"
+	"sync"
 
 	blog "github.com/flipped-aurora/gin-vue-admin/server/model/blog"
 	blogReq "github.com/flipped-aurora/gin-vue-admin/server/model/blog/request"
@@ -13,6 +14,12 @@ import (
 )
 
 const MaxGitHubProjects = 30
+
+// projectCreateMu serializes project creation so the limit check and the
+// insert act as one step: under MySQL's repeatable read two concurrent
+// transactions would otherwise both count 29 and both insert. The deployment
+// runs a single API process, which this covers.
+var projectCreateMu sync.Mutex
 
 const githubProjectOrder = "sort_order ASC, stars DESC, id ASC"
 
@@ -46,6 +53,10 @@ func (s *GitHubProjectService) Save(req blogReq.SaveGitHubProjectReq) (blogRes.A
 	ref, description, err := validateProjectFields(req)
 	if err != nil {
 		return blogRes.AdminGitHubProject{}, false, err
+	}
+	if req.ID == 0 {
+		projectCreateMu.Lock()
+		defer projectCreateMu.Unlock()
 	}
 	var project blog.GitHubProject
 	changed := false

@@ -3,7 +3,9 @@ package blog_test
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -11,8 +13,10 @@ import (
 	blogReq "github.com/flipped-aurora/gin-vue-admin/server/model/blog/request"
 	blogRes "github.com/flipped-aurora/gin-vue-admin/server/model/blog/response"
 	blogService "github.com/flipped-aurora/gin-vue-admin/server/service/blog"
+	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 )
 
 func saveProject(t *testing.T, service *blogService.GitHubProjectService, req blogReq.SaveGitHubProjectReq) blogRes.AdminGitHubProject {
@@ -181,4 +185,58 @@ func TestListAdminIncludesPrivateProjects(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, int64(1), result.Total)
 	require.Len(t, result.List.([]blogRes.AdminGitHubProject), 1)
+}
+
+// TestSaveConcurrentCreatesRespectLimit races two creates at the last free
+// slot. Each slows down just before its insert, so without serialization both
+// pass the count check (MySQL's repeatable read lets both see 29) and the
+// table ends up with 31 projects.
+func TestSaveConcurrentCreatesRespectLimit(t *testing.T) {
+	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "race.db")+"?_pragma=busy_timeout(5000)"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	require.NoError(t, err)
+	sqlDB, err := db.DB()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = sqlDB.Close() })
+	require.NoError(t, db.AutoMigrate(&blog.GitHubProject{}))
+	service := blogService.NewGitHubProjectService(db)
+	for i := 0; i < blogService.MaxGitHubProjects-1; i++ {
+		saveProject(t, service, blogReq.SaveGitHubProjectReq{RepositoryURL: fmt.Sprintf("owner/repo%d", i)})
+	}
+
+	var mu sync.Mutex
+	inside, maxInside := 0, 0
+	require.NoError(t, db.Callback().Create().Before("gorm:create").Register("test:slow_create", func(*gorm.DB) {
+		mu.Lock()
+		inside++
+		if inside > maxInside {
+			maxInside = inside
+		}
+		mu.Unlock()
+		time.Sleep(100 * time.Millisecond)
+		mu.Lock()
+		inside--
+		mu.Unlock()
+	}))
+
+	start := make(chan struct{})
+	errs := make(chan error, 2)
+	for i := 0; i < 2; i++ {
+		go func(i int) {
+			<-start
+			_, _, err := service.Save(blogReq.SaveGitHubProjectReq{RepositoryURL: fmt.Sprintf("owner/extra%d", i)})
+			errs <- err
+		}(i)
+	}
+	close(start)
+	var failures []string
+	for i := 0; i < 2; i++ {
+		if err := <-errs; err != nil {
+			failures = append(failures, err.Error())
+		}
+	}
+	require.Equal(t, 1, maxInside, "two creates passed the limit check at once")
+	require.Equal(t, []string{"开源项目最多 30 个"}, failures)
+	var total int64
+	require.NoError(t, db.Model(&blog.GitHubProject{}).Count(&total).Error)
+	require.EqualValues(t, blogService.MaxGitHubProjects, total)
 }
