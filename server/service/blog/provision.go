@@ -23,6 +23,7 @@ var blogPublicGETPaths = []string{
 	"/public/cases",
 	"/public/cases/:slug",
 	"/public/site-profile",
+	"/public/projects",
 }
 
 // PublicGETPaths returns the Blog public GET paths without exposing their backing storage.
@@ -48,6 +49,13 @@ var BlogAPIs = []system.SysApi{
 	{ApiGroup: blogAPIGroups, Method: "POST", Path: "/blog/cases/:id/offline", Description: "下线案例"},
 	{ApiGroup: blogAPIGroups, Method: "GET", Path: "/blog/site-profile", Description: "获取站点资料"},
 	{ApiGroup: blogAPIGroups, Method: "PUT", Path: "/blog/site-profile", Description: "更新站点资料"},
+	{ApiGroup: blogAPIGroups, Method: "GET", Path: "/blog/projects", Description: "获取开源项目列表"},
+	{ApiGroup: blogAPIGroups, Method: "POST", Path: "/blog/projects", Description: "新增开源项目"},
+	{ApiGroup: blogAPIGroups, Method: "GET", Path: "/blog/projects/:id", Description: "获取开源项目详情"},
+	{ApiGroup: blogAPIGroups, Method: "PUT", Path: "/blog/projects/:id", Description: "更新开源项目"},
+	{ApiGroup: blogAPIGroups, Method: "DELETE", Path: "/blog/projects/:id", Description: "删除开源项目"},
+	{ApiGroup: blogAPIGroups, Method: "POST", Path: "/blog/projects/:id/sync", Description: "同步开源项目"},
+	{ApiGroup: blogAPIGroups, Method: "POST", Path: "/blog/projects/sync", Description: "同步全部开源项目"},
 }
 
 // BlogMenus is the sole manifest for Blog management navigation.
@@ -56,6 +64,7 @@ var BlogMenus = []system.SysBaseMenu{
 	{MenuLevel: 1, Path: "articles", Name: "blogArticle", Component: "view/blog/articles/index.vue", Sort: 1, Meta: system.Meta{Title: "文章管理", Icon: "reading"}},
 	{MenuLevel: 1, Path: "cases", Name: "blogCase", Component: "view/blog/cases/index.vue", Sort: 2, Meta: system.Meta{Title: "案例管理", Icon: "briefcase"}},
 	{MenuLevel: 1, Path: "profile", Name: "blogProfile", Component: "view/blog/profile/index.vue", Sort: 3, Meta: system.Meta{Title: "站点资料", Icon: "user"}},
+	{MenuLevel: 1, Path: "projects", Name: "blogProject", Component: "view/blog/projects/index.vue", Sort: 4, Meta: system.Meta{Title: "开源项目", Icon: "link"}},
 }
 
 // BlogPolicies returns the exact private access rules for one authority.

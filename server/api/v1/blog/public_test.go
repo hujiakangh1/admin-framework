@@ -33,6 +33,7 @@ func publicBlogRouter(t *testing.T) (*gin.Engine, *gorm.DB) {
 		&blogModel.CaseStudy{},
 		&blogModel.SiteProfile{},
 		&blogModel.SlugReservation{},
+		&blogModel.GitHubProject{},
 	))
 
 	previousDB, previousLog := global.GVA_DB, global.GVA_LOG
@@ -125,6 +126,7 @@ func TestPublicBlogRouteSurfaceContainsOnlyReadEndpoints(t *testing.T) {
 		"GET /public/cases":          {},
 		"GET /public/cases/:slug":    {},
 		"GET /public/site-profile":   {},
+		"GET /public/projects":       {},
 	}
 	require.Equal(t, expected, actual)
 }
