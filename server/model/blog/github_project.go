@@ -15,6 +15,9 @@ const (
 	SyncErrorRateLimited = "rate_limited"
 	SyncErrorNetwork     = "network"
 	SyncErrorBadResponse = "bad_response"
+	// SyncErrorForbidden is a 403 that is not a rate limit, such as a
+	// repository GitHub has blocked.
+	SyncErrorForbidden = "forbidden"
 )
 
 // GitHubProject keeps admin-maintained columns apart from columns written only

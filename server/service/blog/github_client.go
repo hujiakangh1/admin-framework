@@ -94,8 +94,10 @@ func (c *githubHTTPClient) FetchRepository(ctx context.Context, ref RepositoryRe
 	switch {
 	case resp.StatusCode == http.StatusNotFound:
 		return GitHubRepoInfo{}, &GitHubFetchError{NotFound: true}
-	case resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests:
+	case resp.StatusCode == http.StatusTooManyRequests || (resp.StatusCode == http.StatusForbidden && isRateLimited(resp.Header)):
 		return GitHubRepoInfo{}, &GitHubFetchError{Code: model.SyncErrorRateLimited}
+	case resp.StatusCode == http.StatusForbidden:
+		return GitHubRepoInfo{}, &GitHubFetchError{Code: model.SyncErrorForbidden}
 	case resp.StatusCode != http.StatusOK:
 		return GitHubRepoInfo{}, &GitHubFetchError{Code: model.SyncErrorBadResponse}
 	}
@@ -130,6 +132,13 @@ func (c *githubHTTPClient) FetchRepository(ctx context.Context, ref RepositoryRe
 		Archived:    payload.Archived,
 		PushedAt:    payload.PushedAt,
 	}, nil
+}
+
+// isRateLimited follows GitHub's documented signals: an exhausted primary
+// limit sets X-RateLimit-Remaining to 0, a secondary limit sends Retry-After.
+// Any other 403 means access was refused, for example a blocked repository.
+func isRateLimited(header http.Header) bool {
+	return header.Get("X-RateLimit-Remaining") == "0" || header.Get("Retry-After") != ""
 }
 
 func deref(value *string) string {

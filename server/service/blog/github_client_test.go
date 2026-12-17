@@ -77,7 +77,7 @@ func TestFetchErrorMapping(t *testing.T) {
 		code     string
 	}{
 		{http.StatusNotFound, `{}`, true, ""},
-		{http.StatusForbidden, `{}`, false, "rate_limited"},
+		{http.StatusForbidden, `{}`, false, "forbidden"},
 		{http.StatusTooManyRequests, `{}`, false, "rate_limited"},
 		{http.StatusInternalServerError, `secret body`, false, "bad_response"},
 		{http.StatusOK, `not json`, false, "bad_response"},
@@ -105,4 +105,22 @@ func TestFetchRejectsOversizedBody(t *testing.T) {
 		_, _ = w.Write([]byte(`{"description":"` + strings.Repeat("a", 1<<20) + `"}`))
 	})
 	requireFetchError(t, err, false, "bad_response", url)
+}
+
+func TestFetchTreats403AsRateLimitOnlyWithRateLimitHeaders(t *testing.T) {
+	for name, header := range map[string][2]string{
+		"primary limit exhausted": {"X-RateLimit-Remaining", "0"},
+		"secondary limit":         {"Retry-After", "60"},
+	} {
+		_, err, url := fetchFrom(t, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set(header[0], header[1])
+			w.WriteHeader(http.StatusForbidden)
+		})
+		t.Run(name, func(t *testing.T) { requireFetchError(t, err, false, "rate_limited", url) })
+	}
+	_, err, url := fetchFrom(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-RateLimit-Remaining", "42")
+		w.WriteHeader(http.StatusForbidden)
+	})
+	requireFetchError(t, err, false, "forbidden", url)
 }

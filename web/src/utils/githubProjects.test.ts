@@ -69,6 +69,9 @@ describe('syncStatusLabel', () => {
       '同步失败：GitHub 限流'
     )
     expect(syncStatusLabel('failed', 'network')).toBe('同步失败：网络错误')
+    expect(syncStatusLabel('failed', 'forbidden')).toBe(
+      '同步失败：GitHub 拒绝访问'
+    )
     expect(syncStatusLabel('failed', 'bad_response')).toBe('同步失败：响应异常')
   })
 })

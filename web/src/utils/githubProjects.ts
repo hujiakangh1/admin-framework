@@ -58,6 +58,7 @@ export function isLikelyRepositoryUrl(input: string): boolean {
 
 const syncErrors: Record<string, string> = {
   rate_limited: 'GitHub 限流',
+  forbidden: 'GitHub 拒绝访问',
   network: '网络错误',
   bad_response: '响应异常'
 }
