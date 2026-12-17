@@ -2,6 +2,7 @@ package initialize
 
 import (
 	"os"
+	"reflect"
 
 	adapter "github.com/casbin/gorm-adapter/v3"
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
@@ -107,5 +108,14 @@ func systemModels() []interface{} {
 
 // managedModels is every table the server owns, for the additive upgrade.
 func managedModels() []interface{} {
-	return append(systemModels(), bizModels()...)
+	// Some example models appear in both lists; check each table once.
+	seen := map[reflect.Type]bool{}
+	var models []interface{}
+	for _, m := range append(systemModels(), bizModels()...) {
+		if t := reflect.TypeOf(m); !seen[t] {
+			seen[t] = true
+			models = append(models, m)
+		}
+	}
+	return models
 }

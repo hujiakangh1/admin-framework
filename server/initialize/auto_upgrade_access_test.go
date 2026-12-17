@@ -32,7 +32,7 @@ func countingStep(key string, manifest any, calls *int, err error) accessStep {
 func upgradeRecord(t *testing.T, db *gorm.DB, key string) (system.SysUpgradeRecord, bool) {
 	t.Helper()
 	var rec system.SysUpgradeRecord
-	err := db.Where("`key` = ?", key).First(&rec).Error
+	err := db.Where(&system.SysUpgradeRecord{Key: key}).First(&rec).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return rec, false
 	}
@@ -128,4 +128,24 @@ func TestUpgradeAccessDoesNotReapplyUnchangedManifest(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, res.Unchanged, "integration-access")
 	require.Zero(t, linked())
+}
+
+// The fingerprint covers what the provisioners write, not the Go struct shape:
+// fields they never set (IDs, timestamps) do not change it, a menu level does.
+func TestManifestFingerprintUsesProjection(t *testing.T) {
+	apis := []system.SysApi{{ApiGroup: "g", Method: "GET", Path: "/a", Description: "d"}}
+	menus := []system.SysBaseMenu{{MenuLevel: 1, Name: "m", Path: "p", Component: "c", Sort: 1, Meta: system.Meta{Title: "t", Icon: "i"}}}
+	base, err := manifestFingerprint(accessProjection(apis, menus, nil, nil))
+	require.NoError(t, err)
+
+	apis[0].ID = 99
+	menus[0].ID = 7
+	same, err := manifestFingerprint(accessProjection(apis, menus, nil, nil))
+	require.NoError(t, err)
+	require.Equal(t, base, same)
+
+	menus[0].MenuLevel = 2
+	changed, err := manifestFingerprint(accessProjection(apis, menus, nil, nil))
+	require.NoError(t, err)
+	require.NotEqual(t, base, changed)
 }

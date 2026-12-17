@@ -50,11 +50,20 @@ func upgradeSchema(db *gorm.DB, models []interface{}) (schemaChanges, error) {
 
 func addMissingColumnsAndIndexes(db *gorm.DB, model interface{}, s *schema.Schema, changes *schemaChanges) error {
 	migrator := db.Migrator()
+	var missing []string
 	for _, name := range s.DBNames {
 		field := s.FieldsByDBName[name]
 		if field == nil || field.IgnoreMigration || migrator.HasColumn(model, name) {
 			continue
 		}
+		// The previous release does not know this column; after a rollback its
+		// INSERTs would fail on a NOT NULL column with no default.
+		if field.NotNull && !field.HasDefaultValue && !field.PrimaryKey {
+			return fmt.Errorf("自动升级 %s.%s 是没有默认值的 NOT NULL 字段，不能补到已有表：回滚后旧版本写入会失败，请给字段加默认值或允许为空", s.Table, name)
+		}
+		missing = append(missing, name)
+	}
+	for _, name := range missing {
 		if err := migrator.AddColumn(model, name); err != nil {
 			return fmt.Errorf("自动升级 %s.%s 补字段失败: %w", s.Table, name, err)
 		}

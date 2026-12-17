@@ -34,17 +34,57 @@ type accessResult struct {
 	SkippedNoAuthority bool
 }
 
-type integrationAccessManifest struct {
-	APIs     []system.SysApi
-	Menus    []system.SysBaseMenu
-	Policies []gormadapter.CasbinRule
+// accessManifest is what the fingerprint covers: only the values the
+// provisioners write, so a new field on SysApi/SysBaseMenu/CasbinRule or a
+// changed JSON tag does not trigger a re-apply on its own.
+type accessManifest struct {
+	APIs           []accessAPI    `json:"apis"`
+	Menus          []accessMenu   `json:"menus"`
+	Policies       []accessPolicy `json:"policies"`
+	PublicGETPaths []string       `json:"publicGetPaths,omitempty"`
 }
 
-type blogAccessManifest struct {
-	APIs           []system.SysApi
-	Menus          []system.SysBaseMenu
-	Policies       []gormadapter.CasbinRule
-	PublicGETPaths []string
+type accessAPI struct {
+	Method      string `json:"method"`
+	Path        string `json:"path"`
+	Group       string `json:"group"`
+	Description string `json:"description"`
+}
+
+type accessMenu struct {
+	Level     uint   `json:"level"`
+	Name      string `json:"name"`
+	Path      string `json:"path"`
+	Component string `json:"component"`
+	Sort      int    `json:"sort"`
+	Hidden    bool   `json:"hidden"`
+	Title     string `json:"title"`
+	Icon      string `json:"icon"`
+	KeepAlive bool   `json:"keepAlive"`
+}
+
+type accessPolicy struct {
+	Ptype string `json:"ptype"`
+	V0    string `json:"v0"`
+	V1    string `json:"v1"`
+	V2    string `json:"v2"`
+}
+
+func accessProjection(apis []system.SysApi, menus []system.SysBaseMenu, policies []gormadapter.CasbinRule, publicGETPaths []string) accessManifest {
+	m := accessManifest{PublicGETPaths: publicGETPaths}
+	for _, a := range apis {
+		m.APIs = append(m.APIs, accessAPI{Method: a.Method, Path: a.Path, Group: a.ApiGroup, Description: a.Description})
+	}
+	for _, menu := range menus {
+		m.Menus = append(m.Menus, accessMenu{
+			Level: menu.MenuLevel, Name: menu.Name, Path: menu.Path, Component: menu.Component,
+			Sort: menu.Sort, Hidden: menu.Hidden, Title: menu.Meta.Title, Icon: menu.Meta.Icon, KeepAlive: menu.Meta.KeepAlive,
+		})
+	}
+	for _, p := range policies {
+		m.Policies = append(m.Policies, accessPolicy{Ptype: p.Ptype, V0: p.V0, V1: p.V1, V2: p.V2})
+	}
+	return m
 }
 
 func defaultAccessSteps(db *gorm.DB) []accessStep {
@@ -63,21 +103,22 @@ func defaultAccessStepsWith(db *gorm.DB, reload func() error) []accessStep {
 	return []accessStep{
 		{
 			Key: "integration-access",
-			Manifest: integrationAccessManifest{
-				APIs:     integrationService.IntegrationAPIs,
-				Menus:    integrationService.IntegrationMenus,
-				Policies: integrationService.IntegrationPolicies(autoUpgradeAuthorityID),
-			},
+			Manifest: accessProjection(
+				integrationService.IntegrationAPIs,
+				integrationService.IntegrationMenus,
+				integrationService.IntegrationPolicies(autoUpgradeAuthorityID),
+				nil,
+			),
 			Apply: integration.Apply,
 		},
 		{
 			Key: "blog-access",
-			Manifest: blogAccessManifest{
-				APIs:           blogService.BlogAPIs,
-				Menus:          blogService.BlogMenus,
-				Policies:       blogService.BlogPolicies(autoUpgradeAuthorityID),
-				PublicGETPaths: blogService.PublicGETPaths(),
-			},
+			Manifest: accessProjection(
+				blogService.BlogAPIs,
+				blogService.BlogMenus,
+				blogService.BlogPolicies(autoUpgradeAuthorityID),
+				blogService.PublicGETPaths(),
+			),
 			Apply: blog.Apply,
 		},
 	}
@@ -113,7 +154,7 @@ func upgradeAccess(ctx context.Context, db *gorm.DB, authorityID uint, steps []a
 			return result, fmt.Errorf("自动登记 %s 失败: %w", step.Key, err)
 		}
 		var record system.SysUpgradeRecord
-		err = db.WithContext(ctx).Where("`key` = ?", step.Key).First(&record).Error
+		err = db.WithContext(ctx).Where(&system.SysUpgradeRecord{Key: step.Key}).First(&record).Error
 		switch {
 		case err == nil && record.Fingerprint == fingerprint:
 			result.Unchanged = append(result.Unchanged, step.Key)

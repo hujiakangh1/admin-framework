@@ -143,3 +143,36 @@ func TestUpgradeSchemaReportsIndexFailureWithTable(t *testing.T) {
 	require.Contains(t, err.Error(), "upgrade_probes")
 	require.Contains(t, err.Error(), "idx_probe_code_unique")
 }
+
+type probeNotNull struct {
+	ID   uint
+	Name string
+	Code string
+	Must string `gorm:"size:32;not null"`
+}
+
+func (probeNotNull) TableName() string { return "upgrade_probes" }
+
+type probeNotNullDefault struct {
+	ID   uint
+	Name string
+	Code string
+	Must string `gorm:"size:32;not null;default:''"`
+}
+
+func (probeNotNullDefault) TableName() string { return "upgrade_probes" }
+
+// A NOT NULL column without a default would break INSERTs from the previous
+// release after a rollback, so it is refused before any DDL runs.
+func TestUpgradeSchemaRefusesNotNullColumnWithoutDefault(t *testing.T) {
+	db := newUpgradeTestDB(t)
+	require.NoError(t, db.AutoMigrate(&probeV1{}))
+	_, err := upgradeSchema(db, []interface{}{probeNotNull{}})
+	require.ErrorContains(t, err, "upgrade_probes.must")
+	require.ErrorContains(t, err, "默认值")
+	require.False(t, db.Migrator().HasColumn("upgrade_probes", "must"))
+
+	changes, err := upgradeSchema(db, []interface{}{probeNotNullDefault{}})
+	require.NoError(t, err)
+	require.Equal(t, []string{"upgrade_probes.must"}, changes.AddedColumns)
+}
