@@ -84,7 +84,7 @@ func (s *GitHubProjectService) Save(req blogReq.SaveGitHubProjectReq) (blogRes.A
 		if changed && project.ID != 0 {
 			resetSyncData(&project)
 		}
-		project.Owner, project.Repo, project.FullNameKey = ref.Owner, ref.Repo, ref.Key()
+		project.Platform, project.Owner, project.Repo, project.FullNameKey = string(ref.Platform), ref.Owner, ref.Repo, ref.Key()
 		project.CustomDescription = description
 		project.SortOrder = req.SortOrder
 		project.IsPublic = req.IsPublic
@@ -174,7 +174,7 @@ func (s *GitHubProjectService) ListPublic(req blogReq.PublicListReq) (commonRes.
 }
 
 func toPublicGitHubProject(project blog.GitHubProject) blogRes.PublicGitHubProject {
-	ref := RepositoryRef{Owner: project.Owner, Repo: project.Repo}
+	ref := refOf(project)
 	description := project.CustomDescription
 	if description == "" {
 		description = project.GitHubDescription
@@ -184,6 +184,7 @@ func toPublicGitHubProject(project blog.GitHubProject) blogRes.PublicGitHubProje
 		topics = []string{}
 	}
 	return blogRes.PublicGitHubProject{
+		Platform:    string(ref.Platform),
 		Owner:       project.Owner,
 		Name:        project.Repo,
 		URL:         ref.URL(),
@@ -197,6 +198,16 @@ func toPublicGitHubProject(project blog.GitHubProject) blogRes.PublicGitHubProje
 		PushedAt:    project.PushedAt,
 		Featured:    project.Featured,
 	}
+}
+
+// refOf names a stored project's repository; rows saved before platforms
+// existed have an empty or "github" platform and stay on GitHub.
+func refOf(project blog.GitHubProject) RepositoryRef {
+	platform := PlatformGitHub
+	if Platform(project.Platform) == PlatformGitee {
+		platform = PlatformGitee
+	}
+	return RepositoryRef{Owner: project.Owner, Repo: project.Repo, Platform: platform}
 }
 
 func toAdminGitHubProject(project blog.GitHubProject) blogRes.AdminGitHubProject {

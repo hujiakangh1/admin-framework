@@ -240,3 +240,49 @@ func TestSaveConcurrentCreatesRespectLimit(t *testing.T) {
 	require.NoError(t, db.Model(&blog.GitHubProject{}).Count(&total).Error)
 	require.EqualValues(t, blogService.MaxGitHubProjects, total)
 }
+
+func TestSaveAllowsSameNameOnBothPlatforms(t *testing.T) {
+	db := newBlogTestDB(t)
+	service := blogService.NewGitHubProjectService(db)
+	github := saveProject(t, service, blogReq.SaveGitHubProjectReq{RepositoryURL: "owner/repo"})
+	gitee := saveProject(t, service, blogReq.SaveGitHubProjectReq{RepositoryURL: "https://gitee.com/owner/repo"})
+	_, _, err := service.Save(blogReq.SaveGitHubProjectReq{RepositoryURL: "gitee.com/OWNER/REPO"})
+	require.EqualError(t, err, "仓库已存在")
+
+	require.Equal(t, "github", github.Platform)
+	require.Equal(t, "https://github.com/owner/repo", github.URL)
+	require.Equal(t, "gitee", gitee.Platform)
+	require.Equal(t, "https://gitee.com/owner/repo", gitee.URL)
+	require.Equal(t, "https://gitee.com/owner/repo", gitee.RepositoryURL)
+	var platforms []string
+	require.NoError(t, db.Model(&blog.GitHubProject{}).Order("id").Pluck("platform", &platforms).Error)
+	require.Equal(t, []string{"github", "gitee"}, platforms)
+}
+
+func TestSaveSwitchingPlatformResetsSyncData(t *testing.T) {
+	db := newBlogTestDB(t)
+	service := blogService.NewGitHubProjectService(db)
+	project := saveProject(t, service, blogReq.SaveGitHubProjectReq{RepositoryURL: "owner/repo", IsPublic: true})
+	now := time.Now()
+	require.NoError(t, db.Model(&blog.GitHubProject{}).Where("id = ?", project.ID).
+		Updates(map[string]interface{}{"stars": 5, "sync_status": blog.SyncStatusOK, "synced_at": now}).Error)
+
+	switched, changed, err := service.Save(blogReq.SaveGitHubProjectReq{ID: project.ID, RepositoryURL: "gitee.com/owner/repo", IsPublic: true})
+	require.NoError(t, err)
+	require.True(t, changed)
+	require.Equal(t, "gitee", switched.Platform)
+	require.Equal(t, 0, switched.Stars)
+	require.Equal(t, blog.SyncStatusPending, switched.SyncStatus)
+	require.Nil(t, switched.SyncedAt)
+}
+
+func TestExistingRowsDefaultToGitHub(t *testing.T) {
+	db := newBlogTestDB(t)
+	require.NoError(t, db.Exec(`INSERT INTO blog_github_projects (created_at, updated_at, owner, repo, full_name_key, is_public, sync_status) VALUES (?, ?, 'Old', 'Repo', 'old/repo', true, 'pending')`, time.Now(), time.Now()).Error)
+	page, err := blogService.NewGitHubProjectService(db).ListAdmin(blogReq.AdminProjectListReq{})
+	require.NoError(t, err)
+	list := page.List.([]blogRes.AdminGitHubProject)
+	require.Len(t, list, 1)
+	require.Equal(t, "github", list[0].Platform)
+	require.Equal(t, "https://github.com/Old/Repo", list[0].URL)
+}

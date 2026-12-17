@@ -130,7 +130,7 @@ func (s *GitHubProjectSyncer) syncLocked(ctx context.Context, id uint) (blogRes.
 // syncProject returns an error only when the database write fails; GitHub
 // failures are recorded on the row.
 func (s *GitHubProjectSyncer) syncProject(ctx context.Context, project blog.GitHubProject) error {
-	ref := RepositoryRef{Owner: project.Owner, Repo: project.Repo}
+	ref := refOf(project)
 	info, fetchErr := s.client.FetchRepository(ctx, ref)
 	now := s.now().UTC()
 	updates := map[string]interface{}{"last_attempt_at": now}

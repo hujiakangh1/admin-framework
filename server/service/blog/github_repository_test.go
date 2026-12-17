@@ -14,11 +14,11 @@ import (
 
 func TestParseRepository(t *testing.T) {
 	ok := map[string]RepositoryRef{
-		"owner/repo":                     {"owner", "repo"},
-		"github.com/Owner/Repo.js":       {"Owner", "Repo.js"},
-		"https://github.com/a-b/c_d/":    {"a-b", "c_d"},
-		"https://github.com/a/b.git":     {"a", "b"},
-		"  https://www.github.com/a/b  ": {"a", "b"},
+		"owner/repo":                     {"owner", "repo", PlatformGitHub},
+		"github.com/Owner/Repo.js":       {"Owner", "Repo.js", PlatformGitHub},
+		"https://github.com/a-b/c_d/":    {"a-b", "c_d", PlatformGitHub},
+		"https://github.com/a/b.git":     {"a", "b", PlatformGitHub},
+		"  https://www.github.com/a/b  ": {"a", "b", PlatformGitHub},
 	}
 	for input, want := range ok {
 		got, err := ParseRepository(input)
@@ -32,8 +32,48 @@ func TestParseRepository(t *testing.T) {
 		_, err := ParseRepository(input)
 		require.Error(t, err, input)
 		require.True(t, IsValidationError(err), input)
-		require.Equal(t, "仓库地址格式无效，请填写 github.com/用户名/仓库名", err.Error())
+		require.Equal(t, repositoryFormatMessage, err.Error())
 	}
+}
+
+const repositoryFormatMessage = "仓库地址格式无效，请填写 github.com 或 gitee.com 的仓库地址"
+
+func TestParseRepositoryGitee(t *testing.T) {
+	ok := map[string]RepositoryRef{
+		"https://gitee.com/Owner/Repo.git":               {"Owner", "Repo", PlatformGitee},
+		"gitee.com/Owner/Repo/":                          {"Owner", "Repo", PlatformGitee},
+		"https://www.gitee.com/a_b/c.d":                  {"a_b", "c.d", PlatformGitee},
+		"www.gitee.com/a/b":                              {"a", "b", PlatformGitee},
+		"HTTPS://Gitee.com/a/" + strings.Repeat("r", 94): {"a", strings.Repeat("r", 94), PlatformGitee},
+	}
+	for input, want := range ok {
+		got, err := ParseRepository(input)
+		require.NoError(t, err, input)
+		require.Equal(t, want, got, input)
+	}
+	ref, err := ParseRepository("https://gitee.com/Owner/Repo")
+	require.NoError(t, err)
+	require.Equal(t, "gitee:owner/repo", ref.Key())
+	require.Equal(t, "https://gitee.com/Owner/Repo", ref.URL())
+}
+
+func TestParseRepositoryGiteeRejects(t *testing.T) {
+	bad := []string{"http://gitee.com/a/b", "https://gitee.com/a", "https://gitee.com/a/b?x=1",
+		"gitee.com/a/" + strings.Repeat("x", 95), "https://gitee.com/a/..", "https://gitee.com/a/b/c",
+		"https://user@gitee.com/a/b", "gitee.com/" + strings.Repeat("o", 40) + "/b", "https://gitee.com/-a/b"}
+	for _, input := range bad {
+		_, err := ParseRepository(input)
+		require.Error(t, err, input)
+		require.Equal(t, repositoryFormatMessage, err.Error(), input)
+	}
+}
+
+func TestParseRepositoryBareStaysGitHub(t *testing.T) {
+	ref, err := ParseRepository("owner/repo")
+	require.NoError(t, err)
+	require.Equal(t, PlatformGitHub, ref.Platform)
+	require.Equal(t, "owner/repo", ref.Key())
+	require.Equal(t, "https://github.com/owner/repo", ref.URL())
 }
 
 func TestRepositoryRefKeyAndURL(t *testing.T) {
