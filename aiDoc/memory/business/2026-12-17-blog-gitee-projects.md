@@ -11,3 +11,7 @@
 - Gitee 话题读 `project_labels[].name`（`topics` 恒为 null），最多 5 个。
 - 「已归档」只认 Gitee 的 `archived: true`；`status`（开始/暂停/关闭）不当作归档，实测 mindspore/mindspore、openharmony/docs 都是「关闭」但仍在维护。
 - 去掉 `platform` 列上没用到的索引（已建过的旧库保留无害），删除未用的 `RepositoryRef.PlatformName()`。
+
+## 2026-12-18 主页链接放宽
+
+- 「在线演示」不再只认 https：`http://` 链接原样保留，不带协议的域名补成 `https://`，其他协议仍丢弃（`safeHomepageURL`）。GitHub 与 Gitee 共用。已同步过的项目下次同步（每 6 小时或「全部同步」）后才会补上主页。

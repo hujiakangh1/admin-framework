@@ -66,7 +66,7 @@ func TestGiteeFetchErrorMapping(t *testing.T) {
 }
 
 func TestGiteeFetchDropsUnsafeHomepage(t *testing.T) {
-	for _, homepage := range []string{"http://x.example.com", "javascript:alert(1)"} {
+	for _, homepage := range []string{"ftp://x.example.com", "javascript:alert(1)"} {
 		info, err := fetchGitee(t, func(w http.ResponseWriter, r *http.Request) {
 			_, _ = w.Write([]byte(`{"homepage":"` + homepage + `"}`))
 		})
@@ -104,4 +104,17 @@ func TestGiteeFetchClosedStatusIsNotArchived(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, info.Archived)
 	require.Empty(t, info.Topics)
+}
+
+func TestGiteeFetchKeepsHTTPAndBareHomepage(t *testing.T) {
+	for homepage, want := range map[string]string{
+		"http://x.example.com": "http://x.example.com",
+		"owner.gitee.io/repo":  "https://owner.gitee.io/repo",
+	} {
+		info, err := fetchGitee(t, func(w http.ResponseWriter, r *http.Request) {
+			_, _ = w.Write([]byte(`{"homepage":"` + homepage + `"}`))
+		})
+		require.NoError(t, err, homepage)
+		require.Equal(t, want, info.HomepageURL, homepage)
+	}
 }
