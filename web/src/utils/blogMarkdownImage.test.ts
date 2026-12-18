@@ -69,3 +69,35 @@ describe('Blog Markdown images and line breaks', () => {
     )
   })
 })
+
+describe('Blog Markdown admin preview of blocked images', () => {
+  it('shows a visible notice where an image would be dropped', () => {
+    const html = renderBlogMarkdown(
+      '![外链](https://cdn.example.test/a.png)\n\n<img src="uploads/file/a.png" onerror="alert(1)">\n\n![ok](uploads/file/ok.png)',
+      { flagBlockedImages: true }
+    ).html
+    const container = document.createElement('div')
+    container.innerHTML = html
+    const notices = [...container.querySelectorAll('.blog-blocked-image')]
+    expect(notices.map((notice) => notice.textContent)).toEqual([
+      '⚠ 非媒体库图片，保存会被拒绝、公开页不显示：https://cdn.example.test/a.png',
+      '⚠ HTML 图片标签不会显示，请用工具栏从媒体库插入图片'
+    ])
+    expect(container.querySelectorAll('img')).toHaveLength(1)
+    expect(html).not.toMatch(/onerror/)
+  })
+
+  it('escapes the flagged address', () => {
+    const html = renderBlogMarkdown('![x](<https://a.test/"><script>.png>)', {
+      flagBlockedImages: true
+    }).html
+    expect(html).not.toMatch(/<script/)
+    expect(html).toContain('blog-blocked-image')
+  })
+
+  it('keeps public rendering silent', () => {
+    expect(
+      renderBlogMarkdown('![外链](https://cdn.example.test/a.png)').html
+    ).not.toContain('blog-blocked-image')
+  })
+})
