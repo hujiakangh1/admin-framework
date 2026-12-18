@@ -13150,6 +13150,10 @@
                 "owner": {
                     "type": "string"
                 },
+                "platform": {
+                    "description": "github | gitee",
+                    "type": "string"
+                },
                 "pushedAt": {
                     "type": "string"
                 },
@@ -13505,6 +13509,10 @@
                     "type": "string"
                 },
                 "owner": {
+                    "type": "string"
+                },
+                "platform": {
+                    "description": "github | gitee",
                     "type": "string"
                 },
                 "pushedAt": {

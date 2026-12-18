@@ -94,6 +94,7 @@ type AdminSiteProfile struct {
 }
 
 type PublicGitHubProject struct {
+	Platform    string     `json:"platform"` // github | gitee
 	Owner       string     `json:"owner"`
 	Name        string     `json:"name"`
 	URL         string     `json:"url"`

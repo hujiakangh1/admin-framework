@@ -356,3 +356,30 @@ func TestGitHubProjectSyncerForKeepsLocksAcrossDatabaseSwap(t *testing.T) {
 	_, err := current.SyncOne(context.Background(), project.ID)
 	require.EqualError(t, err, "该项目正在同步，请稍后")
 }
+
+func TestSyncAllRoutesByPlatform(t *testing.T) {
+	db := newSyncTestDB(t)
+	github := addProject(t, db, "owner/repo", true)
+	gitee := addProject(t, db, "https://gitee.com/owner/repo", true)
+	githubClient := &fakeGitHubClient{result: func(ref RepositoryRef) (GitHubRepoInfo, error) {
+		require.Equal(t, PlatformGitHub, ref.Platform)
+		return okInfo(1), nil
+	}}
+	giteeClient := &fakeGitHubClient{result: func(ref RepositoryRef) (GitHubRepoInfo, error) {
+		require.Equal(t, PlatformGitee, ref.Platform)
+		return GitHubRepoInfo{}, &GitHubFetchError{Code: model.SyncErrorRateLimited}
+	}}
+	syncer := newTestSyncer(db, NewPlatformClient(githubClient, giteeClient))
+	require.NoError(t, syncer.SyncAll(context.Background()))
+
+	require.Equal(t, 1, githubClient.count("owner/repo"))
+	require.Equal(t, 1, giteeClient.count("gitee:owner/repo"))
+	service := NewGitHubProjectService(db)
+	got, err := service.FindAdminByID(github.ID)
+	require.NoError(t, err)
+	require.Equal(t, model.SyncStatusOK, got.SyncStatus)
+	got, err = service.FindAdminByID(gitee.ID)
+	require.NoError(t, err)
+	require.Equal(t, model.SyncStatusFailed, got.SyncStatus)
+	require.Equal(t, model.SyncErrorRateLimited, got.SyncError)
+}

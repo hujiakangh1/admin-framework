@@ -28,7 +28,7 @@
         validator: (_rule, value: string, callback) =>
           isLikelyRepositoryUrl(value)
             ? callback()
-            : callback(new Error('请填写 github.com/用户名/仓库名')),
+            : callback(new Error('请填写 github.com 或 gitee.com 的仓库地址')),
         trigger: 'blur'
       }
     ]
@@ -117,7 +117,7 @@
       <el-form-item label="仓库地址" prop="repositoryUrl">
         <el-input
           v-model="form.repositoryUrl"
-          placeholder="https://github.com/用户名/仓库名"
+          placeholder="https://github.com/用户名/仓库名 或 https://gitee.com/用户名/仓库名"
           maxlength="300"
         />
       </el-form-item>
@@ -126,7 +126,7 @@
           v-model="form.customDescription"
           maxlength="300"
           show-word-limit
-          :placeholder="item?.githubDescription || '留空则使用 GitHub 上的简介'"
+          :placeholder="item?.githubDescription || '留空则使用仓库平台上的简介'"
           @keydown.enter.prevent
         />
       </el-form-item>

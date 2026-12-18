@@ -13158,6 +13158,10 @@ const docTemplate = `{
                 "owner": {
                     "type": "string"
                 },
+                "platform": {
+                    "description": "github | gitee",
+                    "type": "string"
+                },
                 "pushedAt": {
                     "type": "string"
                 },
@@ -13513,6 +13517,10 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "owner": {
+                    "type": "string"
+                },
+                "platform": {
+                    "description": "github | gitee",
                     "type": "string"
                 },
                 "pushedAt": {

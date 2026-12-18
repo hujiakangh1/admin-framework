@@ -5,6 +5,7 @@
   import type { AdminGitHubProject, GitHubSyncStatus } from '@/types/blog'
   import {
     formatCount,
+    platformLabel,
     summarizeSyncAll,
     syncStatusLabel
   } from '@/utils/githubProjects'
@@ -92,7 +93,8 @@
       if (response.code === 0) {
         const message = syncStatusLabel(
           response.data.syncStatus,
-          response.data.syncError
+          response.data.syncError,
+          response.data.platform
         )
         if (response.data.syncStatus === 'ok') ElMessage.success(message)
         else ElMessage.warning(message)
@@ -158,7 +160,10 @@
     <div class="blog-admin-heading">
       <div>
         <h1>开源项目</h1>
-        <p>填写自己的 GitHub 仓库，Star、语言等数据每 6 小时自动同步一次。</p>
+        <p>
+          填写自己的 GitHub 或 Gitee 仓库，Star、语言等数据每 6
+          小时自动同步一次。
+        </p>
       </div>
       <a href="/projects" target="_blank" rel="noopener noreferrer"
         >查看公开页面 ↗</a
@@ -194,10 +199,13 @@
         v-loading="loading"
         :data="rows"
         row-key="id"
-        empty-text="还没有项目，点击「新增项目」添加第一个 GitHub 仓库。"
+        empty-text="还没有项目，点击「新增项目」添加第一个仓库。"
       >
         <el-table-column label="仓库" min-width="180">
           <template #default="{ row }">
+            <el-tag size="small" type="info" class="project-platform-tag">{{
+              platformLabel(row.platform)
+            }}</el-tag>
             <a :href="row.url" target="_blank" rel="noopener noreferrer"
               >{{ row.owner }}/{{ row.name }} ↗</a
             >
@@ -210,7 +218,7 @@
               placement="top"
             >
               <el-tag :type="tagType[row.syncStatus as GitHubSyncStatus]">{{
-                syncStatusLabel(row.syncStatus, row.syncError)
+                syncStatusLabel(row.syncStatus, row.syncError, row.platform)
               }}</el-tag>
             </el-tooltip>
           </template>

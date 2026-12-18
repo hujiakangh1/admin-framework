@@ -1,7 +1,11 @@
 <script setup lang="ts">
   import { computed } from 'vue'
   import type { PublicGitHubProject } from '@/types/blog'
-  import { formatCount, formatUpdatedDate } from '@/utils/githubProjects'
+  import {
+    formatCount,
+    formatUpdatedDate,
+    platformLabel
+  } from '@/utils/githubProjects'
   const props = defineProps<{ item: PublicGitHubProject }>()
   const updated = computed(() => formatUpdatedDate(props.item.pushedAt))
 </script>
@@ -10,6 +14,7 @@
     <div class="card-body">
       <p class="eyebrow">
         <span>{{ item.owner }}</span>
+        <span class="project-platform">{{ platformLabel(item.platform) }}</span>
         <span v-if="item.archived" class="project-archived">已归档</span>
       </p>
       <h3>

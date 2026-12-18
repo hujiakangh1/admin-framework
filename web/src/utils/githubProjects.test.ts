@@ -3,6 +3,7 @@ import {
   formatCount,
   formatUpdatedDate,
   isLikelyRepositoryUrl,
+  platformLabel,
   summarizeSyncAll,
   syncStatusLabel
 } from './githubProjects'
@@ -95,5 +96,37 @@ describe('summarizeSyncAll', () => {
       type: 'warning',
       message: '全部同步完成：1 个成功，2 个失败'
     })
+  })
+})
+
+describe('Gitee repositories', () => {
+  it('accepts Gitee addresses and rejects other hosts', () => {
+    expect(isLikelyRepositoryUrl('https://gitee.com/a/b')).toBe(true)
+    expect(isLikelyRepositoryUrl('gitee.com/a/b')).toBe(true)
+    expect(isLikelyRepositoryUrl('www.gitee.com/a_b/c.d')).toBe(true)
+    expect(isLikelyRepositoryUrl('http://gitee.com/a/b')).toBe(false)
+    expect(isLikelyRepositoryUrl('https://gitlab.com/a/b')).toBe(false)
+    expect(isLikelyRepositoryUrl('gitee.com/a/' + 'x'.repeat(95))).toBe(false)
+  })
+
+  it('names the platform', () => {
+    expect(platformLabel('gitee')).toBe('Gitee')
+    expect(platformLabel('github')).toBe('GitHub')
+    expect(platformLabel('')).toBe('GitHub')
+  })
+
+  it('puts the platform into rate limit and refusal labels only', () => {
+    expect(syncStatusLabel('failed', 'rate_limited', 'gitee')).toBe(
+      '同步失败：Gitee 限流'
+    )
+    expect(syncStatusLabel('failed', 'forbidden', 'gitee')).toBe(
+      '同步失败：Gitee 拒绝访问'
+    )
+    expect(syncStatusLabel('failed', 'network', 'gitee')).toBe(
+      '同步失败：网络错误'
+    )
+    expect(syncStatusLabel('failed', 'rate_limited')).toBe(
+      '同步失败：GitHub 限流'
+    )
   })
 })
