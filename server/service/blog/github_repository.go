@@ -51,14 +51,6 @@ func (r RepositoryRef) URL() string {
 	return "https://github.com/" + r.Owner + "/" + r.Repo
 }
 
-// PlatformName is the host's display name.
-func (r RepositoryRef) PlatformName() string {
-	if r.isGitee() {
-		return "Gitee"
-	}
-	return "GitHub"
-}
-
 func errInvalidRepository() error {
 	return invalid("仓库地址格式无效，请填写 github.com 或 gitee.com 的仓库地址")
 }
