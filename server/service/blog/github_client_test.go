@@ -50,7 +50,7 @@ func TestFetchTruncatesDescription(t *testing.T) {
 }
 
 func TestFetchDropsUnsafeHomepage(t *testing.T) {
-	for _, homepage := range []string{"http://x.com", "javascript:alert(1)", "https://u:p@x.com", "   ", "https://"} {
+	for _, homepage := range []string{"javascript:alert(1)", "https://u:p@x.com", "   ", "https://"} {
 		info, err, _ := fetchFrom(t, func(w http.ResponseWriter, r *http.Request) {
 			_, _ = w.Write([]byte(`{"homepage":"` + homepage + `"}`))
 		})
@@ -123,4 +123,29 @@ func TestFetchTreats403AsRateLimitOnlyWithRateLimitHeaders(t *testing.T) {
 		w.WriteHeader(http.StatusForbidden)
 	})
 	requireFetchError(t, err, false, "forbidden", url)
+}
+
+func TestSafeHomepageURL(t *testing.T) {
+	keep := map[string]string{
+		"https://demo.example.com":        "https://demo.example.com",
+		" https://demo.example.com/a?b ":  "https://demo.example.com/a?b",
+		"http://demo.example.com":         "http://demo.example.com",
+		"HTTP://Demo.example.com/x":       "HTTP://Demo.example.com/x",
+		"demo.example.com":                "https://demo.example.com",
+		"owner.gitee.io/repo":             "https://owner.gitee.io/repo",
+		"www.example.cn:8080/docs#intro":  "https://www.example.cn:8080/docs#intro",
+		"xn--fiqs8s.example.com/path?q=1": "https://xn--fiqs8s.example.com/path?q=1",
+	}
+	for raw, want := range keep {
+		require.Equal(t, want, safeHomepageURL(raw), raw)
+	}
+	for _, raw := range []string{
+		"", "   ", "javascript:alert(1)", "JavaScript:alert(1)", "data:text/html,x",
+		"vbscript:x", "mailto:a@b.com", "ftp://x.example.com", "//x.example.com",
+		"https://u:p@x.com", "u:p@x.example.com", "https://", "http://", "localhost",
+		"example", "example.com:abc", "a b.com", "x.example.com\\evil", "/relative/path",
+		"example.com:8080:9", ".example.com",
+	} {
+		require.Equal(t, "", safeHomepageURL(raw), raw)
+	}
 }
