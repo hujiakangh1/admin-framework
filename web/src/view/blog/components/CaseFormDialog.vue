@@ -101,6 +101,7 @@
           v-if="form[section.key]"
           :markdown="form[section.key]"
           breaks
+          flag-blocked-images
         />
         <p v-else class="preserve-lines">暂未填写</p>
       </section>

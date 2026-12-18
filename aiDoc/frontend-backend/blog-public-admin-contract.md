@@ -88,8 +88,8 @@
 - 图片只能由管理员通过已有受保护媒体库上传/选择；保存时核验媒体库记录和图片扩展名。公开页仅消费持久化受控 URL，无上传入口。
 - Markdown 唯一 HTML 输出组件为 `MarkdownArticle.vue`，由 `web/src/utils/blogMarkdown.ts` 统一使用 DOMPurify 白名单清理。仅保留高亮需要的安全 span/class 与经校验的 `<img>`，不允许 SVG、内联事件、样式或危险协议。标题目录由清理后的纯文本生成。
 - 正文图片只允许媒体库图片，且必须以媒体库相对路径引用（如 `![说明](uploads/file/a.png)`，行内或引用式均可）。
-  - 后端：文章 `contentMarkdown` 与案例四个正文段落保存时，由 `server/service/blog/markdown_images.go` 提取代码块/行内代码以外的所有图片地址，逐个按封面同样规则（`validateMedia`：存在且 `is_server_uploaded` 的媒体记录、栅格扩展名）核验；外链、绝对路径、未登记图片或原始 HTML `<img>` 一律拒绝保存，提示“<段落名>只能插入媒体库中的图片”。
-  - 前端：只渲染 Markdown 语法产生、地址为相对媒体库路径的图片，经 `getUrl` 解析后由 `safeBlogImage` 再校验（JPG/PNG/GIF/WebP/AVIF，拒绝 `data:`、SVG、`.`/`..` 含 `%2e`）；外链、绝对路径以及原始 HTML `<img>`（以每次渲染的随机标记区分）一律移除，旧内容中的外链图片也不会显示。
+  - 后端：文章 `contentMarkdown` 与案例四个正文段落保存时，由 `server/service/blog/markdown_images.go` 提取代码块/行内代码以外的所有图片地址，逐个按封面同样规则（`validateMedia`：存在且 `is_server_uploaded` 的媒体记录、栅格扩展名）核验；外链、绝对路径、未登记图片或原始 HTML `<img>` 一律拒绝保存。提示会写出第一张不符合的图片地址（超过 120 字截断）和不符合总数，并区分“只能插入媒体库中的图片，请先上传到媒体库再用工具栏插入”（外链、绝对路径）与“图片不在媒体库中（可能已删除，或不是通过上传加入媒体库）”（相对路径但无 `is_server_uploaded` 记录）。
+  - 前端：只渲染 Markdown 语法产生、地址为相对媒体库路径的图片，经 `getUrl` 解析后由 `safeBlogImage` 再校验（JPG/PNG/GIF/WebP/AVIF，拒绝 `data:`、SVG、`.`/`..` 含 `%2e`）；外链、绝对路径以及原始 HTML `<img>`（以每次渲染的随机标记区分）一律移除，旧内容中的外链图片也不会显示。后台预览（`MarkdownArticle` 的 `flag-blocked-images`）在被移除的位置显示橙色提示和图片地址，便于定位；公开页仍静默移除。
   - 限制：仅适用于本地存储（`oss-type: local`，媒体库地址为相对路径）。若改用对象存储，媒体库地址为绝对 URL，需要同步调整前后端规则。
 - 案例 `painPoints / solution / technicalImplementation / resultMetrics` 按 Markdown 渲染（`breaks: true`，单个换行保留为换行，兼容旧的纯文本内容）；文章正文 `contentMarkdown` 仍按标准 Markdown（单换行不换行）。接口字段与类型不变。
 - 后台正文编辑器 `web/src/view/blog/components/MarkdownEditor.vue`：工具栏支持标题、加粗、斜体、删除线、行内代码、引用、列表、编号、代码块、链接、表格、图片、分割线，Ctrl/⌘+B、Ctrl/⌘+I 快捷键；文本变换逻辑在 `markdownToolbar.ts`。

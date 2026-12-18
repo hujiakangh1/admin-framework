@@ -265,18 +265,20 @@ func TestContentSaveOnlyAcceptsMediaLibraryImagesInBody(t *testing.T) {
 	_, err := articles.Save(input)
 	require.NoError(t, err)
 
-	for i, body := range []string{
-		"![外链](https://untrusted.example.test/a.png)",
-		"![未登记](uploads/file/missing.png)",
-		"![绝对路径](/api/uploads/file/arch.png)",
-		"![svg](uploads/file/arch.svg)",
-		`<img src="uploads/file/arch.png">`,
+	for i, tc := range []struct{ body, message string }{
+		{"![外链](https://untrusted.example.test/a.png)", "正文只能插入媒体库中的图片，请先上传到媒体库再用工具栏插入：「https://untrusted.example.test/a.png」"},
+		{"![未登记](uploads/file/missing.png)", "正文的图片不在媒体库中（可能已删除，或不是通过上传加入媒体库）：「uploads/file/missing.png」"},
+		{"![绝对路径](/api/uploads/file/arch.png)", "「/api/uploads/file/arch.png」"},
+		{"![svg](uploads/file/arch.svg)", "「uploads/file/arch.svg」"},
+		{`<img src="uploads/file/arch.png">`, "正文不支持 HTML 图片标签"},
+		{"![ok](uploads/file/arch.png) ![a](uploads/file/missing.png) ![b](https://x.test/b.png) ![c](https://x.test/b.png)", "「https://x.test/b.png」（共 2 张不符合）"},
 	} {
 		input := article(fmt.Sprintf("body-reject-%d", i))
-		input.ContentMarkdown = body
+		input.ContentMarkdown = tc.body
 		_, err := articles.Save(input)
-		require.Error(t, err, body)
-		require.True(t, svc.IsValidationError(err), body)
+		require.Error(t, err, tc.body)
+		require.True(t, svc.IsValidationError(err), tc.body)
+		require.Contains(t, err.Error(), tc.message)
 	}
 
 	caseInput := caseStudy("case-body-media")

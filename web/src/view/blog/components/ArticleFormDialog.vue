@@ -110,7 +110,9 @@
             :maxlength="500000"
             placeholder="使用 Markdown 编写正文，可用工具栏插入图片、表格等。标题、摘要和正文在发布前必填。" /></el-tab-pane
         ><el-tab-pane label="安全预览" name="preview"
-          ><MarkdownArticle :markdown="form.contentMarkdown" /></el-tab-pane
+          ><MarkdownArticle
+            :markdown="form.contentMarkdown"
+            flag-blocked-images /></el-tab-pane
       ></el-tabs>
       <div class="blog-form-grid">
         <el-form-item label="封面图"
