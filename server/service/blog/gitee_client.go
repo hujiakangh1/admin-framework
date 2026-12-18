@@ -88,7 +88,7 @@ func (c *giteeHTTPClient) FetchRepository(ctx context.Context, ref RepositoryRef
 	return GitHubRepoInfo{
 		Description: truncateRunes(strings.TrimSpace(deref(payload.Description)), githubMaxDescription),
 		Language:    truncateRunes(deref(payload.Language), 64),
-		HomepageURL: safeHTTPSURL(deref(payload.Homepage)),
+		HomepageURL: safeHomepageURL(deref(payload.Homepage)),
 		Stars:       payload.Stars,
 		Forks:       payload.Forks,
 		PushedAt:    payload.PushedAt,

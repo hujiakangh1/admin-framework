@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -112,7 +113,7 @@ func (c *githubHTTPClient) FetchRepository(ctx context.Context, ref RepositoryRe
 	return GitHubRepoInfo{
 		Description: truncateRunes(strings.TrimSpace(deref(payload.Description)), githubMaxDescription),
 		Language:    truncateRunes(deref(payload.Language), 64),
-		HomepageURL: safeHTTPSURL(deref(payload.Homepage)),
+		HomepageURL: safeHomepageURL(deref(payload.Homepage)),
 		Stars:       payload.Stars,
 		Forks:       payload.Forks,
 		Topics:      cleanTopics(payload.Topics),
@@ -170,14 +171,30 @@ func truncateRunes(value string, max int) string {
 	return string([]rune(value)[:max])
 }
 
-// safeHTTPSURL keeps only absolute HTTPS links with a host and no user info.
-func safeHTTPSURL(raw string) string {
+// bareHomepage matches a scheme-less homepage such as "demo.example.com" or
+// "owner.gitee.io/repo": a dotted host name, an optional port, then a path,
+// query or fragment.
+var bareHomepage = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z][A-Za-z0-9-]*[A-Za-z0-9](?::[0-9]{1,5})?(?:[/?#].*)?$`)
+
+// safeHomepageURL keeps absolute http(s) links with a host and no user info,
+// and turns a bare host such as "demo.example.com" into an https link. Any
+// other scheme (javascript:, data:, ftp: ...) and anything else is dropped.
+func safeHomepageURL(raw string) string {
 	raw = strings.TrimSpace(raw)
 	if raw == "" || len(raw) > 1024 || strings.ContainsAny(raw, "\\\r\n\t ") {
 		return ""
 	}
+	if !strings.Contains(raw, "://") {
+		if !bareHomepage.MatchString(raw) {
+			return ""
+		}
+		raw = "https://" + raw
+	}
 	parsed, err := url.Parse(raw)
-	if err != nil || parsed.Scheme != "https" || parsed.Hostname() == "" || parsed.User != nil {
+	if err != nil || parsed.Hostname() == "" || parsed.User != nil {
+		return ""
+	}
+	if scheme := strings.ToLower(parsed.Scheme); scheme != "https" && scheme != "http" {
 		return ""
 	}
 	return raw

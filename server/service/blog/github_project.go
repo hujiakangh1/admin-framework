@@ -193,7 +193,7 @@ func toPublicGitHubProject(project blog.GitHubProject) blogRes.PublicGitHubProje
 		Stars:       project.Stars,
 		Forks:       project.Forks,
 		Topics:      topics,
-		HomepageURL: safeHTTPSURL(project.HomepageURL),
+		HomepageURL: safeHomepageURL(project.HomepageURL),
 		Archived:    project.Archived,
 		PushedAt:    project.PushedAt,
 		Featured:    project.Featured,
