@@ -117,7 +117,9 @@ export type CasePageResult = PageResult<PublicCaseSummary>
 export type AdminArticlePageResult = PageResult<AdminArticle>
 export type AdminCaseStudyPageResult = PageResult<AdminCaseStudy>
 
+export type RepoPlatform = 'github' | 'gitee'
 export interface PublicGitHubProject {
+  platform: RepoPlatform
   owner: string
   name: string
   url: string

@@ -53,7 +53,7 @@ func TestCreateProjectReturnsValidationMessage(t *testing.T) {
 	useFailingSyncer(t, db)
 	code, msg := decodeResponse(t, requestJSON(t, engine, http.MethodPost, "/blog/projects", []byte(`{"repositoryUrl":"https://gitlab.com/a/b"}`)))
 	require.Equal(t, 7, code)
-	require.Equal(t, "仓库地址格式无效，请填写 github.com/用户名/仓库名", msg)
+	require.Equal(t, "仓库地址格式无效，请填写 github.com 或 gitee.com 的仓库地址", msg)
 }
 
 func TestCreateProjectSyncFailureStillSaves(t *testing.T) {

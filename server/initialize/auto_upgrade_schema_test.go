@@ -3,6 +3,7 @@ package initialize
 import (
 	"testing"
 
+	blog "github.com/flipped-aurora/gin-vue-admin/server/model/blog"
 	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -175,4 +176,22 @@ func TestUpgradeSchemaRefusesNotNullColumnWithoutDefault(t *testing.T) {
 	changes, err := upgradeSchema(db, []interface{}{probeNotNullDefault{}})
 	require.NoError(t, err)
 	require.Equal(t, []string{"upgrade_probes.must"}, changes.AddedColumns)
+}
+
+// Sites that already run the GitHub-only release have blog_github_projects
+// without the platform column; the startup upgrade must add it and existing
+// rows must read as GitHub.
+func TestUpgradeAddsGitHubProjectPlatformColumn(t *testing.T) {
+	db := newUpgradeTestDB(t)
+	require.NoError(t, db.AutoMigrate(&blog.GitHubProject{}))
+	require.NoError(t, db.Migrator().DropColumn(&blog.GitHubProject{}, "platform"))
+	require.False(t, db.Migrator().HasColumn(&blog.GitHubProject{}, "platform"))
+	require.NoError(t, db.Exec(`INSERT INTO blog_github_projects (owner, repo, full_name_key, sync_status) VALUES ('Old', 'Repo', 'old/repo', 'ok')`).Error)
+
+	changes, err := upgradeSchema(db, []interface{}{&blog.GitHubProject{}})
+	require.NoError(t, err)
+	require.Contains(t, changes.AddedColumns, "blog_github_projects.platform")
+	var platform string
+	require.NoError(t, db.Raw(`SELECT platform FROM blog_github_projects WHERE full_name_key = 'old/repo'`).Scan(&platform).Error)
+	require.Equal(t, "github", platform)
 }
