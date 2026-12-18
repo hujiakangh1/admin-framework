@@ -16,6 +16,8 @@ export interface RenderedMarkdown {
 export interface RenderBlogMarkdownOptions {
   /** Render single newlines as <br>, for fields that were plain text before. */
   breaks?: boolean
+  /** Admin preview: show a visible warning where an image will be dropped. */
+  flagBlockedImages?: boolean
 }
 
 const hasControls = (value: string) =>
@@ -88,6 +90,9 @@ const blogImageSource = (href: string) =>
 // Marks images produced by the renderer for this call, so raw HTML <img> tags
 // (which cannot know the marker) are removed after sanitizing.
 let imageMarker = ''
+let flagBlockedImages = false
+const blockedImageNotice = (reason: string) =>
+  `<span class="blog-blocked-image">⚠ ${escapeAttribute(reason)}</span>`
 const newImageMarker = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
     byte.toString(16).padStart(2, '0')
@@ -112,7 +117,12 @@ const parser = new Marked(
     renderer: {
       image({ href, title, text }) {
         const src = blogImageSource(href)
-        if (!src) return ''
+        if (!src)
+          return flagBlockedImages
+            ? blockedImageNotice(
+                `非媒体库图片，保存会被拒绝、公开页不显示：${decodeEntities(href || '')}`
+              )
+            : ''
         const titleAttribute = title
           ? ` title="${escapeAttribute(decodeEntities(title))}"`
           : ''
@@ -127,6 +137,7 @@ export function renderBlogMarkdown(
   options: RenderBlogMarkdownOptions = {}
 ): RenderedMarkdown {
   imageMarker = newImageMarker()
+  flagBlockedImages = Boolean(options.flagBlockedImages)
   const html = DOMPurify.sanitize(
     parser.parse(markdown || '', {
       async: false,
@@ -232,7 +243,12 @@ export function renderBlogMarkdown(
     const marked = image.getAttribute('data-blog-image') === imageMarker
     image.removeAttribute('data-blog-image')
     const src = marked ? safeBlogImage(image.getAttribute('src') || '') : ''
-    if (!src) image.remove()
+    if (!src && flagBlockedImages) {
+      const notice = document.createElement('span')
+      notice.className = 'blog-blocked-image'
+      notice.textContent = '⚠ HTML 图片标签不会显示，请用工具栏从媒体库插入图片'
+      image.replaceWith(notice)
+    } else if (!src) image.remove()
     else {
       image.setAttribute('src', src)
       image.setAttribute('loading', 'lazy')

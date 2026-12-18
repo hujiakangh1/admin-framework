@@ -1,6 +1,7 @@
 package blog
 
 import (
+	"fmt"
 	"net/url"
 	"regexp"
 	"strings"
@@ -63,33 +64,54 @@ func markdownImageDestinations(markdown string) ([]string, bool) {
 }
 
 // validateMarkdownImages only accepts body images that are existing media
-// library uploads referenced by their relative library path.
+// library uploads referenced by their relative library path. The error names
+// the first rejected image so the author can find it in a long body.
 func validateMarkdownImages(db *gorm.DB, label, markdown string) error {
 	destinations, rawHTML := markdownImageDestinations(markdown)
 	if rawHTML {
 		return invalid(label + "不支持 HTML 图片标签，请用工具栏从媒体库插入图片")
 	}
 	checked := map[string]bool{}
+	var external, missing []string
 	for _, destination := range destinations {
 		if checked[destination] {
 			continue
 		}
 		checked[destination] = true
-		err := invalid(label + "只能插入媒体库中的图片")
-		if relativeMediaPath(destination) {
-			err = validateMedia(db, destination)
-			if decoded, decodeErr := url.PathUnescape(destination); IsValidationError(err) && decodeErr == nil && decoded != destination {
-				err = validateMedia(db, decoded)
-			}
+		if !relativeMediaPath(destination) {
+			external = append(external, destination)
+			continue
+		}
+		err := validateMedia(db, destination)
+		if decoded, decodeErr := url.PathUnescape(destination); IsValidationError(err) && decodeErr == nil && decoded != destination {
+			err = validateMedia(db, decoded)
 		}
 		if IsValidationError(err) {
-			return invalid(label + "只能插入媒体库中的图片")
-		}
-		if err != nil {
+			missing = append(missing, destination)
+		} else if err != nil {
 			return err
 		}
 	}
-	return nil
+	total := len(external) + len(missing)
+	if total == 0 {
+		return nil
+	}
+	suffix := ""
+	if total > 1 {
+		suffix = fmt.Sprintf("（共 %d 张不符合）", total)
+	}
+	if len(external) > 0 {
+		return invalid(fmt.Sprintf("%s只能插入媒体库中的图片，请先上传到媒体库再用工具栏插入：%s%s", label, quoteImage(external[0]), suffix))
+	}
+	return invalid(fmt.Sprintf("%s的图片不在媒体库中（可能已删除，或不是通过上传加入媒体库）：%s%s", label, quoteImage(missing[0]), suffix))
+}
+
+func quoteImage(destination string) string {
+	runes := []rune(destination)
+	if len(runes) > 120 {
+		destination = string(runes[:117]) + "..."
+	}
+	return "「" + destination + "」"
 }
 
 func relativeMediaPath(value string) bool {

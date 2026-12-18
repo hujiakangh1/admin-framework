@@ -109,19 +109,13 @@ func (c *githubHTTPClient) FetchRepository(ctx context.Context, ref RepositoryRe
 	if err := json.Unmarshal(body, &payload); err != nil {
 		return GitHubRepoInfo{}, &GitHubFetchError{Code: model.SyncErrorBadResponse}
 	}
-	topics := []string{}
-	for _, topic := range payload.Topics {
-		if topic = strings.TrimSpace(topic); topic != "" && len(topics) < githubMaxTopics {
-			topics = append(topics, truncateRunes(topic, 50))
-		}
-	}
 	return GitHubRepoInfo{
 		Description: truncateRunes(strings.TrimSpace(deref(payload.Description)), githubMaxDescription),
 		Language:    truncateRunes(deref(payload.Language), 64),
 		HomepageURL: safeHTTPSURL(deref(payload.Homepage)),
 		Stars:       payload.Stars,
 		Forks:       payload.Forks,
-		Topics:      topics,
+		Topics:      cleanTopics(payload.Topics),
 		Archived:    payload.Archived,
 		PushedAt:    payload.PushedAt,
 	}, nil
@@ -149,6 +143,17 @@ func readLimitedBody(resp *http.Response) ([]byte, *GitHubFetchError) {
 // Any other 403 means access was refused, for example a blocked repository.
 func isRateLimited(header http.Header) bool {
 	return header.Get("X-RateLimit-Remaining") == "0" || header.Get("Retry-After") != ""
+}
+
+// cleanTopics trims and drops blank topics, keeping at most githubMaxTopics.
+func cleanTopics(raw []string) []string {
+	topics := []string{}
+	for _, topic := range raw {
+		if topic = strings.TrimSpace(topic); topic != "" && len(topics) < githubMaxTopics {
+			topics = append(topics, truncateRunes(topic, 50))
+		}
+	}
+	return topics
 }
 
 func deref(value *string) string {

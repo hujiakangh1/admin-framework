@@ -85,3 +85,23 @@ func TestGiteeFetchTreatsExhaustedQuotaAsRateLimited(t *testing.T) {
 	require.ErrorAs(t, err, &fetchErr)
 	require.Equal(t, model.SyncErrorRateLimited, fetchErr.Code)
 }
+
+func TestGiteeFetchArchivedAndLabels(t *testing.T) {
+	info, err := fetchGitee(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"archived":true,"status":"开始","topics":null,"project_labels":[{"id":1,"name":"java工具","ident":"java工具"},{"name":" "},{"name":"b"},{"name":"c"},{"name":"d"},{"name":"e"},{"name":"f"}]}`))
+	})
+	require.NoError(t, err)
+	require.True(t, info.Archived)
+	require.Equal(t, []string{"java工具", "b", "c", "d", "e"}, info.Topics)
+}
+
+// Gitee's status ("开始" / "暂停" / "关闭") is a project-management label, not
+// the read-only archive: actively maintained repositories report "关闭".
+func TestGiteeFetchClosedStatusIsNotArchived(t *testing.T) {
+	info, err := fetchGitee(t, func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"archived":null,"status":"关闭","project_labels":[]}`))
+	})
+	require.NoError(t, err)
+	require.False(t, info.Archived)
+	require.Empty(t, info.Topics)
+}

@@ -107,6 +107,17 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+.blog-blocked-image {
+  display: inline-block;
+  margin: 4px 0;
+  padding: 2px 8px;
+  border: 1px dashed #e6a23c;
+  border-radius: 4px;
+  background: #fdf6ec;
+  color: #b88230;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
 .blog-case-preview {
   padding: 24px 0;
 }

@@ -24,7 +24,7 @@ const (
 // by GitHub sync, so a sync never overwrites an admin edit.
 type GitHubProject struct {
 	global.GVA_MODEL
-	Platform          string `gorm:"size:16;not null;default:'github';index"`
+	Platform          string `gorm:"size:16;not null;default:'github'"`
 	Owner             string `gorm:"size:39;not null"`
 	Repo              string `gorm:"size:100;not null"`
 	FullNameKey       string `gorm:"size:140;not null;uniqueIndex"`
