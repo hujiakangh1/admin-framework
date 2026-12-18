@@ -33,6 +33,14 @@ type giteeRepoPayload struct {
 	Stars       int        `json:"stargazers_count"`
 	Forks       int        `json:"forks_count"`
 	PushedAt    *time.Time `json:"pushed_at"`
+	// Archived is null on most repositories. Gitee's status field ("开始" /
+	// "暂停" / "关闭") is a project-management label, not a read-only
+	// archive: actively maintained repositories report "关闭", so it is not
+	// read.
+	Archived      *bool `json:"archived"`
+	ProjectLabels []struct {
+		Name string `json:"name"`
+	} `json:"project_labels"`
 }
 
 type giteeErrorPayload struct {
@@ -72,6 +80,11 @@ func (c *giteeHTTPClient) FetchRepository(ctx context.Context, ref RepositoryRef
 	if err := json.Unmarshal(body, &payload); err != nil {
 		return GitHubRepoInfo{}, &GitHubFetchError{Code: model.SyncErrorBadResponse}
 	}
+	// Gitee's topics field is null; its tags come as project_labels.
+	labels := make([]string, 0, len(payload.ProjectLabels))
+	for _, label := range payload.ProjectLabels {
+		labels = append(labels, label.Name)
+	}
 	return GitHubRepoInfo{
 		Description: truncateRunes(strings.TrimSpace(deref(payload.Description)), githubMaxDescription),
 		Language:    truncateRunes(deref(payload.Language), 64),
@@ -79,6 +92,8 @@ func (c *giteeHTTPClient) FetchRepository(ctx context.Context, ref RepositoryRef
 		Stars:       payload.Stars,
 		Forks:       payload.Forks,
 		PushedAt:    payload.PushedAt,
+		Topics:      cleanTopics(labels),
+		Archived:    payload.Archived != nil && *payload.Archived,
 	}, nil
 }
 
