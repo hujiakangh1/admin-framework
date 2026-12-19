@@ -9,9 +9,9 @@
 <template>
   <section class="public-page">
     <div class="page-heading">
-      <p class="eyebrow">ABOUT / COLLABORATION</p>
+      <p class="eyebrow">ABOUT / EXPERIENCE</p>
       <h1>关于我</h1>
-      <p>在业务与技术之间，寻找可落地的解法。</p>
+      <p>经历、技术能力与工作方式。</p>
     </div>
     <ContentState
       v-if="loading"
@@ -27,9 +27,9 @@
     /><template v-else-if="profile"
       ><section
         v-for="section in [
-          { title: '个人经历', text: profile.biography },
-          { title: '专业方向', text: profile.professionalFocus },
-          { title: '协作方式', text: profile.collaborationApproach }
+          { title: '工作经历', text: profile.biography },
+          { title: '技术能力', text: profile.professionalFocus },
+          { title: '工作方式', text: profile.collaborationApproach }
         ]"
         :key="section.title"
         class="about-section"

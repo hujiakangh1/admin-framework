@@ -54,7 +54,7 @@
     </section>
     <div class="detail-links">
       <RouterLink to="/articles">阅读相关工程笔记 ↗</RouterLink
-      ><RouterLink to="/about">讨论项目合作 ↗</RouterLink>
+      ><RouterLink to="/about">了解我的经历 ↗</RouterLink>
     </div>
   </article>
 </template>
