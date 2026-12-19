@@ -79,12 +79,12 @@
       </p>
       <div class="public-actions">
         <RouterLink to="/cases" class="public-button"
-          >查看项目成果 <span aria-hidden="true">↗</span></RouterLink
+          >看我做过的项目 <span aria-hidden="true">↗</span></RouterLink
         ><RouterLink to="/articles" class="public-button secondary"
-          >阅读技术文章</RouterLink
+          >技术文章</RouterLink
         >
       </div>
-      <p class="hero-note">业务视角 · 工程实践 · 持续记录</p>
+      <p class="hero-note">二次开发 · 系统集成 · 全栈交付</p>
     </div>
     <div class="hero-diagram" aria-hidden="true">
       <div class="diagram-top">
@@ -112,9 +112,9 @@
     <div class="section-heading">
       <div>
         <p class="eyebrow">WHAT I DO</p>
-        <h2>围绕业务，落地技术。</h2>
+        <h2>我能负责的工作。</h2>
       </div>
-      <span class="section-note">专业方向 / CAPABILITIES</span>
+      <span class="section-note">技术能力 / CAPABILITIES</span>
     </div>
     <div class="capability-grid">
       <article
@@ -153,7 +153,8 @@
     <div class="section-heading">
       <div>
         <p class="eyebrow">SELECTED WORK</p>
-        <h2>项目成果，见于实践。</h2>
+        <h2>代表项目</h2>
+        <p>每个项目写清：我负责什么、解决了什么问题、带来了什么结果。</p>
       </div>
       <RouterLink to="/cases" class="text-link">查看全部案例 ↗</RouterLink>
     </div>
