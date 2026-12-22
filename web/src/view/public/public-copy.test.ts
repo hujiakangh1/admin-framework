@@ -32,9 +32,9 @@ describe('Public blog copy for a professional, job-neutral audience', () => {
     for (const text of [
       'ABOUT / EXPERIENCE',
       '经历、技术能力与工作方式。',
-      "title: '工作经历'",
-      "title: '技术能力'",
-      "title: '工作方式'"
+      '<h2>工作经历</h2>',
+      '<h2>技术能力</h2>',
+      '<h2>工作方式</h2>'
     ])
       expect(about).toContain(text)
   })

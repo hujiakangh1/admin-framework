@@ -39,3 +39,44 @@ describe('Case author role', () => {
     expect(form).toMatch(/v-model="form\.myRole"\s+maxlength="300"/)
   })
 })
+
+describe('Home page layout', () => {
+  it('puts representative projects right after the introduction', async () => {
+    expectInOrder(await read('view/public/home/index.vue'), [
+      'class="public-hero"',
+      'SELECTED WORK',
+      'WHAT I DO',
+      'PROFESSIONAL CERTIFICATIONS',
+      'OPEN SOURCE',
+      'ENGINEERING NOTES',
+      '<ContactPanel'
+    ])
+  })
+
+  it('shows capability cards without a link-like arrow', async () => {
+    const home = await read('view/public/home/index.vue')
+    const start = home.indexOf('class="capability-grid"')
+    expect(start).toBeGreaterThan(-1)
+    expect(home.slice(start, home.indexOf('</section>', start))).not.toContain(
+      '↗'
+    )
+    expect(await read('style/public.scss')).not.toContain(
+      '.capability-grid article > span:last-child'
+    )
+  })
+})
+
+describe('About page layout', () => {
+  it('renders the avatar only from a safe image that loads', async () => {
+    const about = await read('view/public/about/index.vue')
+    expect(about).toContain('safeBlogImage(getUrl(')
+    expect(about).toContain('v-if="avatar && !avatarFailed"')
+    expect(about).toContain('@error="avatarFailed = true"')
+  })
+
+  it('lays out skills from the saved text', async () => {
+    expect(await read('view/public/about/index.vue')).toContain(
+      'parseSkillLines('
+    )
+  })
+})
