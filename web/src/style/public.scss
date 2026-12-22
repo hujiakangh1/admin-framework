@@ -501,6 +501,22 @@
   line-height: 1.85;
   margin-bottom: 20px !important;
 }
+.case-role {
+  font-size: 13px;
+  line-height: 1.85;
+  color: var(--public-muted);
+  overflow-wrap: anywhere;
+}
+.case-role strong {
+  color: var(--public-ink);
+}
+.card-body .case-role {
+  margin-bottom: 20px;
+}
+.detail-heading .case-role {
+  margin-top: 12px;
+  font-size: 14px;
+}
 .content-cover {
   aspect-ratio: 1.95;
   background: #edf2f8;

@@ -22,6 +22,7 @@ export interface PublicCaseSummary {
   slug: string
   scenario: string
   resultSummary: string
+  myRole: string
   coverImageUrl: string
   featured: boolean
 }
