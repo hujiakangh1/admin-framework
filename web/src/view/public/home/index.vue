@@ -79,12 +79,12 @@
       </p>
       <div class="public-actions">
         <RouterLink to="/cases" class="public-button"
-          >查看项目成果 <span aria-hidden="true">↗</span></RouterLink
+          >看我做过的项目 <span aria-hidden="true">↗</span></RouterLink
         ><RouterLink to="/articles" class="public-button secondary"
-          >阅读技术文章</RouterLink
+          >技术文章</RouterLink
         >
       </div>
-      <p class="hero-note">业务视角 · 工程实践 · 持续记录</p>
+      <p class="hero-note">二次开发 · 系统集成 · 全栈交付</p>
     </div>
     <div class="hero-diagram" aria-hidden="true">
       <div class="diagram-top">
@@ -108,52 +108,12 @@
     description="仍可浏览下方文章和案例，或重新获取站点资料。"
     @retry="loadProfile(true)"
   />
-  <section v-if="profile?.capabilities.length" class="public-section">
-    <div class="section-heading">
-      <div>
-        <p class="eyebrow">WHAT I DO</p>
-        <h2>围绕业务，落地技术。</h2>
-      </div>
-      <span class="section-note">专业方向 / CAPABILITIES</span>
-    </div>
-    <div class="capability-grid">
-      <article
-        v-for="(capability, index) in profile.capabilities.slice(0, 4)"
-        :key="capability"
-      >
-        <span class="capability-number">0{{ index + 1 }}</span>
-        <h3>{{ capability }}</h3>
-        <span aria-hidden="true">↗</span>
-      </article>
-    </div>
-  </section>
-  <section v-if="certifications.length" class="public-section">
-    <div class="section-heading">
-      <div>
-        <p class="eyebrow">PROFESSIONAL CERTIFICATIONS</p>
-        <h2>专业认证</h2>
-      </div>
-      <RouterLink to="/certifications" class="text-link"
-        >查看全部认证 ↗</RouterLink
-      >
-    </div>
-    <CertificationGallery :items="certifications" />
-  </section>
-  <section v-if="projects.length" class="public-section">
-    <div class="section-heading">
-      <div>
-        <p class="eyebrow">OPEN SOURCE</p>
-        <h2>开源项目</h2>
-      </div>
-      <RouterLink to="/projects" class="text-link">查看全部项目 ↗</RouterLink>
-    </div>
-    <ProjectGallery :items="projects" />
-  </section>
   <section class="public-section">
     <div class="section-heading">
       <div>
         <p class="eyebrow">SELECTED WORK</p>
-        <h2>项目成果，见于实践。</h2>
+        <h2>代表项目</h2>
+        <p>每个项目写清：我负责什么、解决了什么问题、带来了什么结果。</p>
       </div>
       <RouterLink to="/cases" class="text-link">查看全部案例 ↗</RouterLink>
     </div>
@@ -178,6 +138,46 @@
       title="项目实践，正在整理中"
       description="经过整理的项目案例将在这里发布。"
     />
+  </section>
+  <section v-if="profile?.capabilities.length" class="public-section">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">WHAT I DO</p>
+        <h2>我能负责的工作。</h2>
+      </div>
+      <span class="section-note">技术能力 / CAPABILITIES</span>
+    </div>
+    <div class="capability-grid">
+      <article
+        v-for="(capability, index) in profile.capabilities.slice(0, 4)"
+        :key="capability"
+      >
+        <span class="capability-number">0{{ index + 1 }}</span>
+        <h3>{{ capability }}</h3>
+      </article>
+    </div>
+  </section>
+  <section v-if="certifications.length" class="public-section">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">PROFESSIONAL CERTIFICATIONS</p>
+        <h2>专业认证</h2>
+      </div>
+      <RouterLink to="/certifications" class="text-link"
+        >查看全部认证 ↗</RouterLink
+      >
+    </div>
+    <CertificationGallery :items="certifications" />
+  </section>
+  <section v-if="projects.length" class="public-section">
+    <div class="section-heading">
+      <div>
+        <p class="eyebrow">OPEN SOURCE</p>
+        <h2>开源项目</h2>
+      </div>
+      <RouterLink to="/projects" class="text-link">查看全部项目 ↗</RouterLink>
+    </div>
+    <ProjectGallery :items="projects" />
   </section>
   <section class="public-section">
     <div class="section-heading">

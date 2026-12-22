@@ -30,6 +30,7 @@ export function casePayload(
     slug: value.slug || '',
     scenario: value.scenario || '',
     resultSummary: value.resultSummary || '',
+    myRole: value.myRole || '',
     painPoints: value.painPoints || '',
     solution: value.solution || '',
     technicalImplementation: value.technicalImplementation || '',

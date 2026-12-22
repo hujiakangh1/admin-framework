@@ -29,6 +29,9 @@
       <p class="eyebrow">CASE STUDY / {{ item.scenario }}</p>
       <h1>{{ item.title }}</h1>
       <p>{{ item.resultSummary }}</p>
+      <p v-if="item.myRole" class="case-role">
+        <strong>我的角色：</strong>{{ item.myRole }}
+      </p>
       <div class="technology-stack">
         <span v-for="technology in item.technologyStack" :key="technology">{{
           technology
@@ -54,7 +57,7 @@
     </section>
     <div class="detail-links">
       <RouterLink to="/articles">阅读相关工程笔记 ↗</RouterLink
-      ><RouterLink to="/about">讨论项目合作 ↗</RouterLink>
+      ><RouterLink to="/about">了解我的经历 ↗</RouterLink>
     </div>
   </article>
 </template>

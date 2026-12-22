@@ -24,8 +24,8 @@
   <section v-if="channels.length" id="contact" class="public-contact">
     <div>
       <p class="eyebrow">LET’S CONNECT</p>
-      <h2>从一个具体问题开始交流。</h2>
-      <p>项目合作、技术探讨，欢迎通过以下渠道联系。</p>
+      <h2>欢迎联系。</h2>
+      <p>工作机会、技术交流，欢迎通过以下渠道联系。</p>
     </div>
     <div class="contact-channels">
       <div v-for="channel in channels" :key="channel.kind + channel.value">

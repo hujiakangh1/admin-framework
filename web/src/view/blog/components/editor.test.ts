@@ -76,6 +76,13 @@ describe('editor payload and publishing rules', () => {
       '成果指标'
     ])
   })
+  it('keeps the optional case role so saving the sort order cannot clear it', () => {
+    expect(casePayload({ myRole: '接口联调', sortOrder: 3 }).myRole).toBe(
+      '接口联调'
+    )
+    expect(casePayload().myRole).toBe('')
+    expect(missingCaseFields(casePayload())).not.toContain('我的角色')
+  })
   it('previews only explicitly public supported contact channels', () => {
     expect(
       publicChannels([

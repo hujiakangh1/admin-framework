@@ -95,6 +95,7 @@
     <div v-if="preview" class="blog-case-preview">
       <h1>{{ form.title }}</h1>
       <p>{{ form.scenario }} · {{ form.resultSummary }}</p>
+      <p v-if="form.myRole.trim()">我的角色：{{ form.myRole }}</p>
       <section v-for="section in sections" :key="section.key">
         <h2>{{ section.label }}</h2>
         <MarkdownArticle
@@ -125,6 +126,12 @@
           ><el-input v-model="form.scenario" maxlength="300" /></el-form-item
         ><el-form-item label="一句话成果"
           ><el-input v-model="form.resultSummary" maxlength="1000"
+        /></el-form-item>
+        <el-form-item label="我的角色（选填）"
+          ><el-input
+            v-model="form.myRole"
+            maxlength="300"
+            placeholder="例如 方案设计、BOS 插件开发、接口联调"
         /></el-form-item>
       </div>
       <el-form-item

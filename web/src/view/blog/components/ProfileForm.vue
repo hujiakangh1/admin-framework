@@ -23,9 +23,9 @@
     { key: 'roleDescription', label: '职业定位' },
     { key: 'heroTitle', label: '首页主标题' },
     { key: 'heroSummary', label: '首页简介' },
-    { key: 'biography', label: '个人经历' },
-    { key: 'professionalFocus', label: '专业方向' },
-    { key: 'collaborationApproach', label: '协作方式' }
+    { key: 'biography', label: '工作经历' },
+    { key: 'professionalFocus', label: '技术能力' },
+    { key: 'collaborationApproach', label: '工作方式' }
   ] as const
   watch(
     () => props.profile,

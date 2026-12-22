@@ -12670,6 +12670,9 @@ const docTemplate = `{
                 "featured": {
                     "type": "boolean"
                 },
+                "myRole": {
+                    "type": "string"
+                },
                 "painPoints": {
                     "type": "string"
                 },

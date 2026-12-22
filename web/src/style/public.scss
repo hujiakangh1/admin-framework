@@ -454,12 +454,6 @@
   color: #7490c2;
   font: 12px monospace;
 }
-.capability-grid article > span:last-child {
-  position: absolute;
-  right: 18px;
-  top: 18px;
-  color: #8b9ebb;
-}
 .public-card-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -500,6 +494,22 @@
   color: var(--public-muted);
   line-height: 1.85;
   margin-bottom: 20px !important;
+}
+.case-role {
+  font-size: 13px;
+  line-height: 1.85;
+  color: var(--public-muted);
+  overflow-wrap: anywhere;
+}
+.case-role strong {
+  color: var(--public-ink);
+}
+.card-body .case-role {
+  margin-bottom: 20px;
+}
+.detail-heading .case-role {
+  margin-top: 12px;
+  font-size: 14px;
 }
 .content-cover {
   aspect-ratio: 1.95;
@@ -790,6 +800,48 @@
 .about-section h2 {
   font-size: 22px;
 }
+.about-heading {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+}
+.about-heading img {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border: 1px solid var(--public-line);
+  border-radius: 50%;
+  object-fit: cover;
+}
+.about-role {
+  font-size: 15px;
+}
+.about-intro {
+  margin-top: 4px;
+  color: var(--public-muted);
+  font-size: 14px;
+}
+.skill-list {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.skill-list > div {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 24px;
+}
+.skill-list dt {
+  font-weight: 650;
+}
+.skill-list dd {
+  margin: 0;
+  color: var(--public-muted);
+}
+.skill-list dd.whole {
+  grid-column: 1 / -1;
+}
 .public-not-found {
   box-sizing: border-box;
   padding: 80px 32px;
@@ -929,6 +981,15 @@
   .about-section {
     grid-template-columns: 1fr;
     gap: 15px;
+  }
+  .about-heading {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 20px;
+  }
+  .skill-list > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
   }
   .markdown-article {
     font-size: 15px;
@@ -1101,7 +1162,6 @@
   .capability-number {
     color: #7f9bd0;
   }
-  .capability-grid article > span:last-child,
   .state-mark {
     color: #6c7f9f;
   }
