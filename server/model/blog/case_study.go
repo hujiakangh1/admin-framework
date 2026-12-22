@@ -11,6 +11,7 @@ type CaseStudy struct {
 	Slug                    string   `gorm:"size:120;not null;uniqueIndex"`
 	Scenario                string   `gorm:"size:300;not null"`
 	ResultSummary           string   `gorm:"size:1000;not null"`
+	MyRole                  string   `gorm:"size:300;not null;default:''"`
 	PainPoints              LongText `gorm:"not null"`
 	Solution                LongText `gorm:"not null"`
 	TechnicalImplementation LongText

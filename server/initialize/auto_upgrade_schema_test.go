@@ -195,3 +195,18 @@ func TestUpgradeAddsGitHubProjectPlatformColumn(t *testing.T) {
 	require.NoError(t, db.Raw(`SELECT platform FROM blog_github_projects WHERE full_name_key = 'old/repo'`).Scan(&platform).Error)
 	require.Equal(t, "github", platform)
 }
+
+func TestUpgradeAddsCaseStudyMyRoleColumn(t *testing.T) {
+	db := newUpgradeTestDB(t)
+	require.NoError(t, db.AutoMigrate(&blog.CaseStudy{}))
+	require.NoError(t, db.Migrator().DropColumn(&blog.CaseStudy{}, "my_role"))
+	require.NoError(t, db.Exec(`INSERT INTO blog_case_studies (title, slug, scenario, result_summary, pain_points, solution, result_metrics) VALUES ('旧案例', 'old-case', '', '', '', '', '')`).Error)
+
+	changes, err := upgradeSchema(db, []interface{}{&blog.CaseStudy{}})
+	require.NoError(t, err)
+	require.Contains(t, changes.AddedColumns, "blog_case_studies.my_role")
+	var role *string
+	require.NoError(t, db.Raw(`SELECT my_role FROM blog_case_studies WHERE slug = 'old-case'`).Scan(&role).Error)
+	require.NotNil(t, role)
+	require.Empty(t, *role)
+}

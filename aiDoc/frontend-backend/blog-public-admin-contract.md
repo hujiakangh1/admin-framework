@@ -8,7 +8,7 @@
 | --- | --- |
 | `GET /public/articles` | 分页；条目只包含 `title, slug, summary, coverImageUrl, publishedAt, featured` |
 | `GET /public/articles/:slug` | 文章列表条目加 `contentMarkdown, seoDescription` |
-| `GET /public/cases` | 分页；条目只包含 `title, slug, scenario, resultSummary, coverImageUrl, featured` |
+| `GET /public/cases` | 分页；条目只包含 `title, slug, scenario, resultSummary, myRole, coverImageUrl, featured`；`myRole` 可为空，为空时前端不显示 |
 | `GET /public/cases/:slug` | 案例条目加 `painPoints, solution, technicalImplementation, resultMetrics, technologyStack, publishedAt` |
 | `GET /public/projects` | 分页；条目只包含 `owner, name, url, description, language, stars, forks, topics, homepageUrl, archived, pushedAt, featured`；支持 `featured=true` |
 | `GET /public/site-profile` | `brandName, roleDescription, heroTitle, heroSummary, avatarUrl, brandLogoUrl, capabilities, biography, professionalFocus, collaborationApproach, contactChannels, certifications` |
@@ -33,7 +33,7 @@
 | `POST /blog/articles/:id/publish` | `{ publishedAt?: RFC3339 }`，默认当前 UTC 时间 |
 | `POST /blog/articles/:id/offline` | 无请求正文，恢复草稿 |
 | `GET /blog/cases` | 案例管理分页，可按状态筛选 |
-| `POST /blog/cases` | 保存新草稿：`title, slug, scenario, resultSummary, painPoints, solution, technicalImplementation, resultMetrics, technologyStack, coverImageUrl, sortOrder, featured` |
+| `POST /blog/cases` | 保存新草稿：`title, slug, scenario, resultSummary, myRole, painPoints, solution, technicalImplementation, resultMetrics, technologyStack, coverImageUrl, sortOrder, featured`；`myRole` 可选，纯文本，去首尾空格，最多 300 字 |
 | `GET /blog/cases/:id` | 管理详情 |
 | `PUT /blog/cases/:id` | 同创建字段，更新案例、排序和精选 |
 | `DELETE /blog/cases/:id` | 软删除，保留 Slug 占用 |

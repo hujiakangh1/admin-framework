@@ -31,6 +31,10 @@ func (s *CaseStudyService) Save(req blogReq.SaveCaseStudyReq) (blogRes.AdminCase
 	if err != nil {
 		return blogRes.AdminCaseStudy{}, err
 	}
+	myRole := strings.TrimSpace(req.MyRole)
+	if err := bounded(myRole, 300, "我的角色"); err != nil {
+		return blogRes.AdminCaseStudy{}, err
+	}
 	if err := validateMedia(s.db, strings.TrimSpace(req.CoverImageURL)); err != nil {
 		return blogRes.AdminCaseStudy{}, err
 	}
@@ -71,6 +75,7 @@ func (s *CaseStudyService) Save(req blogReq.SaveCaseStudyReq) (blogRes.AdminCase
 		caseStudy.Slug = slug
 		caseStudy.Scenario = strings.TrimSpace(req.Scenario)
 		caseStudy.ResultSummary = strings.TrimSpace(req.ResultSummary)
+		caseStudy.MyRole = myRole
 		caseStudy.PainPoints = blog.LongText(req.PainPoints)
 		caseStudy.Solution = blog.LongText(req.Solution)
 		caseStudy.TechnicalImplementation = blog.LongText(req.TechnicalImplementation)
@@ -144,7 +149,7 @@ func (s *CaseStudyService) ListPublic(req blogReq.PublicListReq) (commonRes.Page
 		return commonRes.PageResult{}, err
 	}
 	var caseStudies []blog.CaseStudy
-	if err := query.Select("title", "slug", "scenario", "result_summary", "cover_image_url", "featured").
+	if err := query.Select("title", "slug", "scenario", "result_summary", "my_role", "cover_image_url", "featured").
 		Scopes(req.Paginate()).Find(&caseStudies).Error; err != nil {
 		return commonRes.PageResult{}, err
 	}
@@ -158,7 +163,7 @@ func (s *CaseStudyService) ListPublic(req blogReq.PublicListReq) (commonRes.Page
 func (s *CaseStudyService) FindPublicBySlug(slug string) (blogRes.PublicCaseDetail, error) {
 	var caseStudy blog.CaseStudy
 	err := s.db.Select(
-		"title", "slug", "scenario", "result_summary", "pain_points", "solution",
+		"title", "slug", "scenario", "result_summary", "my_role", "pain_points", "solution",
 		"technical_implementation", "result_metrics", "technology_stack_json", "cover_image_url",
 		"featured", "published_at",
 	).Where("slug = ? AND status = ?", slug, blog.PublicationStatusPublished).First(&caseStudy).Error
@@ -270,6 +275,7 @@ func toPublicCaseSummary(caseStudy blog.CaseStudy) blogRes.PublicCaseSummary {
 		Slug:          caseStudy.Slug,
 		Scenario:      caseStudy.Scenario,
 		ResultSummary: caseStudy.ResultSummary,
+		MyRole:        caseStudy.MyRole,
 		CoverImageURL: caseStudy.CoverImageURL,
 		Featured:      caseStudy.Featured,
 	}

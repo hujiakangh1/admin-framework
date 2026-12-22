@@ -97,6 +97,7 @@ func TestPublicCaseDetailHasNoAdminFields(t *testing.T) {
 	caseStudy := blogModel.CaseStudy{
 		Title: "case", Slug: "public-case", Scenario: "scenario", ResultSummary: "result",
 		PainPoints: "pain", Solution: "solution", ResultMetrics: "metrics", TechnologyStackJSON: `["Go"]`,
+		MyRole: "接口联调",
 		Status: blogModel.PublicationStatusPublished, PublishedAt: &publishedAt,
 	}
 	require.NoError(t, db.Create(&caseStudy).Error)
@@ -105,6 +106,7 @@ func TestPublicCaseDetailHasNoAdminFields(t *testing.T) {
 	require.JSONEq(t, "0", string(response["code"]))
 	var data map[string]json.RawMessage
 	require.NoError(t, json.Unmarshal(response["data"], &data))
+	require.JSONEq(t, `"接口联调"`, string(data["myRole"]))
 	for _, field := range []string{"id", "status", "createdAt", "updatedAt"} {
 		_, found := data[field]
 		require.False(t, found, "public case response must not expose %s", field)

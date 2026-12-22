@@ -1572,6 +1572,8 @@ definitions:
         type: string
       featured:
         type: boolean
+      myRole:
+        type: string
       painPoints:
         type: string
       resultMetrics:

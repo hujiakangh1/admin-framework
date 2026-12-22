@@ -24,6 +24,7 @@ type SaveCaseStudyReq struct {
 	Slug                    string   `json:"slug" form:"slug"`
 	Scenario                string   `json:"scenario" form:"scenario"`
 	ResultSummary           string   `json:"resultSummary" form:"resultSummary"`
+	MyRole                  string   `json:"myRole" form:"myRole"`
 	PainPoints              string   `json:"painPoints" form:"painPoints"`
 	Solution                string   `json:"solution" form:"solution"`
 	TechnicalImplementation string   `json:"technicalImplementation" form:"technicalImplementation"`
