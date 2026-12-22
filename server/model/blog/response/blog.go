@@ -27,6 +27,7 @@ type PublicCaseSummary struct {
 	Slug          string `json:"slug"`
 	Scenario      string `json:"scenario"`
 	ResultSummary string `json:"resultSummary"`
+	MyRole        string `json:"myRole"`
 	CoverImageURL string `json:"coverImageUrl"`
 	Featured      bool   `json:"featured"`
 }

@@ -1,6 +1,7 @@
 package blog_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -216,4 +217,61 @@ func TestCaseServiceUsesUpdateLocksForSaveAndPublish(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, service.Publish(caseStudy.ID, nil))
 	})
+}
+
+func TestCaseServiceSavesAndExposesMyRole(t *testing.T) {
+	db := newBlogTestDB(t)
+	service := blogService.NewCaseStudyService(db)
+	const role = "方案设计、接口联调"
+	saved, err := service.Save(blogReq.SaveCaseStudyReq{
+		Title: "case", Slug: "role-case", Scenario: "场景", ResultSummary: "成果",
+		PainPoints: "痛点", Solution: "方案", ResultMetrics: "指标", MyRole: "  " + role + "  ",
+	})
+	require.NoError(t, err)
+	require.Equal(t, role, saved.MyRole)
+	require.NoError(t, service.Publish(saved.ID, nil))
+
+	result, err := service.ListPublic(blogReq.PublicListReq{})
+	require.NoError(t, err)
+	require.Equal(t, role, result.List.([]blogRes.PublicCaseSummary)[0].MyRole)
+	public, err := service.FindPublicBySlug("role-case")
+	require.NoError(t, err)
+	require.Equal(t, role, public.MyRole)
+	admin, err := service.FindAdminByID(saved.ID)
+	require.NoError(t, err)
+	require.Equal(t, role, admin.MyRole)
+}
+
+func TestCaseServiceLimitsMyRoleByCharacters(t *testing.T) {
+	db := newBlogTestDB(t)
+	service := blogService.NewCaseStudyService(db)
+	req := blogReq.SaveCaseStudyReq{Title: "case", Slug: "long-role", MyRole: strings.Repeat("角", 300)}
+	saved, err := service.Save(req)
+	require.NoError(t, err)
+	require.Equal(t, req.MyRole, saved.MyRole)
+
+	tooLong := req
+	tooLong.ID = saved.ID
+	tooLong.MyRole += "角"
+	_, err = service.Save(tooLong)
+	require.EqualError(t, err, "我的角色超出长度限制")
+	stored, err := service.FindAdminByID(saved.ID)
+	require.NoError(t, err)
+	require.Equal(t, req.MyRole, stored.MyRole)
+}
+
+func TestCaseServiceMyRoleIsOptional(t *testing.T) {
+	db := newBlogTestDB(t)
+	service := blogService.NewCaseStudyService(db)
+	saved := saveCaseStudy(t, service, "no-role", 0, false)
+	require.NoError(t, service.Publish(saved.ID, nil))
+	_, err := service.Save(blogReq.SaveCaseStudyReq{
+		ID: saved.ID, Title: "updated", Slug: "no-role", Scenario: "场景", ResultSummary: "成果",
+		PainPoints: "痛点", Solution: "方案", ResultMetrics: "指标",
+	})
+	require.NoError(t, err)
+	public, err := service.FindPublicBySlug("no-role")
+	require.NoError(t, err)
+	require.Equal(t, "updated", public.Title)
+	require.Empty(t, public.MyRole)
 }
