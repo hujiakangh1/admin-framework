@@ -9,7 +9,7 @@
   import PublicNotFound from '@/view/public/not-found.vue'
   defineOptions({ name: 'PublicCaseDetail' })
   const { item, loading, error, missing, load } = usePublicDetail(getPublicCase)
-  usePageDescription(() => item.value?.resultSummary)
+  usePageDescription(() => item.value?.resultSummary || item.value?.scenario)
   watch(item, (value) => {
     if (value) document.title = `${value.title} · 项目案例`
   })
