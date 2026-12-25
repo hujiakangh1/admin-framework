@@ -9,6 +9,7 @@ import (
 	"time"
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/model/system"
 	integration "github.com/flipped-aurora/gin-vue-admin/server/service/integration"
 	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/require"
@@ -52,7 +53,7 @@ func openHubDB(t *testing.T, path string) *gorm.DB {
 
 func prepareHubDB(t *testing.T, db *gorm.DB) {
 	t.Helper()
-	models := []any{&integrationModel.HubFlow{}, &integrationModel.HubTask{}, &integrationModel.HubTaskLog{}, &integrationModel.HubDocLink{}, &integrationModel.HubAPIUsage{}, &integrationModel.KingdeeLingxingConfig{}, &integrationModel.KingdeeLingxingMapping{}}
+	models := []any{&integrationModel.HubFlow{}, &integrationModel.HubTask{}, &integrationModel.HubTaskLog{}, &integrationModel.HubDocLink{}, &integrationModel.HubAPIUsage{}, &integrationModel.KingdeeLingxingConfig{}, &integrationModel.KingdeeLingxingMapping{}, &system.SysUser{}}
 	require.NoError(t, db.AutoMigrate(models...))
 	if os.Getenv(mysqlVariable) != "" {
 		for _, model := range models {
