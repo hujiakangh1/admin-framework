@@ -10,7 +10,8 @@ export interface StatusTag {
 
 const systems: Record<string, string> = {
   kingdee: '金蝶云星空',
-  lingxing: '领星 ERP'
+  lingxing: '领星 ERP',
+  beisen: '北森 HR'
 }
 
 const syncTypes: Record<string, string> = {
@@ -82,7 +83,8 @@ const errorCodes: Record<string, string> = {
   rate_limited: '接口限流',
   network_error: '网络错误',
   remote_error: '对方系统报错',
-  internal_error: '内部错误'
+  internal_error: '内部错误',
+  interrupted: '处理中断'
 }
 
 export const systemOptions = Object.entries(systems).map(([value, label]) => ({

@@ -45,7 +45,7 @@ go run ./cmd/integration-provision --provision --authority=888 --apply
 
 ## 页面使用
 
-1. **连接配置**：分别为金蝶、领星新建连接，填写后“测试连接”，再“设为默认”。同步只使用启用且默认的连接。编辑时默认保留已保存凭据；修改接口地址后必须重新填写全部凭据。
+1. **连接配置**：分别为金蝶、领星、北森新建连接，填写后“测试连接”，再“设为默认”。同步只使用启用且默认的连接。编辑时默认保留已保存凭据；修改接口地址后必须重新填写全部凭据。
 2. **基础资料映射**：维护客户、币别、组织、物料、仓库、计量单位、物料分类等编码对应关系。缺少必需映射的单据会以“缺少映射”失败。不再使用的映射关闭“启用”即可。
 3. **同步中心**：点击“立即同步”执行一次（销售订单可选时间范围，仓库/物料可选全量）。同一类同步正在运行时再次触发会被拒绝。下方“同步记录”可按状态、类型、来源单号查询，点“详情”看错误原因与请求摘要；失败记录可单条重试，“运行日志”可重试整批失败，也可以一键重试所有已到期的失败记录。重试不会清零重试次数。
 
@@ -114,6 +114,27 @@ go run ./cmd/integration-provision --provision --authority=888 --apply
 
 需在领星开放平台设置后端服务器出口 IP 白名单。参考：[获取令牌协议](https://apidoc.lingxing.com/new/api-docs/Authorization/GetToken/)、[AppID 与白名单配置](https://apidoc.lingxing.com/new/guides/app-id/)。
 
+## 北森 HR
+
+```json
+{
+  "name": "北森测试租户",
+  "systemType": "beisen",
+  "baseUrl": "https://openapi.italent.cn",
+  "appKey": "<App Key>",
+  "appSecret": "<App Secret>",
+  "extraConfigJson": "{\"rootOrgId\":900100000,\"employTypes\":[0,2]}",
+  "isActive": true,
+  "isDefault": false
+}
+```
+
+- `rootOrgId`：必填，同步范围的根组织 ID，一般是 900 加租户 ID。
+- `employTypes`：雇佣类型，默认 `[0,2]`（内部员工、实习生）。公开资料的取值不一致，以 `hr-check --probe` 第 3 步列出的全部类型为准。
+- 服务器要能访问 `openapi.italent.cn`。
+- “测试连接”会取一次令牌，再读取根组织。提示 `beisen organization … does not exist` 时，检查根组织 ID 和接口账号的权限。
+- 目前只有连接配置和只读核对工具，**保存北森连接不会触发任何同步**。工具用法见 `docs/integration-joint-test.md` 第 9 步。
+
 ## 业务参数与同步说明
 
 `extraConfigJson` 在“连接配置”弹窗中填写，未知字段会被拒绝。
@@ -127,7 +148,7 @@ go run ./cmd/integration-provision --provision --authority=888 --apply
 | `salerNumber`、`saleDeptNumber` | 销售员、销售部门编码 | 留空不传 |
 | `taxRate` | 分录税率（%） | 0 |
 | `useOrgNumber` | 查询仓库、物料时限定的使用组织 | 留空查全部组织，同编码取最近修改的一条 |
-| `dailyCallLimit` | 金蝶每天允许的调用次数，达到 70% 时每小时在服务日志中提醒一次，不会停止调用；集成平台有流程后才会提醒 | 默认 100000。“连接配置”页面暂时没有这一项，在页面保存连接会把它清掉，需要重新填写 |
+| `dailyCallLimit` | 金蝶每天允许的调用次数，达到 70% 时在“流程任务”页面提醒，并每小时写一次服务日志，不会停止调用；集成平台有流程后才会写日志 | 默认 100000 |
 
 领星：`initialLookbackHours`（1–720，默认 24），没有同步进度且未指定时间范围时第一次拉单往前看的小时数。
 
@@ -146,6 +167,10 @@ go run ./cmd/integration-provision --provision --authority=888 --apply
 - 领星签名的 URL 编码：当前对 `sign` 做一次 URL 编码；参考 SDK 可能编码两次。请用含 `+` 的签名实测，若出现“签名错误”则改为两次编码。
 - 重量单位：金蝶毛重单位是否为千克。
 - 领星出口 IP 白名单已包含部署服务器。
+
+## 流程任务页面的权限
+
+升级后，“流程任务”菜单和接口只会自动授权给超级管理员。其他角色需要在“角色管理”中勾选菜单和接口。页面用法见 `aiDoc/modules/integration-hub.md`。
 
 ## 自动同步
 
@@ -174,6 +199,8 @@ go run ./cmd/integration-provision --provision --authority=888 --apply
 | 跳过：同类同步正在运行 | 与手动同步或其他自动运行撞上，下次到期照常运行 |
 | 跳过：未配置连接 | 缺少启用的默认连接或部署密钥 `INTEGRATION_SECRET_KEY`；不写运行日志，后台日志只在首次出现时提示一次 |
 | 无到期失败记录 | 失败重试项本次没有需要重试的记录 |
+
+同步过程中如果断电或服务被强制结束，正在处理的记录会停在“处理中”。服务恢复后，超过 10 分钟的会自动改为“失败”，原因显示“处理中断”，下次同步或失败重试时会接着处理，也可以在“同步记录”中手动重试。这一步不受自动同步开关影响。重试销售订单前会先按领星单号在金蝶查找，不会重复建单。
 
 发版后，自动同步计划表 `kdlx_schedules` 以及“获取自动同步计划”“修改自动同步计划”两个接口的权限由启动时自动升级补齐；关闭了自动升级时，按“开通菜单与权限”中的手动命令执行并重启后端。服务关闭时会停止派发并取消正在进行的自动同步。
 

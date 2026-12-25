@@ -3,6 +3,7 @@ package integration
 const (
 	SystemTypeKingdee  = "kingdee"
 	SystemTypeLingxing = "lingxing"
+	SystemTypeBeisen   = "beisen"
 )
 
 const (
@@ -47,6 +48,7 @@ const (
 	ErrorCodeNetworkError     = "network_error"
 	ErrorCodeRemoteError      = "remote_error"
 	ErrorCodeInternalError    = "internal_error"
+	ErrorCodeInterrupted      = "interrupted"
 )
 
 const (

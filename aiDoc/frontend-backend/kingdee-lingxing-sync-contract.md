@@ -49,17 +49,21 @@ Frontend request helpers already toast non-zero codes; pages render `data` when 
 
 A batch advances its cursor only when it had no failures and no record that was skipped because it is still failed/retrying or claimed by another run. Failed records therefore stay behind the cursor and are pulled again by the next run or retry.
 
+## Interrupted records
+
+A record still `processing` 10 minutes after it was claimed belongs to a process that died. The one-minute scheduler tick turns it into `failed` with `lastErrorCode` `interrupted`, one more retry and `nextRetryAt` now, so the next sync, the retry plan or a manual retry picks it up.
+
 ## Sensitive fields
 
 The backend never returns raw `appSecret`, `username`, or `password`. Configuration responses contain masked display values only. Sensitive values are encrypted before persistence by the configuration service.
 
 Runtime save/test operations require `INTEGRATION_SECRET_KEY` (16/24/32 bytes). There is no built-in key fallback. Listing uses `****` for populated encrypted credentials without decrypting them. AppKey remains masked. Empty fields or returned masks preserve existing credentials during edits; changing `systemType` requires a new record. Configuration save audit records omit request/response bodies.
 
-Connection URLs must be absolute HTTP(S) URLs without userinfo, query or fragment. `extraConfigJson` accepts Kingdee `authMode` (`app`/`password`), `lcid`, `externalOrderNoField` (`^F[A-Za-z0-9_]{1,63}$`), `salesOrderBillType` (default `XSDD01_SYS`), `salerNumber`, `saleDeptNumber`, `taxRate` (0–100) and `useOrgNumber`; Lingxing accepts only `initialLookbackHours` (1–720, default 24). Unknown or cross-system fields are rejected. Old unsafe URLs or unsupported options are not echoed by listing. Authentication requests time out after at most 30 seconds, honor cancellation and do not follow redirects. Detailed setup and old-ciphertext migration: `docs/integration-connections.md`.
+Connection URLs must be absolute HTTP(S) URLs without userinfo, query or fragment. `extraConfigJson` accepts Kingdee `authMode` (`app`/`password`), `lcid`, `externalOrderNoField` (`^F[A-Za-z0-9_]{1,63}$`), `salesOrderBillType` (default `XSDD01_SYS`), `salerNumber`, `saleDeptNumber`, `taxRate` (0–100) and `useOrgNumber`; Lingxing accepts only `initialLookbackHours` (1–720, default 24); Beisen accepts `rootOrgId` (required, positive number) and `employTypes` (different numbers of 0 or more, default `[0,2]`). Unknown or cross-system fields are rejected. Old unsafe URLs or unsupported options are not echoed by listing. Authentication requests time out after at most 30 seconds, honor cancellation and do not follow redirects. Detailed setup and old-ciphertext migration: `docs/integration-connections.md`.
 
 ## Configuration rules
 
-- `systemType` is `kingdee` or `lingxing`.
+- `systemType` is `kingdee`, `lingxing` or `beisen`. No sync uses a Beisen connection yet; only `cmd/hr-check` does.
 - Multiple saved configurations are supported.
 - Synchronization jobs use one active default configuration per system type in this milestone.
 

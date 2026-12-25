@@ -1,12 +1,12 @@
 <template>
   <div class="space-y-4">
-    <div class="grid grid-cols-2 gap-2">
+    <div v-if="shortcuts.length" class="grid grid-cols-2 gap-2">
       <button
-        v-for="(item, index) in shortcuts"
-        :key="index"
+        v-for="item in shortcuts"
+        :key="item.name"
         class="gva-quick group"
         type="button"
-        @click="toPath(item)"
+        @click="router.push({ name: item.name })"
       >
         <el-icon :size="16" class="text-[var(--gva-muted)] group-hover:text-[var(--el-color-primary)]">
           <component :is="item.icon" />
@@ -14,6 +14,9 @@
         <span class="truncate text-sm">{{ item.title }}</span>
       </button>
     </div>
+    <p v-else class="m-0 text-sm text-[var(--gva-muted)]">
+      当前角色没有可用的快捷入口。
+    </p>
 
     <div v-if="recentVisits.length" class="border-0 border-t border-solid border-[var(--gva-line)] pt-3">
       <button
@@ -34,16 +37,12 @@
 </template>
 
 <script setup lang="ts">
-  import {
-    Menu,
-    Link,
-    User,
-    Service,
-    Files,
-    Memo
-  } from '@element-plus/icons-vue'
+  import { computed } from 'vue'
+  import { Link } from '@element-plus/icons-vue'
   import { useRouter } from 'vue-router'
   import { apiDocsEnabled, isApiDocsUrl, toDoc } from '@/utils/doc'
+  import { useRouterStore } from '@/pinia/modules/router'
+  import { availableShortcuts } from './shortcuts'
   import type { Component } from 'vue'
 
   interface QuickLink {
@@ -53,23 +52,13 @@
   }
 
   const router = useRouter()
-
-  const toPath = (item: QuickLink) => {
-    router.push({ name: item.path })
-  }
+  const routerStore = useRouterStore()
 
   const openLink = (item: QuickLink) => {
     toDoc(item.path)
   }
 
-  const shortcuts = [
-    { icon: Menu, title: '菜单管理', path: 'menu' },
-    { icon: Link, title: 'API管理', path: 'api' },
-    { icon: Service, title: '角色管理', path: 'authority' },
-    { icon: User, title: '用户管理', path: 'user' },
-    { icon: Files, title: '媒体库', path: 'upload' },
-    { icon: Memo, title: '文章管理', path: 'blogArticle' }
-  ]
+  const shortcuts = computed(() => availableShortcuts(routerStore.routeMap))
 
   const recentVisits = [
     { icon: Link, title: 'API 文档', path: '/swagger/index.html' }

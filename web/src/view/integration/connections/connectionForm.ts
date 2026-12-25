@@ -31,8 +31,13 @@ export interface ConnectionForm {
   saleDeptNumber: string
   taxRate?: number
   useOrgNumber: string
+  // Kingdee calls per day to warn about.
+  dailyCallLimit?: number
   // Lingxing first-pull window when no cursor exists.
   initialLookbackHours?: number
+  // Beisen root organization and comma-separated employment types.
+  rootOrgId: string
+  employTypes: string
   isActive: boolean
   isDefault: boolean
   remark: string
@@ -68,7 +73,10 @@ export const emptyForm = (systemType: SystemType): ConnectionForm => ({
   saleDeptNumber: '',
   taxRate: undefined,
   useOrgNumber: '',
+  dailyCallLimit: undefined,
   initialLookbackHours: undefined,
+  rootOrgId: '',
+  employTypes: systemType === 'beisen' ? '0,2' : '',
   isActive: true,
   isDefault: false,
   remark: ''
@@ -84,7 +92,10 @@ type StoredOptions = Pick<
   | 'saleDeptNumber'
   | 'taxRate'
   | 'useOrgNumber'
+  | 'dailyCallLimit'
   | 'initialLookbackHours'
+  | 'rootOrgId'
+  | 'employTypes'
 >
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '')
@@ -109,7 +120,12 @@ function parseOptions(raw: string): StoredOptions {
     saleDeptNumber: text(parsed.saleDeptNumber),
     taxRate: num(parsed.taxRate),
     useOrgNumber: text(parsed.useOrgNumber),
-    initialLookbackHours: num(parsed.initialLookbackHours)
+    dailyCallLimit: num(parsed.dailyCallLimit),
+    initialLookbackHours: num(parsed.initialLookbackHours),
+    rootOrgId: String(num(parsed.rootOrgId) ?? ''),
+    employTypes: Array.isArray(parsed.employTypes)
+      ? parsed.employTypes.join(',')
+      : ''
   }
 }
 
@@ -145,6 +161,23 @@ export const mustReenterSecrets = (form: ConnectionForm) =>
   form.hasSavedSecrets &&
   normalizeUrl(form.baseUrl) !== normalizeUrl(form.originalBaseUrl)
 
+const rootOrgId = (form: ConnectionForm) => {
+  const value = form.rootOrgId.trim()
+  const id = Number(value)
+  return /^\d+$/.test(value) && Number.isSafeInteger(id) && id > 0
+    ? id
+    : undefined
+}
+
+// Empty means the server default; undefined means invalid input.
+const employTypes = (form: ConnectionForm) => {
+  if (!form.employTypes.trim()) return []
+  const parts = form.employTypes.split(/[,，]/).map((part) => part.trim())
+  if (!parts.every((part) => /^\d{1,9}$/.test(part))) return undefined
+  const values = parts.map(Number)
+  return new Set(values).size === values.length ? values : undefined
+}
+
 const fieldKeyPattern = /^F[A-Za-z0-9_]{1,63}$/
 
 function validateOptions(form: ConnectionForm): string | null {
@@ -156,6 +189,15 @@ function validateOptions(form: ConnectionForm): string | null {
     if (form.taxRate != null && (form.taxRate < 0 || form.taxRate > 100)) {
       return '税率须在 0 到 100 之间'
     }
+    const limit = form.dailyCallLimit
+    if (limit != null && (!Number.isInteger(limit) || limit < 1)) {
+      return '每日调用上限须为大于 0 的整数'
+    }
+    return null
+  }
+  if (form.systemType === 'beisen') {
+    if (!rootOrgId(form)) return '根组织 ID 须为大于 0 的整数'
+    if (!employTypes(form)) return '雇佣类型须为不重复的数字，用逗号分隔'
     return null
   }
   const hours = form.initialLookbackHours
@@ -187,7 +229,7 @@ export function validateForm(form: ConnectionForm): string | null {
 
 export function toPayload(form: ConnectionForm): SaveConfigPayload {
   const preserve = form.preserveSecrets && form.hasSavedSecrets
-  const options: Record<string, string | number> = {}
+  const options: Record<string, string | number | number[]> = {}
   if (form.systemType === 'kingdee') {
     if (form.authMode) options.authMode = form.authMode
     if (form.lcid) options.lcid = form.lcid
@@ -203,6 +245,12 @@ export function toPayload(form: ConnectionForm): SaveConfigPayload {
     if (form.taxRate != null) options.taxRate = form.taxRate
     if (form.useOrgNumber.trim())
       options.useOrgNumber = form.useOrgNumber.trim()
+    if (form.dailyCallLimit) options.dailyCallLimit = form.dailyCallLimit
+  } else if (form.systemType === 'beisen') {
+    const id = rootOrgId(form)
+    const types = employTypes(form)
+    if (id) options.rootOrgId = id
+    if (types?.length) options.employTypes = types
   } else if (form.initialLookbackHours) {
     options.initialLookbackHours = form.initialLookbackHours
   }

@@ -14,6 +14,7 @@ func TestIntegrationAPIsMatchRegisteredRoutes(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	engine := gin.New()
 	(&integrationRouter.KingdeeLingxingRouter{}).InitKingdeeLingxingRouter(engine.Group(""))
+	(&integrationRouter.HubRouter{}).InitHubRouter(engine.Group(""))
 
 	var registered, provisioned []string
 	for _, route := range engine.Routes() {

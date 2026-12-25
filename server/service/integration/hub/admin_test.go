@@ -8,6 +8,7 @@ import (
 	"time"
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/model/system"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 )
@@ -286,5 +287,53 @@ func TestAlertsAreLoggedHourly(t *testing.T) {
 	require.Equal(t, 2, alerts())
 	for _, entry := range f.logs.FilterMessage("集成平台提醒").All() {
 		require.False(t, strings.Contains(fmt.Sprint(entry.ContextMap()), "E1"))
+	}
+}
+
+func TestOverviewListsIntervals(t *testing.T) {
+	require.Equal(t, []int{5, 10, 30, 60, 1440}, newAdminFixture(t).overview().Intervals)
+}
+
+func TestOverviewNamesSteps(t *testing.T) {
+	f := newAdminFixture(t)
+	require.Equal(t, []StepView{{"one", "第一步"}, {"two", "第二步"}}, f.overview().Flows[0].Steps)
+}
+
+// A person who has left is still named in old logs.
+func TestTaskNamesOperators(t *testing.T) {
+	f := newAdminFixture(t)
+	user := system.SysUser{NickName: "测试员"}
+	user.ID = 7
+	require.NoError(t, f.db.Create(&user).Error)
+	require.NoError(t, f.db.Delete(&user).Error)
+	id := f.manual("E1")
+	detail, err := f.admin.Task(id)
+	require.NoError(t, err)
+	require.Equal(t, map[uint]string{}, detail.Operators)
+	f.act(ActionRetry, "", id)
+	detail, err = f.admin.Task(id)
+	require.NoError(t, err)
+	require.Equal(t, map[uint]string{7: "测试员"}, detail.Operators)
+}
+
+// The page shows these texts as they are.
+func TestRejectedRequestsAreExplained(t *testing.T) {
+	f := newAdminFixture(t)
+	flows, now := []Flow{f.flow, f.other}, f.clock.Now()
+	_, unknown := UpdateFlow(f.db, flows, FlowSettings{Flow: "x", Enabled: true, IntervalMinutes: 5}, now)
+	_, interval := UpdateFlow(f.db, flows, FlowSettings{Flow: "f", Enabled: true, IntervalMinutes: 7}, now)
+	_, action := f.admin.Act(Action{Name: "delete", IDs: []uint{1}}, now)
+	_, none := f.admin.Act(Action{Name: ActionRetry}, now)
+	_, reason := f.admin.Act(Action{Name: ActionIgnore, IDs: []uint{1}}, now)
+	for want, err := range map[string]error{
+		"流程参数错误：流程“x”不存在":                 unknown,
+		"流程参数错误：频率只能是 5、10、30、60、1440 分钟": interval,
+		"流程参数错误：流程“f”已关闭，请先开启":            RequestPoll(f.db, flows, "f", now),
+		"流程参数错误：流程“g”不需要拉取":               RequestPoll(f.db, flows, "g", now),
+		"操作参数错误：不支持的操作":                   action,
+		"操作参数错误：一次只能处理 1 到 100 个任务":       none,
+		"操作参数错误：请填写忽略原因":                  reason,
+	} {
+		require.EqualError(t, err, want)
 	}
 }

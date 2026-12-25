@@ -1,3 +1,4 @@
+import type { AxiosRequestConfig } from 'axios'
 import { request } from '@/utils/request'
 import type { ApiResponse, PageInfo } from '@/types/api'
 import type { AttachmentLink } from '@/utils/managedAttachments'
@@ -101,11 +102,15 @@ export const findInfo = (params: { ID: number | string | (string | null)[] }) =>
 // @Param data query request.PageInfo true "分页获取公告列表"
 // @Success 200 {string} string "{"success":true,"data":{},"msg":"获取成功"}"
 // @Router /info/getInfoList [get]
-export const getInfoList = (params: InfoQuery) => {
+export const getInfoList = (
+  params: InfoQuery,
+  options: Pick<AxiosRequestConfig, 'donNotShowLoading' | 'silentError'> = {}
+) => {
   return request<ApiResponse<{ list: (Info & { ID: number })[]; total: number; page: number; pageSize: number }>>({
     url: '/info/getInfoList',
     method: 'get',
-    params
+    params,
+    ...options
   })
 }
 // @Tags Info

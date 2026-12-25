@@ -111,7 +111,7 @@ func (s *info) GetInfoInfoList(info request.InfoSearch) (list []model.Info, tota
 	if limit != 0 {
 		db = db.Limit(limit).Offset(offset)
 	}
-	err = db.Find(&infos).Error
+	err = db.Order("created_at desc, id desc").Find(&infos).Error
 	return infos, total, err
 }
 func (s *info) GetInfoDataSource() (res map[string][]map[string]any, err error) {

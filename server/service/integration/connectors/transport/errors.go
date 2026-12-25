@@ -24,12 +24,13 @@ const (
 	ClassConnection Class = "connection"
 )
 
-// Error adds a class and the remote error code (0 if none) to an error
-// without changing its text.
+// Error adds a class, the remote error code and the HTTP status of a refused
+// request (both 0 if none) to an error without changing its text.
 type Error struct {
-	Class Class
-	Code  int
-	Err   error
+	Class  Class
+	Code   int
+	Status int
+	Err    error
 }
 
 func (e *Error) Error() string { return e.Err.Error() }
@@ -57,6 +58,15 @@ func CodeOf(err error) int {
 	var classified *Error
 	if errors.As(err, &classified) {
 		return classified.Code
+	}
+	return 0
+}
+
+// StatusOf returns the HTTP status of a refused request, 0 when there is none.
+func StatusOf(err error) int {
+	var classified *Error
+	if errors.As(err, &classified) {
+		return classified.Status
 	}
 	return 0
 }

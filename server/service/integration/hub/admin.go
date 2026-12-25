@@ -8,6 +8,7 @@ import (
 	"time"
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/model/system"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
 )
@@ -26,7 +27,8 @@ const (
 	detailLogs      = 100
 )
 
-var ErrInvalidAction = errors.New("invalid action")
+// ErrInvalidAction marks a rejected action. Its text is shown to operators.
+var ErrInvalidAction = errors.New("操作参数错误")
 
 // Admin is what operators see and do. It never returns source data.
 type Admin struct {
@@ -37,20 +39,22 @@ type Admin struct {
 func NewAdmin(db *gorm.DB, flows []Flow) *Admin { return &Admin{db: db, flows: flows} }
 
 type Overview struct {
-	Flows []FlowView `json:"flows"`
-	Usage *UsageView `json:"usage"` // nil without a default Kingdee connection
+	Flows     []FlowView `json:"flows"`
+	Intervals []int      `json:"intervals"` // polling intervals to choose from, in minutes
+	Usage     *UsageView `json:"usage"`     // nil without a default Kingdee connection
 }
 
 type FlowView struct {
 	integrationModel.HubFlow
 	Title  string           `json:"title"`
 	Polls  bool             `json:"polls"`
+	Steps  []StepView       `json:"steps"`
 	Counts map[string]int64 `json:"counts"`
 	Alerts []Alert          `json:"alerts"`
 }
 
 func (a *Admin) Overview(now time.Time) (Overview, error) {
-	overview := Overview{Flows: make([]FlowView, 0, len(a.flows))}
+	overview := Overview{Flows: make([]FlowView, 0, len(a.flows)), Intervals: integrationModel.ScheduleIntervals}
 	var counts []struct {
 		Flow, Status string
 		Total        int64
@@ -66,7 +70,7 @@ func (a *Admin) Overview(now time.Time) (Overview, error) {
 		if !found {
 			row = newFlowRow(flow)
 		}
-		view := FlowView{HubFlow: row, Title: flow.Title, Polls: flow.Poll != nil, Counts: map[string]int64{}}
+		view := FlowView{HubFlow: row, Title: flow.Title, Polls: flow.Poll != nil, Steps: stepViews(flow), Counts: map[string]int64{}}
 		for _, status := range integrationModel.HubStatuses {
 			view.Counts[status] = 0
 		}
@@ -130,6 +134,16 @@ type TaskDetail struct {
 	Steps []StepView                    `json:"steps"`
 	Logs  []integrationModel.HubTaskLog `json:"logs"` // newest first
 	Links []integrationModel.HubDocLink `json:"links"`
+	// Operators names the people in Logs by user ID.
+	Operators map[uint]string `json:"operators"`
+}
+
+func stepViews(flow Flow) []StepView {
+	views := make([]StepView, 0, len(flow.Steps))
+	for _, step := range flow.Steps {
+		views = append(views, StepView{Name: step.Name, Title: step.Title})
+	}
+	return views
 }
 
 // Task returns gorm.ErrRecordNotFound for an unknown id.
@@ -139,14 +153,39 @@ func (a *Admin) Task(id uint) (TaskDetail, error) {
 		return TaskDetail{}, err
 	}
 	if flow, err := flowByName(a.flows, detail.Task.Flow); err == nil {
-		for _, step := range flow.Steps {
-			detail.Steps = append(detail.Steps, StepView{Name: step.Name, Title: step.Title})
-		}
+		detail.Steps = stepViews(flow)
 	}
 	if err := a.db.Where("task_id = ?", id).Order("id DESC").Limit(detailLogs).Find(&detail.Logs).Error; err != nil {
 		return TaskDetail{}, err
 	}
-	return detail, a.db.Where("task_id = ?", id).Order("id").Find(&detail.Links).Error
+	if err := a.db.Where("task_id = ?", id).Order("id").Find(&detail.Links).Error; err != nil {
+		return TaskDetail{}, err
+	}
+	var err error
+	detail.Operators, err = a.operators(detail.Logs)
+	return detail, err
+}
+
+// operators includes deleted users, who still appear in old logs.
+func (a *Admin) operators(logs []integrationModel.HubTaskLog) (map[uint]string, error) {
+	names := map[uint]string{}
+	var ids []uint
+	for _, log := range logs {
+		if log.OperatorID != 0 && !slices.Contains(ids, log.OperatorID) {
+			ids = append(ids, log.OperatorID)
+		}
+	}
+	if len(ids) == 0 {
+		return names, nil
+	}
+	var users []system.SysUser
+	if err := a.db.Unscoped().Select("id", "nick_name").Where("id IN ?", ids).Find(&users).Error; err != nil {
+		return nil, err
+	}
+	for _, user := range users {
+		names[user.ID] = user.NickName
+	}
+	return names, nil
 }
 
 // Action is applied to tasks that wait for a person.
@@ -173,11 +212,11 @@ func (a *Admin) Act(in Action, now time.Time) (ActionResult, error) {
 	in.Reason = strings.TrimSpace(in.Reason)
 	switch {
 	case !slices.Contains([]string{ActionRetry, ActionRestart, ActionIgnore}, in.Name):
-		return ActionResult{}, fmt.Errorf("%w: unknown action %q", ErrInvalidAction, in.Name)
+		return ActionResult{}, fmt.Errorf("%w：不支持的操作", ErrInvalidAction)
 	case len(in.IDs) == 0 || len(in.IDs) > maxActionTasks:
-		return ActionResult{}, fmt.Errorf("%w: 1 to %d tasks at a time", ErrInvalidAction, maxActionTasks)
+		return ActionResult{}, fmt.Errorf("%w：一次只能处理 1 到 %d 个任务", ErrInvalidAction, maxActionTasks)
 	case in.Name == ActionIgnore && in.Reason == "":
-		return ActionResult{}, fmt.Errorf("%w: a reason is required to ignore a task", ErrInvalidAction)
+		return ActionResult{}, fmt.Errorf("%w：请填写忽略原因", ErrInvalidAction)
 	}
 	result := ActionResult{Skipped: []SkippedTask{}}
 	seen := map[uint]bool{}

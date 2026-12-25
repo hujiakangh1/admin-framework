@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -29,6 +30,8 @@ type AuthOptions struct {
 	UseOrgNumber         string   `json:"useOrgNumber,omitempty"`
 	InitialLookbackHours int      `json:"initialLookbackHours,omitempty"`
 	DailyCallLimit       int      `json:"dailyCallLimit,omitempty"`
+	RootOrgID            int64    `json:"rootOrgId,omitempty"`
+	EmployTypes          []int    `json:"employTypes,omitempty"`
 }
 
 const defaultDailyCallLimit = 100000
@@ -52,6 +55,7 @@ func (o AuthOptions) EffectiveTaxRate() float64 {
 var optionFields = map[string]map[string]bool{
 	"kingdee":  {"authMode": true, "lcid": true, "externalOrderNoField": true, "salesOrderBillType": true, "salerNumber": true, "saleDeptNumber": true, "taxRate": true, "useOrgNumber": true, "dailyCallLimit": true},
 	"lingxing": {"initialLookbackHours": true},
+	"beisen":   {"rootOrgId": true, "employTypes": true},
 }
 
 var fieldKeyPattern = regexp.MustCompile(`^F[A-Za-z0-9_]{1,63}$`)
@@ -124,6 +128,19 @@ func ParseOptions(systemType, raw string) (AuthOptions, error) {
 	}
 	if systemType == "lingxing" && options.InitialLookbackHours == 0 {
 		options.InitialLookbackHours = 24
+	}
+	if systemType == "beisen" {
+		if options.RootOrgID <= 0 {
+			return options, errors.New("rootOrgId must be a positive number")
+		}
+		if len(options.EmployTypes) == 0 {
+			options.EmployTypes = []int{0, 2} // internal staff and interns
+		}
+		for i, value := range options.EmployTypes {
+			if value < 0 || slices.Contains(options.EmployTypes[:i], value) {
+				return options, errors.New("employTypes must be different numbers of 0 or more")
+			}
+		}
 	}
 	return options, nil
 }

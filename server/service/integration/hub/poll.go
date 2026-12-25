@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
@@ -12,6 +14,7 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/kingdee"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const (
@@ -26,8 +29,8 @@ const (
 )
 
 // ErrInvalidFlow marks a request for a flow that does not exist or cannot do
-// what was asked.
-var ErrInvalidFlow = errors.New("invalid flow")
+// what was asked. Its text is shown to operators.
+var ErrInvalidFlow = errors.New("流程参数错误")
 
 // PollRun is one poll of a flow's source.
 type PollRun struct {
@@ -188,6 +191,7 @@ type FlowSettings struct {
 	Enabled         bool
 	IntervalMinutes int
 	OperatorID      uint
+	WasEnabled      *bool // when set, refuse unless the switch is still like this
 }
 
 // UpdateFlow saves the switch and the polling interval. Switching a flow on
@@ -200,7 +204,7 @@ func UpdateFlow(db *gorm.DB, flows []Flow, in FlowSettings, now time.Time) (inte
 	if flow.Poll == nil {
 		in.IntervalMinutes = 0
 	} else if !slices.Contains(integrationModel.ScheduleIntervals, in.IntervalMinutes) {
-		return integrationModel.HubFlow{}, fmt.Errorf("%w: interval must be one of %v minutes", ErrInvalidFlow, integrationModel.ScheduleIntervals)
+		return integrationModel.HubFlow{}, fmt.Errorf("%w：频率只能是 %s 分钟", ErrInvalidFlow, intervalList())
 	}
 	now = storedTime(now)
 	var saved integrationModel.HubFlow
@@ -208,6 +212,13 @@ func UpdateFlow(db *gorm.DB, flows []Flow, in FlowSettings, now time.Time) (inte
 		row, err := ensureFlow(tx, flow)
 		if err != nil {
 			return err
+		}
+		// Locked, so that two operators cannot both pass the check below.
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&row, row.ID).Error; err != nil {
+			return err
+		}
+		if in.WasEnabled != nil && *in.WasEnabled != row.Enabled {
+			return fmt.Errorf("%w：流程“%s”的开关刚被修改过，请核对后重试", ErrInvalidFlow, flow.Title)
 		}
 		updates := map[string]any{"enabled": in.Enabled, "interval_minutes": in.IntervalMinutes, "updated_by": in.OperatorID}
 		if in.Enabled && !row.Enabled {
@@ -236,14 +247,14 @@ func RequestPoll(db *gorm.DB, flows []Flow, name string, now time.Time) error {
 		return err
 	}
 	if flow.Poll == nil {
-		return fmt.Errorf("%w: %s does not poll", ErrInvalidFlow, name)
+		return fmt.Errorf("%w：流程“%s”不需要拉取", ErrInvalidFlow, name)
 	}
 	row, found, err := findFlow(db, name)
 	if err != nil {
 		return err
 	}
 	if !found || !row.Enabled {
-		return fmt.Errorf("%w: %s is off", ErrInvalidFlow, name)
+		return fmt.Errorf("%w：流程“%s”已关闭，请先开启", ErrInvalidFlow, name)
 	}
 	return db.Model(&integrationModel.HubFlow{}).Where("id = ?", row.ID).
 		Updates(map[string]any{"next_poll_at": storedTime(now), "hold_until": nil, "hold_reason": ""}).Error
@@ -255,5 +266,13 @@ func flowByName(flows []Flow, name string) (Flow, error) {
 			return flow, nil
 		}
 	}
-	return Flow{}, fmt.Errorf("%w: %q does not exist", ErrInvalidFlow, name)
+	return Flow{}, fmt.Errorf("%w：流程“%s”不存在", ErrInvalidFlow, name)
+}
+
+func intervalList() string {
+	parts := make([]string, len(integrationModel.ScheduleIntervals))
+	for i, minutes := range integrationModel.ScheduleIntervals {
+		parts[i] = strconv.Itoa(minutes)
+	}
+	return strings.Join(parts, "、")
 }

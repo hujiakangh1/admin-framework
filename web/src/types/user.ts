@@ -28,11 +28,33 @@ export interface LoginResult {
   token: string
 }
 
-export type LoginFailureReason = 'rejected' | 'network' | 'timeout' | 'unknown'
+/**
+ * entry：凭证已通过，但菜单或首页加载失败；no-home：角色没有可用首页。
+ * 这两种情况都已清除登录状态，可以直接重新登录。
+ */
+export type LoginFailureReason =
+  | 'rejected'
+  | 'network'
+  | 'timeout'
+  | 'unknown'
+  | 'entry'
+  | 'no-home'
+
+/** 服务端 /base/login 失败时 data.reason 的取值 */
+export type LoginRejection =
+  | 'captcha_invalid'
+  | 'invalid_credentials'
+  | 'user_disabled'
+
+export interface LoginRejectedResult {
+  reason?: LoginRejection
+}
 
 export interface LoginOutcome {
   ok: boolean
   reason?: LoginFailureReason
+  /** 服务端给出的失败类型；旧版后端不返回 */
+  rejection?: LoginRejection
   /** 服务端返回的失败原因，如“用户名不存在或者密码错误”“验证码错误” */
   message?: string
 }

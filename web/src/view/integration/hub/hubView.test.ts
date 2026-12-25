@@ -1,0 +1,226 @@
+import { describe, expect, it } from 'vitest'
+import type { HubFlow, HubTask, HubTaskDetail } from '@/types/integrationHub'
+import {
+  hubErrorLabel,
+  hubResultLabel,
+  hubStatusOptions,
+  hubStatusTag,
+  operatorName,
+  retryNote,
+  retryHint,
+  skippedLines,
+  stepStates,
+  stepTitle,
+  usageText
+} from './hubView'
+
+const steps = [
+  { name: 'one', title: '校验' },
+  { name: 'two', title: '保存任岗' },
+  { name: 'three', title: '提交审核' }
+]
+
+const task = (over: Partial<HubTask> = {}): HubTask => ({
+  ID: 1,
+  createdAt: '',
+  updatedAt: '',
+  flow: 'a',
+  bizKey: 'E1',
+  sourceVersion: 1,
+  status: 'manual',
+  step: 'two',
+  attempts: 5,
+  nextRunAt: null,
+  lastErrorCode: '',
+  lastErrorMessage: '',
+  manualSince: null,
+  ...over
+})
+
+const flow = (over: Partial<HubFlow> = {}): HubFlow => ({
+  flow: 'a',
+  title: '甲',
+  enabled: true,
+  intervalMinutes: 5,
+  nextPollAt: null,
+  holdUntil: null,
+  holdReason: '',
+  lastPollAt: null,
+  lastPollStatus: '',
+  lastPollMessage: '',
+  polls: true,
+  steps,
+  counts: {},
+  alerts: [],
+  ...over
+})
+
+const detail = (over: Partial<HubTaskDetail> = {}): HubTaskDetail => ({
+  task: task(),
+  steps,
+  logs: [],
+  links: [],
+  operators: {},
+  ...over
+})
+
+describe('hub labels', () => {
+  it('translates task statuses in the order of the work', () => {
+    expect(hubStatusOptions.map((option) => option.label)).toEqual([
+      '待处理',
+      '执行中',
+      '待重试',
+      '待人工',
+      '成功',
+      '已忽略'
+    ])
+    expect(hubStatusTag('manual')).toEqual({ label: '待人工', type: 'danger' })
+    expect(hubStatusTag('retrying').type).toBe('warning')
+    expect(hubStatusTag('later')).toEqual({ label: 'later', type: 'info' })
+  })
+
+  it('translates log results', () => {
+    const codes = 'success retry manual held released restart operator later'
+    expect(codes.split(' ').map(hubResultLabel)).toEqual([
+      '成功',
+      '将重试',
+      '转人工',
+      '连接暂停',
+      '已中断',
+      '来源有变化',
+      '人工操作',
+      'later'
+    ])
+  })
+
+  it('translates error codes and keeps the number', () => {
+    const codes =
+      'transient unknown rejected connection internal_error mapping_missing payload_invalid other'
+    expect(codes.split(' ').map(hubErrorLabel)).toEqual([
+      '暂时失败',
+      '结果不明',
+      '对方拒绝',
+      '连接问题',
+      '内部错误',
+      '缺少映射',
+      '来源数据无效',
+      'other'
+    ])
+    expect(hubErrorLabel('rejected:11')).toBe('对方拒绝（11）')
+    expect(hubErrorLabel('other:11')).toBe('other:11')
+    expect(hubErrorLabel('')).toBe('')
+  })
+
+  it('names operators', () => {
+    const value = detail({ operators: { '7': '测试员', '8': '' } })
+    expect(operatorName(value, 7)).toBe('测试员')
+    expect(operatorName(value, 8)).toBe('用户 #8')
+    expect(operatorName(value, 9)).toBe('用户 #9')
+    expect(operatorName(value, 0)).toBe('')
+  })
+
+  it('shows the usage', () => {
+    expect(usageText({ calls: 12480, limit: 100000, warning: false })).toBe(
+      '今日金蝶调用 12,480 / 100,000'
+    )
+    expect(usageText(null)).toBe('')
+  })
+})
+
+describe('step progress', () => {
+  const statuses = (over: Partial<HubTask>) =>
+    stepStates(detail({ task: task(over) })).map((step) => step.status)
+
+  it('marks where the task is', () => {
+    expect(statuses({ status: 'manual' })).toEqual(['success', 'error', 'wait'])
+    expect(statuses({ status: 'ignored' })).toEqual([
+      'success',
+      'error',
+      'wait'
+    ])
+    for (const status of ['pending', 'running', 'retrying']) {
+      expect(statuses({ status })).toEqual(['success', 'process', 'wait'])
+    }
+    expect(statuses({ status: 'success' })).toEqual([
+      'success',
+      'success',
+      'success'
+    ])
+    expect(stepStates(detail())[1].title).toBe('保存任岗')
+  })
+
+  it('survives removed steps and flows', () => {
+    expect(statuses({ step: 'gone' })).toEqual(['wait', 'wait', 'wait'])
+    expect(stepStates(detail({ steps: [] }))).toEqual([])
+  })
+
+  it('names the current step in the list', () => {
+    expect(stepTitle([flow()], task())).toBe('保存任岗')
+    expect(stepTitle([flow()], task({ step: 'gone' }))).toBe('gone')
+    expect(stepTitle([], task())).toBe('two')
+  })
+})
+
+describe('results of an action', () => {
+  it('warns when a retried flow is off', () => {
+    const flows = [
+      flow({ enabled: false }),
+      flow({ flow: 'b', title: '乙', enabled: false }),
+      flow({ flow: 'c', title: '丙' })
+    ]
+    expect(retryNote([task(), task({ ID: 2 })], flows)).toBe(
+      '流程“甲”已关闭，开启后才会执行'
+    )
+    expect(retryNote([task(), task({ flow: 'b' })], flows)).toBe(
+      '流程“甲”、“乙”已关闭，开启后才会执行'
+    )
+    expect(retryNote([task({ flow: 'c' })], flows)).toBe('')
+  })
+
+  it('says when a retried task waits for a paused flow', () => {
+    const now = Date.parse('2026-12-25T02:00:00Z')
+    const flows = [
+      flow({ holdUntil: '2026-12-25T02:05:00Z' }),
+      flow({ flow: 'b', title: '乙', holdUntil: '2026-12-25T01:59:00Z' }),
+      flow({
+        flow: 'c',
+        title: '丙',
+        enabled: false,
+        holdUntil: '2026-12-25T02:05:00Z'
+      })
+    ]
+    expect(retryNote([task()], flows, now)).toBe(
+      '流程“甲”因连接问题暂停，恢复后才会执行'
+    )
+    expect(retryNote([task({ flow: 'b' })], flows, now)).toBe('')
+    expect(retryNote([task(), task({ flow: 'c' })], flows, now)).toBe(
+      '流程“丙”已关闭，开启后才会执行；流程“甲”因连接问题暂停，恢复后才会执行'
+    )
+  })
+
+  it('says that a removed step starts the task over', () => {
+    expect(retryHint(detail())).toBe('“重试”从当前步骤继续')
+    expect(retryHint(detail({ task: task({ step: 'gone' }) }))).toBe(
+      '步骤“gone”已不存在，“重试”会从第一步重做，可能再次修改已有单据'
+    )
+    expect(retryHint(detail({ steps: [] }))).toBe('流程已不存在，只能忽略')
+  })
+
+  it('names unreadable source data', () => {
+    expect(hubErrorLabel('payload_unreadable')).toBe('来源数据无法读取')
+  })
+
+  it('says which tasks were left alone', () => {
+    const result = {
+      done: 1,
+      skipped: [
+        { id: 1, reason: '任务不是待人工状态' },
+        { id: 9, reason: '任务不存在' }
+      ]
+    }
+    expect(skippedLines(result, [task()])).toEqual([
+      'E1：任务不是待人工状态',
+      '任务 #9：任务不存在'
+    ])
+  })
+})

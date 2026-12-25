@@ -25,8 +25,6 @@ const currentLang = computed(() => locale.value)
 
 const handleChange = (lang: string) => {
   locale.value = lang
-  localStorage.setItem('lang', lang)
-  window.location.reload()
 }
 
 watch(locale, (newLang) => {
