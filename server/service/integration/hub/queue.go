@@ -283,6 +283,7 @@ func (q *Queue) advance(c *claim, next string, entry logEntry) error {
 	})
 	if err == nil {
 		c.task.Step, c.task.Attempts = next, 0
+		c.task.LastErrorCode, c.task.LastErrorMessage = "", ""
 	}
 	return err
 }

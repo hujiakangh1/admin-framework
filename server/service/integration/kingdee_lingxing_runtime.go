@@ -16,7 +16,8 @@ import (
 	"gorm.io/gorm"
 )
 
-const defaultProfileID = "default"
+// DefaultProfileID is the mapping profile in use; there is only one so far.
+const DefaultProfileID = "default"
 
 var (
 	// ErrRuntimeNotConfigured means a system has no active default connection.
@@ -160,11 +161,11 @@ func (r *KingdeeLingxingRuntime) Run(ctx context.Context, input ManualSyncInput)
 	now := time.Now()
 	switch input.SyncType {
 	case integrationModel.SyncTypeSalesOrderLingxingToKingdee:
-		return NewKingdeeLingxingSalesOrderService(r.db, mapping, state, lxClient, kdClient).RunSalesOrderSync(ctx, SalesOrderSyncOptions{TriggerType: input.TriggerType, ProfileID: defaultProfileID, StartTime: input.StartTime, EndTime: input.EndTime, Now: now})
+		return NewKingdeeLingxingSalesOrderService(r.db, mapping, state, lxClient, kdClient).RunSalesOrderSync(ctx, SalesOrderSyncOptions{TriggerType: input.TriggerType, ProfileID: DefaultProfileID, StartTime: input.StartTime, EndTime: input.EndTime, Now: now})
 	case integrationModel.SyncTypeWarehouseKingdeeToLingxing:
-		return NewKingdeeLingxingWarehouseService(r.db, mapping, state, kdClient, lxClient).RunWarehouseSync(ctx, WarehouseSyncOptions{TriggerType: input.TriggerType, ProfileID: defaultProfileID, FullSync: input.FullSync, Now: now})
+		return NewKingdeeLingxingWarehouseService(r.db, mapping, state, kdClient, lxClient).RunWarehouseSync(ctx, WarehouseSyncOptions{TriggerType: input.TriggerType, ProfileID: DefaultProfileID, FullSync: input.FullSync, Now: now})
 	default:
-		return NewKingdeeLingxingMaterialService(r.db, mapping, state, kdClient, lxClient).RunMaterialSync(ctx, MaterialSyncOptions{TriggerType: input.TriggerType, ProfileID: defaultProfileID, FullSync: input.FullSync, Now: now})
+		return NewKingdeeLingxingMaterialService(r.db, mapping, state, kdClient, lxClient).RunMaterialSync(ctx, MaterialSyncOptions{TriggerType: input.TriggerType, ProfileID: DefaultProfileID, FullSync: input.FullSync, Now: now})
 	}
 }
 
