@@ -50,7 +50,7 @@ func (p *PollRun) Emit(changes []Change, cursor time.Time) error {
 // returns how many it started. A flow whose last round is still running is
 // skipped.
 func (r *Runner) Tick(now time.Time) int {
-	if r.invalid {
+	if r.invalid || len(r.flows) == 0 {
 		return 0
 	}
 	started := 0
@@ -63,6 +63,9 @@ func (r *Runner) Tick(now time.Time) int {
 		if row.Enabled && !onHold(row, now) && r.start(flow, now) {
 			started++
 		}
+	}
+	if now.Minute() == 0 {
+		r.logAlerts(now)
 	}
 	return started
 }

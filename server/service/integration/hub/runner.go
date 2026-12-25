@@ -87,10 +87,7 @@ func ensureFlow(db *gorm.DB, flow Flow) (integrationModel.HubFlow, error) {
 	if found || err != nil {
 		return row, err
 	}
-	created := integrationModel.HubFlow{Flow: flow.Name}
-	if flow.Poll != nil {
-		created.IntervalMinutes = flow.intervalMinutes()
-	}
+	created := newFlowRow(flow)
 	if err := db.Clauses(clause.OnConflict{DoNothing: true}).Create(&created).Error; err != nil {
 		return row, err
 	}
@@ -99,6 +96,14 @@ func ensureFlow(db *gorm.DB, flow Flow) (integrationModel.HubFlow, error) {
 		err = fmt.Errorf("flow %s could not be saved", flow.Name)
 	}
 	return row, err
+}
+
+func newFlowRow(flow Flow) integrationModel.HubFlow {
+	row := integrationModel.HubFlow{Flow: flow.Name}
+	if flow.Poll != nil {
+		row.IntervalMinutes = flow.intervalMinutes()
+	}
+	return row
 }
 
 func findFlow(db *gorm.DB, name string) (integrationModel.HubFlow, bool, error) {
