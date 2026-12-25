@@ -2,9 +2,11 @@ package hub
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -306,4 +308,38 @@ func TestBeisenClientIsNew(t *testing.T) {
 	second, err := run.Beisen()
 	require.NoError(t, err)
 	require.NotSame(t, first, second, "scrolling queries of two polls must not mix")
+}
+
+// Flows that take snapshots at the same minute must not block each other, and
+// each keeps its own list.
+func TestFlowsTakeSnapshotsAtTheSameTime(t *testing.T) {
+	f := newQueueFixture(t)
+	run := rand.Text() // rows deleted by an earlier run would add locks on MySQL
+	errs := make([]error, 6)
+	var wg sync.WaitGroup
+	for i := range errs {
+		flow := twoSteps(fmt.Sprintf("flow%d-%s", i, run))
+		_, err := ensureFlow(f.db, flow)
+		require.NoError(t, err)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			p := &PollRun{flow: flow, queue: f.queue}
+			for round := range 5 {
+				items := roster((round+1)*20, round, 0)
+				if errs[i] = p.EmitSnapshot(items); errs[i] != nil {
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	for _, err := range errs {
+		require.NoError(t, err)
+	}
+	for _, model := range []any{&integrationModel.HubTask{}, &integrationModel.HubSourceItem{}} {
+		var count int64
+		require.NoError(t, f.db.Model(model).Count(&count).Error)
+		require.EqualValues(t, 6*100, count)
+	}
 }
