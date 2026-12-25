@@ -20,6 +20,12 @@ type HubFlow struct {
 	// while is not reported as overdue.
 	PollOKAt  *time.Time `json:"pollOkAt" gorm:"column:poll_ok_at;comment:最近一次拉取成功或开启的时间"`
 	UpdatedBy uint       `json:"updatedBy" gorm:"comment:最后修改人"`
+	// PendingRemovals is how many removals of the last snapshot wait for a
+	// person. The approval covers the next snapshot only.
+	PendingRemovals  int        `json:"pendingRemovals" gorm:"not null;default:0;comment:等待确认的停用和缺失数量"`
+	ApprovedRemovals int        `json:"-" gorm:"not null;default:0;comment:已确认的停用和缺失数量"`
+	ApprovedUntil    *time.Time `json:"-" gorm:"comment:确认的有效期"`
+	ApprovedBy       uint       `json:"-" gorm:"comment:确认人"`
 }
 
 func (HubFlow) TableName() string { return "hub_flows" }

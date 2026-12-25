@@ -73,7 +73,7 @@ func TestUpgradeSchemaCreatesMissingTables(t *testing.T) {
 	changes, err := upgradeSchema(db, managedModels())
 	require.NoError(t, err)
 	require.Contains(t, changes.CreatedTables, "kdlx_schedules")
-	for _, table := range []string{"hub_flows", "hub_tasks", "hub_task_logs", "hub_doc_links", "hub_api_usage"} {
+	for _, table := range []string{"hub_flows", "hub_tasks", "hub_task_logs", "hub_doc_links", "hub_api_usage", "hub_source_items"} {
 		require.Contains(t, changes.CreatedTables, table)
 	}
 	require.Contains(t, changes.CreatedTables, "sys_authority_menus")

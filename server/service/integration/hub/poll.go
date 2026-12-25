@@ -254,10 +254,14 @@ func RequestPoll(db *gorm.DB, flows []Flow, name string, now time.Time) error {
 		return err
 	}
 	if !found || !row.Enabled {
-		return fmt.Errorf("%w：流程“%s”已关闭，请先开启", ErrInvalidFlow, name)
+		return flowIsOff(flow)
 	}
 	return db.Model(&integrationModel.HubFlow{}).Where("id = ?", row.ID).
 		Updates(map[string]any{"next_poll_at": storedTime(now), "hold_until": nil, "hold_reason": ""}).Error
+}
+
+func flowIsOff(flow Flow) error {
+	return fmt.Errorf("%w：流程“%s”已关闭，请先开启", ErrInvalidFlow, flow.Name)
 }
 
 func flowByName(flows []Flow, name string) (Flow, error) {

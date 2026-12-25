@@ -67,26 +67,45 @@ type preparedChange struct {
 // nothing at all. A zero cursor leaves the progress as it is. It returns how
 // many changes were new.
 func (q *Queue) Enqueue(flow Flow, changes []Change, cursor time.Time) (int, error) {
+	prepared, err := q.prepare(flow, changes)
+	if err != nil {
+		return 0, err
+	}
+	accepted := 0
+	err = retrySave(func() error {
+		accepted, err = q.save(flow, prepared, cursor)
+		return err
+	})
+	return accepted, err
+}
+
+// prepare checks and encrypts changes before a transaction is opened.
+func (q *Queue) prepare(flow Flow, changes []Change) ([]preparedChange, error) {
 	prepared := make([]preparedChange, len(changes))
 	for i, change := range changes {
 		if change.BizKey == "" || utf8.RuneCountInString(change.BizKey) > maxBizKeyLength {
-			return 0, fmt.Errorf("flow %s: a business key must have 1 to %d characters", flow.Name, maxBizKeyLength)
+			return nil, fmt.Errorf("flow %s: a business key must have 1 to %d characters", flow.Name, maxBizKeyLength)
 		}
 		payload, err := json.Marshal(change.Payload)
 		if err != nil {
-			return 0, fmt.Errorf("flow %s: payload cannot be encoded as JSON", flow.Name)
+			return nil, fmt.Errorf("flow %s: payload cannot be encoded as JSON", flow.Name)
 		}
 		encrypted, err := q.codec.Encrypt(string(payload))
 		if err != nil {
-			return 0, fmt.Errorf("flow %s: payload cannot be encrypted", flow.Name)
+			return nil, fmt.Errorf("flow %s: payload cannot be encrypted", flow.Name)
 		}
 		sum := sha256.Sum256(payload)
 		prepared[i] = preparedChange{Change: change, hash: hex.EncodeToString(sum[:]), encrypted: encrypted}
 	}
+	return prepared, nil
+}
+
+// retrySave repeats a transaction that failed, e.g. by a deadlock.
+func retrySave(save func() error) error {
 	for attempt := 1; ; attempt++ {
-		accepted, err := q.save(flow, prepared, cursor)
+		err := save()
 		if err == nil || attempt == enqueueAttempts {
-			return accepted, err
+			return err
 		}
 		time.Sleep(time.Duration(attempt) * enqueueRetryDelay)
 	}

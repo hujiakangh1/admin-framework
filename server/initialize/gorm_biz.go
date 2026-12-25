@@ -35,6 +35,7 @@ func bizModels() []interface{} {
 		integration.HubTaskLog{},
 		integration.HubDocLink{},
 		integration.HubAPIUsage{},
+		integration.HubSourceItem{},
 		blog.Article{},
 		blog.CaseStudy{},
 		blog.SiteProfile{},

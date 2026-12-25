@@ -56,7 +56,7 @@ func openHubDB(t *testing.T, path string) *gorm.DB {
 
 func prepareHubDB(t *testing.T, db *gorm.DB) {
 	t.Helper()
-	models := []any{&integrationModel.HubFlow{}, &integrationModel.HubTask{}, &integrationModel.HubTaskLog{}, &integrationModel.HubDocLink{}, &integrationModel.HubAPIUsage{}, &integrationModel.KingdeeLingxingConfig{}, &integrationModel.KingdeeLingxingMapping{}, &system.SysUser{}}
+	models := []any{&integrationModel.HubFlow{}, &integrationModel.HubTask{}, &integrationModel.HubTaskLog{}, &integrationModel.HubDocLink{}, &integrationModel.HubSourceItem{}, &integrationModel.HubAPIUsage{}, &integrationModel.KingdeeLingxingConfig{}, &integrationModel.KingdeeLingxingMapping{}, &system.SysUser{}}
 	require.NoError(t, db.AutoMigrate(models...))
 	if os.Getenv(mysqlVariable) != "" {
 		for _, model := range models {
