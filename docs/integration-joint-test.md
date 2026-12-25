@@ -235,7 +235,7 @@ GOOS=windows GOARCH=amd64 go build -mod=mod -o hr-check.exe ./cmd/hr-check
 | 9.5 | 人事核对两份结果；IT 按 `organizations.csv` 填写机构与金蝶组织的对照表 | “冲突”都有处理结论，“建议对应”都已确认 |
 
 - 任一步失败就停止，并显示错误类别。
-- 9.4 提示字段错误时，复制 `server/cmd/hr-check/kingdee-fields.json`，改成测试账套的标识，再加 `--kingdee-fields <文件>`。`companyTypes` 填 9.1 里表示机构的组织大类代码。
+- 9.4 提示字段错误时，复制 `server/service/integration/hr/kingdee-fields.json`，改成测试账套的标识，再加 `--kingdee-fields <文件>`。`companyTypes` 填 9.1 里表示机构的组织大类代码。
 - `sourceField` 是金蝶上的“北森 ID”字段，加好以前留空；留空时不会有“已对应”。
 - 屏幕上的“未列入”是没有写进结果的部门：北森的虚拟部门，以及北森已停用、金蝶也没有的部门。
 - `departments.csv` 有“北森机构”和“金蝶组织”两列。备注要求核对机构和组织时，两边不是同一家公司就不能对应。

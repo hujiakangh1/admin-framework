@@ -17,6 +17,7 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/initialize"
 	integration "github.com/flipped-aurora/gin-vue-admin/server/service/integration"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/hr"
 	"go.uber.org/zap"
 	"gorm.io/gorm/logger"
 )
@@ -31,7 +32,7 @@ type options struct {
 	// compare is the report folder; kingdee and fields go with it.
 	compare string
 	kingdee uint
-	fields  fieldMap
+	fields  hr.FieldMap
 }
 
 // publicError marks an error whose text is safe to print.
@@ -76,7 +77,7 @@ func run(args []string, output io.Writer, execute func(options) error) int {
 		return 2
 	}
 	if o.compare != "" {
-		fields, err := readFields(fieldFile)
+		fields, err := hr.ReadFields(fieldFile)
 		if err != nil {
 			fmt.Fprintln(output, "金蝶字段文件无效：", err)
 			return 2
