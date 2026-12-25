@@ -1,4 +1,4 @@
-// Package hr syncs departments from Beisen to Kingdee.
+// Package hr syncs departments and positions from Beisen to Kingdee.
 package hr
 
 import (
@@ -31,6 +31,7 @@ type FieldMap struct {
 	Department   FormFields `json:"department"`
 	Employee     FormFields `json:"employee"`
 	Assignment   FormFields `json:"assignment"` // who works in which department
+	Position     FormFields `json:"position"`   // a position belongs to one department
 }
 
 // FormFields leaves a field empty when the form does not have it.
@@ -126,7 +127,10 @@ func ReadFields(path string) (FieldMap, error) {
 	if fields.Assignment.Form == "" && path != "" { // files written for the first hr-check
 		fields.Assignment = DefaultFields().Assignment
 	}
-	d, e, a := fields.Department, fields.Employee, fields.Assignment
+	if fields.Position.Form == "" && path != "" {
+		fields.Position = DefaultFields().Position
+	}
+	d, e, a, p := fields.Department, fields.Employee, fields.Assignment, fields.Position
 	if err := d.validate([]string{d.KeyField, d.NumberField, d.NameField, d.ParentField, d.OrgField, d.StatusField}, []string{d.StaffNumberField, d.DepartmentField, d.PositionField}); err != nil {
 		return fields, fmt.Errorf("department：%w", err)
 	}
@@ -135,6 +139,9 @@ func ReadFields(path string) (FieldMap, error) {
 	}
 	if err := a.validate([]string{a.KeyField, a.NumberField, a.OrgField, a.StatusField, a.DepartmentField, a.PositionField}, []string{a.StaffNumberField, a.ParentField}); err != nil {
 		return fields, fmt.Errorf("assignment：%w", err)
+	}
+	if err := p.validate([]string{p.KeyField, p.NumberField, p.NameField, p.OrgField, p.StatusField, p.DepartmentField}, []string{p.StaffNumberField, p.ParentField, p.PositionField}); err != nil {
+		return fields, fmt.Errorf("position：%w", err)
 	}
 	return fields, nil
 }

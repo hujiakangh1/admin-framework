@@ -89,7 +89,7 @@ func testSource() *fakeSource {
 		current: []beisen.Employee{a, b, c}, latest: []beisen.Employee{a, b, c},
 		employments: []beisen.Employment{a.Employment, a.Employment, second, b.Employment, c.Employment},
 		newest:      []beisen.Employment{a.Employment, b.Employment, c.Employment},
-		positions:   []beisen.Position{{OID: "p-1", Active: true}},
+		positions:   []beisen.Position{{OID: "p-1"}},
 	}
 }
 
@@ -115,6 +115,7 @@ func TestProbeReportsCodesWithoutNames(t *testing.T) {
 		"任职类型：0 主职 3 人；1 兼职 1 人",
 		"有主职以外任职的 1 人",
 		"用到 2 个职位，查不到 1 个",
+		"用到的职位中，北森标为停用的 1 个",
 		"当前部门与最新部门不同的 0 人",
 		"请准备一名下月生效的调动人员",
 	} {

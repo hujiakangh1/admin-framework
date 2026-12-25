@@ -32,5 +32,18 @@
     "orgField": "FUseOrgId.FNumber",
     "statusField": "FForbidStatus",
     "sourceField": ""
+  },
+  "position": {
+    "form": "HR_ORG_HRPOST",
+    "keyField": "FPOSTID",
+    "numberField": "FNumber",
+    "nameField": "FName",
+    "departmentField": "FDept.FNumber",
+    "orgField": "FUseOrgId.FNumber",
+    "createOrgField": "FCreateOrgId.FNumber",
+    "statusField": "FForbidStatus",
+    "documentStatusField": "FDocumentStatus",
+    "sourceField": "",
+    "createDefaults": {}
   }
 }

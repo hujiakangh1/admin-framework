@@ -257,8 +257,11 @@ func (a *Admin) actOn(id uint, in Action, now time.Time) (skipped string, err er
 		}
 		task := tasks[0]
 		var updates map[string]any
+		target := tx.Model(&integrationModel.HubTask{}).Where("id = ?", id)
 		if in.Name == ActionIgnore {
-			updates = map[string]any{"status": integrationModel.HubStatusIgnored, "payload_encrypted": "", "manual_since": nil}
+			updates = map[string]any{"status": integrationModel.HubStatusIgnored, "payload_encrypted": "", "manual_since": nil, "waiting_since": nil}
+			// What a task waits for may never happen.
+			target = target.Where("status = ? OR (status = ? AND waiting_since IS NOT NULL)", integrationModel.HubStatusManual, integrationModel.HubStatusRetrying)
 		} else {
 			flow, err := flowByName(a.flows, task.Flow)
 			if err != nil {
@@ -269,8 +272,9 @@ func (a *Admin) actOn(id uint, in Action, now time.Time) (skipped string, err er
 			if in.Name == ActionRetry {
 				delete(updates, "step")
 			}
+			target = target.Where("status = ?", integrationModel.HubStatusManual)
 		}
-		result := tx.Model(&integrationModel.HubTask{}).Where("id = ? AND status = ?", id, integrationModel.HubStatusManual).Updates(updates)
+		result := target.Updates(updates)
 		if result.Error != nil {
 			return result.Error
 		}

@@ -42,7 +42,7 @@ const errors: Record<string, string> = {
   source_missing: '来源查不到',
   parent_missing: '缺少上级',
   source_invalid: '来源数据不完整',
-  target_exists: '金蝶可能已有该部门',
+  target_exists: '金蝶可能已有该资料',
   target_repeated: '金蝶重复对应',
   target_missing: '金蝶资料不存在',
   target_in_use: '金蝶资料已被使用',
@@ -142,7 +142,12 @@ export function retryNote(
 }
 
 // The runner starts a task over when its step no longer exists.
+// Waiting for something else to happen first, which may never happen.
+export const isWaiting = (task: HubTask) =>
+  task.status === 'retrying' && !!task.waitingSince
+
 export function retryHint({ task, steps }: HubTaskDetail) {
+  if (isWaiting(task)) return '每 10 分钟自动再看一次。确定不会再同步时才忽略'
   if (steps.length === 0) return '流程已不存在，只能忽略'
   if (task.step && !steps.some((step) => step.name === task.step)) {
     return `步骤“${task.step}”已不存在，“重试”会从第一步重做，可能再次修改已有单据`

@@ -230,6 +230,27 @@ func TestActIgnore(t *testing.T) {
 	require.Nil(t, f.claim())
 }
 
+// What a task waits for may never happen, and only a person can know that.
+func TestActIgnoreWaitingTask(t *testing.T) {
+	f := newAdminFixture(t)
+	f.enqueue("E1", 1, "a")
+	f.enqueue("E2", 1, "a")
+	since := f.clock.Now().Add(-48 * time.Hour)
+	f.set("E1", map[string]any{"status": integrationModel.HubStatusRetrying, "last_error_code": waitingCode, "waiting_since": since})
+	f.set("E2", map[string]any{"status": integrationModel.HubStatusRetrying, "last_error_code": "transient"})
+	waiting, failed := loadTask(t, f.db, "E1").ID, loadTask(t, f.db, "E2").ID
+	require.Len(t, f.act(ActionRetry, "", waiting).Skipped, 1, "it looks again by itself")
+	result := f.act(ActionIgnore, "部门不会再同步", waiting, failed)
+	require.Equal(t, 1, result.Done)
+	require.Equal(t, failed, result.Skipped[0].ID)
+	task := loadTask(t, f.db, "E1")
+	require.Equal(t, integrationModel.HubStatusIgnored, task.Status)
+	require.Nil(t, task.WaitingSince)
+	alerts, err := waitingAlert(f.db, task.Flow, f.clock.Now())
+	require.NoError(t, err)
+	require.Empty(t, alerts)
+}
+
 func TestActSkipsOthers(t *testing.T) {
 	f := newAdminFixture(t)
 	id := f.manual("E1")

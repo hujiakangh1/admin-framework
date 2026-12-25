@@ -311,6 +311,19 @@ func TestDisabledDepartment(t *testing.T) {
 	require.Equal(t, []string{"A", "重新启用", audited}, []string{got["FForbidStatus"], got["FName"], got["FDocumentStatus"]})
 }
 
+func TestDepartmentReopenedWithTheSameName(t *testing.T) {
+	f := newDepartments(t, dept(11, 1, "D1"))
+	f.round()
+	f.organization(11).Active = false
+	f.round()
+	f.kingdee.takeWrites()
+	f.organization(11).Active = true
+	f.round()
+	f.requireTask(11, success, "")
+	require.Len(t, f.kingdee.takeWrites(), 1)
+	require.Equal(t, "A", f.kingdee.department(11)["FForbidStatus"])
+}
+
 func TestDisabledDepartmentUnknownToKingdee(t *testing.T) {
 	// A closed department needs neither a mapping nor its parent.
 	f := newDepartments(t, closed(dept(11, 1, "D1")), closed(dept(12, 99, "D2")))
@@ -462,7 +475,7 @@ func TestHalfOfTheDepartmentsDisabled(t *testing.T) {
 }
 
 func TestMissingSourceFieldHoldsTheFlow(t *testing.T) {
-	f := newFixture(t, "{}")
+	f := newFixture(t, "{}", departmentFlow)
 	f.organizations = []beisen.Organization{company(1, 0, "ROOT"), dept(11, 1, "D1")}
 	f.mapCompany("ROOT", "100")
 	f.round()

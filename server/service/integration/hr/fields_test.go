@@ -108,6 +108,7 @@ func TestOlderFieldsFile(t *testing.T) {
 	var file map[string]any
 	require.NoError(t, json.Unmarshal(defaultFieldFile, &file))
 	delete(file, "assignment")
+	delete(file, "position")
 	department := file["department"].(map[string]any)
 	for _, added := range []string{"createOrgField", "documentStatusField", "createDefaults"} {
 		require.Contains(t, department, added)
@@ -120,6 +121,7 @@ func TestOlderFieldsFile(t *testing.T) {
 	fields, err := ReadFields(path)
 	require.NoError(t, err)
 	require.Equal(t, DefaultFields().Assignment, fields.Assignment)
+	require.Equal(t, DefaultFields().Position, fields.Position)
 	require.Empty(t, fields.Department.DocumentStatusField)
 }
 
@@ -130,5 +132,22 @@ func TestAssignmentFields(t *testing.T) {
 		require.NoError(t, os.WriteFile(path, []byte(strings.Replace(string(defaultFieldFile), field, "", 1)), 0o600))
 		_, err := ReadFields(path)
 		require.ErrorContains(t, err, "assignment", field)
+	}
+}
+
+func TestPositionFields(t *testing.T) {
+	for old, new := range map[string]string{
+		`"departmentField": "FDept.FNumber"`: `"departmentField": ""`,
+		`"departmentField"`:                  `"parentField": "FX", "departmentField"`,
+		`"nameField": "FName"`:               `"nameField": ""`,
+	} {
+		file := string(defaultFieldFile)
+		at := strings.Index(file, `"position": {`)
+		require.Positive(t, at)
+		require.Contains(t, file[at:], old)
+		path := filepath.Join(t.TempDir(), "fields.json")
+		require.NoError(t, os.WriteFile(path, []byte(file[:at]+strings.Replace(file[at:], old, new, 1)), 0o600))
+		_, err := ReadFields(path)
+		require.ErrorContains(t, err, "position", old)
 	}
 }
