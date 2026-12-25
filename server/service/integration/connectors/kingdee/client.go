@@ -3,6 +3,7 @@ package kingdee
 import (
 	"context"
 	"net/http"
+	"sync"
 	"time"
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
@@ -14,7 +15,10 @@ type HTTPClient struct {
 	httpClient  *http.Client
 	credentials transport.Credentials
 
-	// Session state lives for one client, which the runtime builds per sync run.
+	// mu lets one request run at a time: calls share the session, and Kingdee
+	// writes must not run in parallel.
+	mu sync.Mutex
+	// Session state lives as long as the client.
 	cookies  []*http.Cookie
 	loggedIn bool
 }
@@ -31,5 +35,7 @@ func NewHTTPClient(config integrationModel.KingdeeLingxingConfig, httpClient *ht
 }
 
 func (c *HTTPClient) TestConnection(ctx context.Context) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	return c.login(ctx)
 }

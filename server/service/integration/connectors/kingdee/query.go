@@ -55,18 +55,18 @@ func (c *HTTPClient) queryPage(ctx context.Context, q billQuery, start, limit in
 		"StartRow":     start,
 		"Limit":        limit,
 	}}
-	data, err := c.invoke(ctx, "ExecuteBillQuery", operation, payload)
+	data, err := c.invoke(ctx, queryService, operation, payload)
 	if err != nil {
 		return nil, err
 	}
 	if status, ok := statusOf(data); ok && !status.IsSuccess {
-		return nil, fmt.Errorf("remote_error: %s failed: %s", operation, remoteMessages(status))
+		return nil, rejection(status, operation, false)
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()
 	var rows [][]any
 	if err := decoder.Decode(&rows); err != nil {
-		return nil, fmt.Errorf("invalid_response: %s returned an unexpected response", operation)
+		return nil, transport.WithClass(lostReply(false), fmt.Errorf("invalid_response: %s returned an unexpected response", operation))
 	}
 	return rows, nil
 }

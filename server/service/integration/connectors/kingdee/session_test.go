@@ -2,10 +2,16 @@ package kingdee
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
 	"github.com/stretchr/testify/require"
 )
 
@@ -74,4 +80,107 @@ func TestInvokeReportsLoginFailureWithoutSecrets(t *testing.T) {
 	require.Error(t, err)
 	require.True(t, strings.HasPrefix(err.Error(), "auth_failed:"), err.Error())
 	require.NotContains(t, err.Error(), "secret-value")
+}
+
+func TestRejectionClasses(t *testing.T) {
+	want := map[int][2]transport.Class{ // read, write
+		13: {transport.ClassTransient, transport.ClassTransient},
+		14: {transport.ClassTransient, transport.ClassTransient},
+		4:  {transport.ClassTransient, transport.ClassUnknown},
+		6:  {transport.ClassTransient, transport.ClassUnknown},
+		15: {transport.ClassConnection, transport.ClassConnection},
+	}
+	for _, code := range []int{0, 2, 3, 5, 7, 8, 9, 10, 11, 12, 99} {
+		want[code] = [2]transport.Class{transport.ClassRejected, transport.ClassRejected}
+	}
+	for code, classes := range want {
+		for i, write := range []bool{false, true} {
+			status, ok := statusOf([]byte(fmt.Sprintf(`{"Result":{"ResponseStatus":{"IsSuccess":false,"MsgCode":%d,"Errors":[{"Message":"no"}]}}}`, code)))
+			require.True(t, ok)
+			err := rejection(status, "kingdee test", write)
+			require.EqualError(t, err, "remote_error: kingdee test failed: no")
+			require.Equal(t, classes[i], transport.ClassOf(err), "code %d write %t", code, write)
+			require.Equal(t, code, transport.CodeOf(err))
+		}
+	}
+}
+
+func TestStatusAcceptsStringValues(t *testing.T) {
+	f := newFakeKingdee(t)
+	f.handlers["Save"] = func(r *http.Request, body map[string]any) string {
+		if sessionCookie(r) == "s1" {
+			return `{"Result":{"ResponseStatus":{"IsSuccess":"false","MsgCode":"1"}}}`
+		}
+		return `{"Result":{"ResponseStatus":{"IsSuccess":"true","MsgCode":""},"Id":"7","Number":"N7"}}`
+	}
+	got, err := f.client(salesOptions).CreateSalesOrder(context.Background(), samplePayload())
+	require.NoError(t, err)
+	require.Equal(t, SalesOrderResult{BillID: "7", BillNo: "N7"}, got)
+	require.Equal(t, int32(2), f.logins.Load())
+}
+
+func TestLoginFailuresAreConnectionErrors(t *testing.T) {
+	call := func(c *HTTPClient) error {
+		_, err := c.invoke(context.Background(), "Save", "kingdee test", map[string]any{})
+		return err
+	}
+	for name, body := range map[string]string{"rejected": `{"LoginResultType":0}`, "html": `<html>`} {
+		f := newFakeKingdee(t)
+		f.loginBody = body
+		require.Equal(t, transport.ClassConnection, transport.ClassOf(call(f.client(""))), name)
+	}
+	f := newFakeKingdee(t)
+	noAccount := NewHTTPClient(integrationModel.KingdeeLingxingConfig{BaseURL: f.server.URL, AppKey: "app-1"}, f.server.Client(), transport.Credentials{Username: "user", AppSecret: "secret-value"})
+	require.Equal(t, transport.ClassConnection, transport.ClassOf(call(noAccount)))
+}
+
+func TestSessionLostTwiceIsConnectionError(t *testing.T) {
+	f := newFakeKingdee(t)
+	f.handlers["Save"] = func(r *http.Request, body map[string]any) string {
+		return `{"Result":{"ResponseStatus":{"IsSuccess":false,"MsgCode":1}}}`
+	}
+	_, err := f.client("").invoke(context.Background(), "Save", "kingdee test", map[string]any{})
+	require.Equal(t, transport.ClassConnection, transport.ClassOf(err))
+	require.Equal(t, int32(2), f.count("Save").Load())
+}
+
+func TestUnreadableWriteReplyIsUnknown(t *testing.T) {
+	f := newFakeKingdee(t)
+	html := func(r *http.Request, body map[string]any) string { return `<html>maintenance</html>` }
+	f.handlers["Save"], f.handlers["ExecuteBillQuery"] = html, html
+	_, err := f.client(salesOptions).CreateSalesOrder(context.Background(), samplePayload())
+	require.Equal(t, transport.ClassUnknown, transport.ClassOf(err))
+	_, err = f.client(salesOptions).FindSalesOrderByExternalNo(context.Background(), "111")
+	require.Equal(t, transport.ClassTransient, transport.ClassOf(err))
+}
+
+func TestClientSerializesCalls(t *testing.T) {
+	f := newFakeKingdee(t)
+	f.count("ExecuteBillQuery")
+	var active, peak atomic.Int32
+	f.handlers["ExecuteBillQuery"] = func(r *http.Request, body map[string]any) string {
+		if n := active.Add(1); n > peak.Load() {
+			peak.Store(n)
+		}
+		time.Sleep(5 * time.Millisecond)
+		active.Add(-1)
+		return `[]`
+	}
+	c := f.client("")
+	errs := make([]error, 10)
+	var wg sync.WaitGroup
+	for i := range errs {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, errs[i] = c.invoke(context.Background(), "ExecuteBillQuery", "kingdee test", map[string]any{})
+		}()
+	}
+	wg.Wait()
+	for _, err := range errs {
+		require.NoError(t, err)
+	}
+	require.Equal(t, int32(1), peak.Load())
+	require.Equal(t, int32(1), f.logins.Load())
+	require.Equal(t, int32(10), f.count("ExecuteBillQuery").Load())
 }

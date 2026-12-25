@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"strings"
 
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
@@ -21,7 +20,7 @@ func (c *HTTPClient) salesOrderOptions() (transport.AuthOptions, error) {
 		return options, err
 	}
 	if options.ExternalOrderNoField == "" {
-		return options, errors.New("configuration_error: 未配置金蝶销售订单的领星单号字段（externalOrderNoField），请在连接配置中填写")
+		return options, transport.WithClass(transport.ClassConnection, errors.New("configuration_error: 未配置金蝶销售订单的领星单号字段（externalOrderNoField），请在连接配置中填写"))
 	}
 	return options, nil
 }
@@ -88,10 +87,10 @@ func (c *HTTPClient) CreateSalesOrder(ctx context.Context, payload SalesOrderPay
 	}
 	status, ok := statusOf(data)
 	if !ok {
-		return SalesOrderResult{}, errors.New("invalid_response: kingdee sales order save returned an unexpected response")
+		return SalesOrderResult{}, transport.WithClass(lostReply(true), errors.New("invalid_response: kingdee sales order save returned an unexpected response"))
 	}
 	if !status.IsSuccess {
-		return SalesOrderResult{}, fmt.Errorf("remote_error: kingdee sales order save failed: %s", remoteMessages(status))
+		return SalesOrderResult{}, rejection(status, "kingdee sales order save", true)
 	}
 	var result struct {
 		Result struct {
@@ -102,7 +101,7 @@ func (c *HTTPClient) CreateSalesOrder(ctx context.Context, payload SalesOrderPay
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()
 	if decoder.Decode(&result) != nil || strings.TrimSpace(result.Result.Number) == "" {
-		return SalesOrderResult{}, errors.New("invalid_response: kingdee sales order save did not return a bill number")
+		return SalesOrderResult{}, transport.WithClass(lostReply(true), errors.New("invalid_response: kingdee sales order save did not return a bill number"))
 	}
 	return SalesOrderResult{BillNo: result.Result.Number, BillID: cellString([]any{result.Result.ID}, 0)}, nil
 }
