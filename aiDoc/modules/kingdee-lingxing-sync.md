@@ -28,7 +28,7 @@ Manual sync, retry, run-log and record queries are wired (`kingdee_lingxing_runt
 
 - `connectors/transport`: `Do` (query, cookies, size cap, operation-named errors), `Login`, `Truncate`, `ParseChinaTime`; `ParseOptions` reads per-system business options.
 - `connectors/lingxing`: request signing (`sign.go`), token session with one refresh (`session.go`), shipped Amazon orders with detail prices (`orders.go`), warehouse name matching and product upsert (`masterdata.go`). Store name is the source code for customer, organization and warehouse mappings.
-- `connectors/kingdee`: login session with one re-login (`session.go`), paged `ExecuteBillQuery` (`query.go`), warehouses/materials (`masterdata.go`), sales order lookup by the configured `externalOrderNoField` and save-only creation (`sales_order.go`).
+- `connectors/kingdee`: login session with one re-login (`session.go`), paged `ExecuteBillQuery` (`query.go`: 1000 rows per page, advances by the rows received and stops only at an empty page, because the server may return short pages), warehouses/materials (`masterdata.go`), sales order lookup by the configured `externalOrderNoField` and save-only creation (`sales_order.go`).
 - `transport.ErrNotImplemented` remains for future connectors; no current method returns it.
 
 - Sales orders are pulled from Lingxing by updated-time cursor and filtered to shipped/completed orders by the Lingxing connector boundary.
