@@ -35,6 +35,16 @@ func (c *HTTPClient) options() (transport.AuthOptions, error) {
 	return options, nil
 }
 
+// BeisenIDField is the custom field that holds the Beisen ID on every form of
+// this account. Each account names its custom fields itself.
+func (c *HTTPClient) BeisenIDField() (string, error) {
+	options, err := c.options()
+	if err == nil && options.BeisenIDField == "" {
+		err = transport.WithClass(transport.ClassConnection, errors.New("configuration_error: 金蝶连接没有填写“北森 ID 字段”"))
+	}
+	return options.BeisenIDField, err
+}
+
 // login authenticates and keeps the session cookies for later calls. The
 // caller must have its turn.
 func (c *HTTPClient) login(ctx context.Context) error {

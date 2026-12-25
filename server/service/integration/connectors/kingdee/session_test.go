@@ -259,3 +259,15 @@ func TestWaitingCallStopsWhenCanceled(t *testing.T) {
 		})
 	}
 }
+
+func TestBeisenIDFieldIsRequired(t *testing.T) {
+	f := newFakeKingdee(t)
+	field, err := f.client(`{"beisenIdField":"F_ABC_BeisenId"}`).BeisenIDField()
+	require.NoError(t, err)
+	require.Equal(t, "F_ABC_BeisenId", field)
+	_, err = f.client("").BeisenIDField()
+	require.EqualError(t, err, "configuration_error: 金蝶连接没有填写“北森 ID 字段”")
+	require.Equal(t, transport.ClassConnection, transport.ClassOf(err))
+	_, err = f.client(`{"beisenIdField":"x"}`).BeisenIDField()
+	require.Equal(t, transport.ClassConnection, transport.ClassOf(err))
+}

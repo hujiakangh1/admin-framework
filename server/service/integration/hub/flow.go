@@ -36,9 +36,6 @@ type Step struct {
 // PollFunc reads changes from the source and hands them to p.Emit.
 type PollFunc func(ctx context.Context, p *PollRun) error
 
-// Flows lists every flow of this deployment.
-func Flows() []Flow { return nil }
-
 func validateFlows(flows []Flow) error {
 	names := map[string]bool{}
 	for _, flow := range flows {

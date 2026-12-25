@@ -49,8 +49,7 @@ func (f *queueFixture) set(bizKey string, values map[string]any) {
 }
 
 func TestValidateFlows(t *testing.T) {
-	require.NoError(t, validateFlows(Flows()))
-	require.Empty(t, Flows())
+	require.NoError(t, validateFlows(nil))
 	poll := func(context.Context, *PollRun) error { return nil }
 	good := twoSteps("a")
 	good.Poll, good.Interval = poll, 10*time.Minute

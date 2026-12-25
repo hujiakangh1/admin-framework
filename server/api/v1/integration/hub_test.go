@@ -280,3 +280,35 @@ func TestHubHidesDatabaseErrors(t *testing.T) {
 	require.Equal(t, []any{7, "保存失败"}, []any{reply.Code, reply.Msg})
 	require.Equal(t, "保存失败", a.call(http.MethodPost, "/flow/run", `{"flow":"f"}`).Msg)
 }
+
+func TestApproveHubFlow(t *testing.T) {
+	a := newHubAPI(t, hubTestFlows()...)
+	require.Zero(t, a.call("PUT", "/flow", `{"flow":"f","enabled":true,"intervalMinutes":30,"wasEnabled":false}`).Code)
+	later := time.Now().UTC().Add(time.Hour)
+	require.NoError(t, a.db.Model(&integrationModel.HubFlow{}).Where("flow = ?", "f").Updates(map[string]any{"pending_removals": 9, "next_poll_at": later}).Error)
+
+	var overview struct {
+		Flows []struct{ PendingRemovals int }
+	}
+	a.call("GET", "/flowList", "").decode(t, &overview)
+	require.Equal(t, 9, overview.Flows[0].PendingRemovals)
+
+	for body, message := range map[string]string{
+		`{"flow":"f"}`:              "流程参数格式错误",
+		`{"flow":"f","count":0}`:    "流程参数格式错误",
+		`{"flow":"f","count":7}`:    "流程参数错误：待确认数量已变成 9，请刷新后重新核对",
+		`{"flow":"nope","count":9}`: "流程参数错误：流程“nope”不存在",
+	} {
+		reply := a.call("POST", "/flow/approve", body)
+		require.NotZero(t, reply.Code, body)
+		require.Equal(t, message, reply.Msg, body)
+	}
+	reply := a.call("POST", "/flow/approve", `{"flow":"f","count":9}`)
+	require.Zero(t, reply.Code, reply.Msg)
+	require.Equal(t, "已确认，1 分钟内开始处理", reply.Msg)
+	var row integrationModel.HubFlow
+	require.NoError(t, a.db.Where("flow = ?", "f").First(&row).Error)
+	require.Equal(t, 9, row.ApprovedRemovals)
+	require.EqualValues(t, scheduleOperatorID, row.ApprovedBy)
+	require.True(t, row.NextPollAt.Before(later))
+}
