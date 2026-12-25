@@ -142,7 +142,12 @@ export function retryNote(
 }
 
 // The runner starts a task over when its step no longer exists.
+// Waiting for something else to happen first, which may never happen.
+export const isWaiting = (task: HubTask) =>
+  task.status === 'retrying' && !!task.waitingSince
+
 export function retryHint({ task, steps }: HubTaskDetail) {
+  if (isWaiting(task)) return '每 10 分钟自动再看一次。确定不会再同步时才忽略'
   if (steps.length === 0) return '流程已不存在，只能忽略'
   if (task.step && !steps.some((step) => step.name === task.step)) {
     return `步骤“${task.step}”已不存在，“重试”会从第一步重做，可能再次修改已有单据`

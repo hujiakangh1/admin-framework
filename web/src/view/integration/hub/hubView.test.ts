@@ -7,6 +7,7 @@ import {
   hubResultLabel,
   hubStatusOptions,
   hubStatusTag,
+  isWaiting,
   operatorName,
   retryNote,
   retryHint,
@@ -225,6 +226,19 @@ describe('results of an action', () => {
       '步骤“gone”已不存在，“重试”会从第一步重做，可能再次修改已有单据'
     )
     expect(retryHint(detail({ steps: [] }))).toBe('流程已不存在，只能忽略')
+  })
+
+  it('lets a waiting task only be ignored', () => {
+    const waiting = task({
+      status: 'retrying',
+      waitingSince: '2026-01-01T00:00:00Z'
+    })
+    expect(isWaiting(waiting)).toBe(true)
+    expect(isWaiting(task({ status: 'retrying' }))).toBe(false)
+    expect(isWaiting(task())).toBe(false)
+    expect(retryHint(detail({ task: waiting }))).toBe(
+      '每 10 分钟自动再看一次。确定不会再同步时才忽略'
+    )
   })
 
   it('names unreadable source data', () => {
