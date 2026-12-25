@@ -16,6 +16,7 @@ import {
 describe('integration labels', () => {
   it('translates known values', () => {
     expect(systemLabel('kingdee')).toBe('金蝶云星空')
+    expect(systemLabel('feishu')).toBe('飞书')
     expect(syncTypeLabel('warehouse_kingdee_to_lingxing')).toBe(
       '仓库（金蝶 → 领星）'
     )
