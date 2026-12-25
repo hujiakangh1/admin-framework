@@ -18,7 +18,7 @@
 <script setup lang="ts">
   import { Marked } from 'marked'
   import { markedHighlight } from 'marked-highlight'
-  import hljs from 'highlight.js'
+  import hljs from '@/utils/highlight'
   import { ElMessage } from 'element-plus'
   import { onMounted, ref, watchEffect } from 'vue'
   import { useAppStore } from '@/pinia'

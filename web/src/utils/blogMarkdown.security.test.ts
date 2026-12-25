@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { renderBlogMarkdown, sanitizeBlogHref, safeBlogImage } from './blogMarkdown'
+import { renderBlogMarkdown } from './blogMarkdown'
+import { safeBlogImage, sanitizeBlogHref } from './blogSafeUrl'
 
 describe('Blog Markdown transport and image security regressions', () => {
   it('removes obfuscated protocols and keeps malformed HTML inert', () => {

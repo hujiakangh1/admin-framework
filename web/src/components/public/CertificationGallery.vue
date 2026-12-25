@@ -3,7 +3,7 @@
   import type { PublicCertification } from '@/types/blog'
   import { publicCertifications } from '@/utils/certifications'
   import { getUrl } from '@/utils/image'
-  import { safeBlogImage } from '@/utils/blogMarkdown'
+  import { safeBlogImage } from '@/utils/blogSafeUrl'
   import CertificationCard from './CertificationCard.vue'
   const props = defineProps<{
     items: readonly Readonly<PublicCertification>[]
