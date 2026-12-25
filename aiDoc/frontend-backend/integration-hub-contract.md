@@ -24,6 +24,7 @@
 
 - **`flows[]`**：流程行加 `title`、`polls`（`false` 表示由来源推送）、`steps`（步骤代码和名称）、`counts`（各状态的任务数，没有任务的状态为 0）、`alerts`。
 - **`flows[].pendingRemovals`**：等待确认的停用和缺失数量，0 表示没有。大于 0 时，最近一次拉取的数据都没有处理。
+- **`flows[].pendingItems`**：其中的前 20 个 `{ bizKey, state }`，`state` 为 `inactive`（来源已停用）或 `missing`（来源查不到）；没有时为空数组。
 - **`count`**：必须等于当前的 `pendingRemovals`，否则拒绝，防止确认了没有看到的数量。
 - **`intervals`**：可选频率 `[5, 10, 30, 60, 1440]`，单位分钟。
 - **`usage`**：今天（北京时间）默认金蝶连接的调用次数 `{ calls, limit, warning }`；没有默认连接时为 `null`。

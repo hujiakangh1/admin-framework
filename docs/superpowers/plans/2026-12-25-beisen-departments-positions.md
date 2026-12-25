@@ -112,7 +112,7 @@ func TestWaitDoesNotCountAsFailure(t *testing.T) {
 }
 func TestWaitLogsANewReason(t *testing.T)   // 原因 A、A、B → 2 条日志；WaitingSince 不变
 func TestWaitEnds(t *testing.T)             // 等待后成功 → Status success，WaitingSince 为空，错误清空
-func TestWaitAfterFailuresKeepsAttempts(t *testing.T) // 先失败 2 次再等待再失败 → Attempts 3
+func TestWaitForgetsEarlierFailures(t *testing.T) // 先失败 2 次再等待再失败 → Attempts 1，WaitingSince 不变
 func TestWaitingTaskRestartsOnNewData(t *testing.T)   // 等待中 Enqueue 新内容 → pending、第一步、WaitingSince 为空
 func TestOverviewWarnsAboutLongWaits(t *testing.T)    // 等待 23 小时没有提醒；25 小时有 "1 个任务等待超过 24 小时"；流程关闭时没有
 ```
@@ -126,8 +126,8 @@ Expected: `undefined: Wait`
 
 - [ ] **Step 3: 实现**
 
-- `failureKind` 增加 `failureWait`，`classify` 用 `errors.As` 识别。`Runner.fail` 对它不加次数，状态用 `retrying`，`nextRunAt` = 现在 + `waitDelay`（10 分钟）。
-- `finish` 在错误码为 `waiting` 时保留或写入 `waiting_since`，其他结果一律清空；`advance`、`restartUpdates` 也清空。
+- `failureKind` 增加 `failureWait`，`classify` 用 `errors.As` 识别。`Runner.fail` 对它把次数清零，状态用 `retrying`，`nextRunAt` = 现在 + `waitDelay`（10 分钟）。
+- `finish` 在错误码为 `waiting` 时写入 `waiting_since`；失败、暂停或中断时保留，成功和转人工时清空；`advance`、`restartUpdates` 也清空。
 - 上次错误码是 `waiting` 且原因相同时，`finish` 不写日志。
 
 - [ ] **Step 4: 运行，确认通过，再运行整个包**
@@ -165,12 +165,12 @@ func (p *PollRun) Known() ([]string, error)
 func (p *PollRun) EmitSnapshot(items []SnapshotItem) error
 // Beisen 每次返回新的客户端：滚动查询不能和别的流程交错。
 func (p *PollRun) Beisen() (*beisen.HTTPClient, error)
-// ApproveRemovals 放行下一次快照中不超过 count 个停用和缺失。
+// ApproveRemovals 放行下一次快照中当前待确认的这些对象；count 必须等于待确认数量。
 func ApproveRemovals(db *gorm.DB, flows []Flow, name string, count int, operatorID uint, now time.Time) error
 ```
 
 - 表 `hub_source_items`：`HubModel`、`key_hash`（唯一，`HubKeyHash(flow, bizKey)`）、`flow`（索引）、`biz_key`、`state`、`missing_since`。不存姓名和内容。
-- `hub_flows` 新增：`pending_removals`（`pendingRemovals`）、`approved_removals`（不输出）、`approved_until`（不输出）、`approved_by`（不输出）。
+- `hub_flows` 新增：`pending_removals`（`pendingRemovals`）、`pending_items`（待确认的业务键和状态，接口输出前 20 个 `pendingItems`）、`approved_until`（不输出）、`approved_by`（不输出）。
 - 提醒代码 `AlertRemovalsPending = "removals_pending"`，文字 `有 7 个停用或缺失等待确认，这批数据还没有处理`。
 
 - [ ] **Step 1: 写测试**
@@ -183,7 +183,7 @@ func TestSnapshotRemovalLimit(t *testing.T)
 // 100, 3 → 处理；100, 5 → 处理；100, 6 → 等待；10, 3 → 处理；10, 4 → 等待；首次快照全部停用 → 处理（没有可比的基数）
 // inactive 和 missing 合计；已经是 inactive、missing 的不重复计算
 func TestPendingSnapshotChangesNothing(t *testing.T)  // 等待时：同批的新增也不产生任务，清单不变，PendingRemovals 正确，LastPollStatus success，有提醒
-func TestApprovalAllowsOneSnapshot(t *testing.T)      // 等待 7 → 确认 7 → 下次 7 个放行，三列清零；再来 7 个 → 重新等待
+func TestApprovalAllowsOneSnapshot(t *testing.T)      // 等待 7 → 确认 7 → 下次 7 个放行，待确认和有效期清空；再来 7 个 → 重新等待
 func TestApprovalDoesNotCoverMore(t *testing.T)       // 确认 7，下次 9 → 等待，PendingRemovals 9，确认作废
 func TestApprovalExpires(t *testing.T)                // 确认后 61 分钟才拉取 → 等待
 func TestApprovalMustMatchThePage(t *testing.T)       // 待确认 9，提交 7 → ErrInvalidFlow；流程关闭 → 拒绝；待确认 0 → 拒绝
@@ -204,7 +204,7 @@ Expected: `undefined: SnapshotItem`
 
 - 任务版本固定为 1。先用一次查询取出流程全部 `key_hash → payload_hash`，只对内容不同的调用 `put`，避免每次锁住上千行。
 - 判断、入队、更新清单、更新 `hub_flows` 在同一个事务里，沿用 `Enqueue` 的重试。先锁 `hub_flows` 行，和 `ApproveRemovals` 互斥。
-- 判断：`removals > 3 && removals*100 > active*5`；有未过期的确认且 `removals <= approved_removals` 时放行。每次成功的快照都清空确认。
+- 判断：`removals > 3 && removals*100 > active*5`；有未过期的确认，并且每个对象和状态都在 `pending_items` 中时放行。上次缺失、这次停用的也计入。开关流程会清空确认和待确认；流程已关闭时快照不保存。每次成功的快照都清空确认。
 - `ApproveRemovals` 同时把 `next_poll_at` 设为现在。
 
 - [ ] **Step 4: 运行，确认通过；有 MySQL 时再用 `HUB_TEST_MYSQL_DSN` 跑一遍（只能连空的测试库）**
