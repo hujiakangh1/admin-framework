@@ -16,7 +16,8 @@ import (
 	"gorm.io/gorm"
 )
 
-const defaultProfileID = "default"
+// DefaultProfileID is the mapping profile in use; there is only one so far.
+const DefaultProfileID = "default"
 
 var (
 	// ErrRuntimeNotConfigured means a system has no active default connection.
@@ -99,7 +100,7 @@ func NewDefaultRuntime(db *gorm.DB) (*KingdeeLingxingRuntime, error) {
 	if db == nil {
 		return nil, errors.New("database is required")
 	}
-	codec, err := newRuntimeCodec()
+	codec, err := NewRuntimeCodec()
 	if err != nil {
 		return nil, err
 	}
@@ -112,11 +113,12 @@ func NewDefaultRuntime(db *gorm.DB) (*KingdeeLingxingRuntime, error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		return kingdee.NewHTTPClient(kd, nil, kdCredentials), lingxing.NewHTTPClient(lx, nil, lxCredentials), nil
+		return kingdee.NewHTTPClient(kd, CountingHTTPClient(db, kd.ID), kdCredentials), lingxing.NewHTTPClient(lx, nil, lxCredentials), nil
 	}), nil
 }
 
-func newRuntimeCodec() (*SecretCodec, error) {
+// NewRuntimeCodec reads the deployment key from the environment.
+func NewRuntimeCodec() (*SecretCodec, error) {
 	key := os.Getenv("INTEGRATION_SECRET_KEY")
 	if key == "" {
 		return nil, errors.New("INTEGRATION_SECRET_KEY is required for integration configuration")
@@ -130,7 +132,7 @@ func newRuntimeCodec() (*SecretCodec, error) {
 
 // NewRuntimeConfigService keeps the key out of the readable system configuration.
 func NewRuntimeConfigService(db *gorm.DB) (*KingdeeLingxingConfigService, error) {
-	codec, err := newRuntimeCodec()
+	codec, err := NewRuntimeCodec()
 	if err != nil {
 		return nil, err
 	}
@@ -159,11 +161,11 @@ func (r *KingdeeLingxingRuntime) Run(ctx context.Context, input ManualSyncInput)
 	now := time.Now()
 	switch input.SyncType {
 	case integrationModel.SyncTypeSalesOrderLingxingToKingdee:
-		return NewKingdeeLingxingSalesOrderService(r.db, mapping, state, lxClient, kdClient).RunSalesOrderSync(ctx, SalesOrderSyncOptions{TriggerType: input.TriggerType, ProfileID: defaultProfileID, StartTime: input.StartTime, EndTime: input.EndTime, Now: now})
+		return NewKingdeeLingxingSalesOrderService(r.db, mapping, state, lxClient, kdClient).RunSalesOrderSync(ctx, SalesOrderSyncOptions{TriggerType: input.TriggerType, ProfileID: DefaultProfileID, StartTime: input.StartTime, EndTime: input.EndTime, Now: now})
 	case integrationModel.SyncTypeWarehouseKingdeeToLingxing:
-		return NewKingdeeLingxingWarehouseService(r.db, mapping, state, kdClient, lxClient).RunWarehouseSync(ctx, WarehouseSyncOptions{TriggerType: input.TriggerType, ProfileID: defaultProfileID, FullSync: input.FullSync, Now: now})
+		return NewKingdeeLingxingWarehouseService(r.db, mapping, state, kdClient, lxClient).RunWarehouseSync(ctx, WarehouseSyncOptions{TriggerType: input.TriggerType, ProfileID: DefaultProfileID, FullSync: input.FullSync, Now: now})
 	default:
-		return NewKingdeeLingxingMaterialService(r.db, mapping, state, kdClient, lxClient).RunMaterialSync(ctx, MaterialSyncOptions{TriggerType: input.TriggerType, ProfileID: defaultProfileID, FullSync: input.FullSync, Now: now})
+		return NewKingdeeLingxingMaterialService(r.db, mapping, state, kdClient, lxClient).RunMaterialSync(ctx, MaterialSyncOptions{TriggerType: input.TriggerType, ProfileID: DefaultProfileID, FullSync: input.FullSync, Now: now})
 	}
 }
 

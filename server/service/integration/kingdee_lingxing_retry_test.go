@@ -34,7 +34,7 @@ func newRetryRuntime(t *testing.T, warehouses []kingdee.Warehouse) (*KingdeeLing
 	migrateIntegrationModels(t, db)
 	seedDefaultConfig(t, db, integrationModel.SystemTypeKingdee, true)
 	seedDefaultConfig(t, db, integrationModel.SystemTypeLingxing, true)
-	_, err := NewKingdeeLingxingMappingService(db).SaveMapping(integrationReq.SaveMappingReq{MappingType: integrationModel.MappingTypeOrganization, SourceSystem: integrationModel.SystemTypeKingdee, SourceCode: "KD-ORG", TargetSystem: integrationModel.SystemTypeLingxing, TargetCode: "LX-ORG", ProfileID: defaultProfileID, IsActive: true})
+	_, err := NewKingdeeLingxingMappingService(db).SaveMapping(integrationReq.SaveMappingReq{MappingType: integrationModel.MappingTypeOrganization, SourceSystem: integrationModel.SystemTypeKingdee, SourceCode: "KD-ORG", TargetSystem: integrationModel.SystemTypeLingxing, TargetCode: "LX-ORG", ProfileID: DefaultProfileID, IsActive: true})
 	require.NoError(t, err)
 	runtime := NewKingdeeLingxingRuntime(db, staticFactory(&fakeKingdeeWarehouseClient{warehouses: warehouses}, &fakeLingxingWarehouseClient{}))
 	return runtime, NewKingdeeLingxingStateService(db), db
@@ -42,7 +42,7 @@ func newRetryRuntime(t *testing.T, warehouses []kingdee.Warehouse) (*KingdeeLing
 
 func seedFailedWarehouseRecord(t *testing.T, state *KingdeeLingxingStateService, runID, code, status string) integrationModel.KingdeeLingxingRecord {
 	t.Helper()
-	record, _, err := state.GetOrCreateRecord(GetOrCreateRecordInput{RunID: runID, ProfileID: defaultProfileID, SyncType: integrationModel.SyncTypeWarehouseKingdeeToLingxing, SourceSystem: integrationModel.SystemTypeKingdee, SourceBizNo: code, TargetSystem: integrationModel.SystemTypeLingxing, TargetBizType: integrationModel.TargetBizTypeWarehouse})
+	record, _, err := state.GetOrCreateRecord(GetOrCreateRecordInput{RunID: runID, ProfileID: DefaultProfileID, SyncType: integrationModel.SyncTypeWarehouseKingdeeToLingxing, SourceSystem: integrationModel.SystemTypeKingdee, SourceBizNo: code, TargetSystem: integrationModel.SystemTypeLingxing, TargetBizType: integrationModel.TargetBizTypeWarehouse})
 	require.NoError(t, err)
 	if status == integrationModel.SyncStatusFailed {
 		// Back-off places the next attempt in the future.

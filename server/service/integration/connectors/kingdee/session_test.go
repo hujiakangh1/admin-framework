@@ -201,3 +201,61 @@ func TestLoginCountIncludesReLogins(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 2, c.LoginCount())
 }
+
+// A caller waiting for its turn has sent nothing, so even a write is safe to
+// try again.
+func TestWaitingCallStopsWhenCanceled(t *testing.T) {
+	for name, tc := range map[string]struct {
+		context func() (context.Context, context.CancelFunc)
+		text    string
+	}{
+		"canceled": {func() (context.Context, context.CancelFunc) {
+			ctx, cancel := context.WithCancel(context.Background())
+			time.AfterFunc(50*time.Millisecond, cancel)
+			return ctx, cancel
+		}, "request_canceled: kingdee test canceled"},
+		"timed out": {func() (context.Context, context.CancelFunc) {
+			return context.WithTimeout(context.Background(), 50*time.Millisecond)
+		}, "network_timeout: kingdee test timed out"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFakeKingdee(t)
+			started, release := make(chan struct{}), make(chan struct{})
+			f.count("ExecuteBillQuery")
+			f.count("Save")
+			f.handlers["ExecuteBillQuery"] = func(*http.Request, map[string]any) string {
+				close(started)
+				<-release
+				return `[]`
+			}
+			f.handlers["Save"] = saved(savedReply)
+			c := f.client("")
+			first := make(chan error, 1)
+			go func() {
+				_, err := c.invoke(context.Background(), queryService, "kingdee test", map[string]any{})
+				first <- err
+			}()
+			<-started
+
+			ctx, cancel := tc.context()
+			defer cancel()
+			second := make(chan error, 1)
+			go func() {
+				_, err := c.invoke(ctx, "Save", "kingdee test", map[string]any{})
+				second <- err
+			}()
+			var err error
+			select {
+			case err = <-second:
+			case <-time.After(time.Second):
+				t.Error("the waiting call did not stop")
+			}
+			require.Equal(t, 1, c.LoginCount())
+			close(release)
+			require.NoError(t, <-first)
+			require.EqualError(t, err, tc.text)
+			require.Equal(t, transport.ClassTransient, transport.ClassOf(err))
+			require.Zero(t, f.count("Save").Load())
+		})
+	}
+}

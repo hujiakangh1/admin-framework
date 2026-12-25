@@ -28,6 +28,17 @@ type AuthOptions struct {
 	TaxRate              *float64 `json:"taxRate,omitempty"`
 	UseOrgNumber         string   `json:"useOrgNumber,omitempty"`
 	InitialLookbackHours int      `json:"initialLookbackHours,omitempty"`
+	DailyCallLimit       int      `json:"dailyCallLimit,omitempty"`
+}
+
+const defaultDailyCallLimit = 100000
+
+// EffectiveDailyCallLimit is the daily request count to warn about.
+func (o AuthOptions) EffectiveDailyCallLimit() int {
+	if o.DailyCallLimit == 0 {
+		return defaultDailyCallLimit
+	}
+	return o.DailyCallLimit
 }
 
 // EffectiveTaxRate is the configured sales-order line tax rate, 0 when unset.
@@ -39,7 +50,7 @@ func (o AuthOptions) EffectiveTaxRate() float64 {
 }
 
 var optionFields = map[string]map[string]bool{
-	"kingdee":  {"authMode": true, "lcid": true, "externalOrderNoField": true, "salesOrderBillType": true, "salerNumber": true, "saleDeptNumber": true, "taxRate": true, "useOrgNumber": true},
+	"kingdee":  {"authMode": true, "lcid": true, "externalOrderNoField": true, "salesOrderBillType": true, "salerNumber": true, "saleDeptNumber": true, "taxRate": true, "useOrgNumber": true, "dailyCallLimit": true},
 	"lingxing": {"initialLookbackHours": true},
 }
 
@@ -101,6 +112,9 @@ func ParseOptions(systemType, raw string) (AuthOptions, error) {
 	}
 	if options.TaxRate != nil && (*options.TaxRate < 0 || *options.TaxRate > 100) {
 		return options, errors.New("taxRate must be between 0 and 100")
+	}
+	if options.DailyCallLimit < 0 {
+		return options, errors.New("dailyCallLimit must not be negative")
 	}
 	if options.InitialLookbackHours < 0 || options.InitialLookbackHours > 720 {
 		return options, errors.New("initialLookbackHours must be between 1 and 720")
