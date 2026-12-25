@@ -266,10 +266,18 @@ func probePositions(ctx context.Context, source hrSource, employees []beisen.Emp
 	if err != nil {
 		return nil, err
 	}
+	closed := 0
 	for _, position := range positions {
 		delete(missing, position.OID)
+		if !position.Active {
+			closed++
+		}
 	}
-	return []string{fmt.Sprintf("用到 %d 个职位，查不到 %d 个", len(oids), len(missing))}, nil
+	return []string{
+		fmt.Sprintf("用到 %d 个职位，查不到 %d 个", len(oids), len(missing)),
+		// Close to all of them means that the status is read wrongly.
+		fmt.Sprintf("用到的职位中，北森标为停用的 %d 个", closed),
+	}, nil
 }
 
 func probeTransfers(ctx context.Context, source hrSource, current []beisen.Employee, now time.Time) ([]string, error) {
