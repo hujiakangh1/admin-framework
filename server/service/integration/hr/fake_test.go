@@ -181,7 +181,7 @@ func (f *fakeKingdee) save(form string, model map[string]any, fields []string) s
 		if rec["FDEPTID"] != id {
 			continue
 		}
-		if f.refuseAudited && rec["FDocumentStatus"] == audited {
+		if rec["FForbidStatus"] == forbidden || f.refuseAudited && rec["FDocumentStatus"] == audited {
 			return refused
 		}
 		f.writes = append(f.writes, "Update "+id+" "+strings.Join(fields, ","))

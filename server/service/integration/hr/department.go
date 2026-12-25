@@ -151,6 +151,8 @@ func (s departmentSync) save(ctx context.Context, x *hub.Exec) error {
 	return change(ctx, client, fields, *item, values)
 }
 
+// create refuses when Kingdee seems to have the department already: a second one
+// is hard to remove once it is used.
 func (s departmentSync) create(ctx context.Context, x *hub.Exec, client *kingdee.HTTPClient, fields FormFields, d Department, org, parentNumber string) error {
 	number := cmp.Or(d.Code, "BS"+departmentKey(d.OID))
 	same, err := Load(ctx, client, fields, equals(fields.NumberField, number)+" AND "+equals(fields.OrgField, org))
@@ -159,6 +161,15 @@ func (s departmentSync) create(ctx context.Context, x *hub.Exec, client *kingdee
 	}
 	if len(same) > 0 {
 		return hub.Manual("target_exists", fmt.Sprintf("金蝶组织 %s 已有编码为 %s 的部门（内码 %s），但没有写这个北森 ID；请先运行 hr-check --compare 对照", org, number, same[0].ID))
+	}
+	sameName, err := Load(ctx, client, fields, equals(fields.NameField, d.Name)+" AND "+equals(fields.OrgField, org))
+	if err != nil {
+		return err
+	}
+	for _, item := range sameName {
+		if item.SourceID == "" && !item.Disabled && item.ParentNumber == parentNumber {
+			return hub.Manual("target_exists", fmt.Sprintf("金蝶组织 %s 的同一上级下已有同名部门（编码 %s，内码 %s），但没有写北森 ID；请先运行 hr-check --compare 对照", org, item.Number, item.ID))
+		}
 	}
 	model := map[string]any{}
 	maps.Copy(model, fields.CreateDefaults)

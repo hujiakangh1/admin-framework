@@ -241,6 +241,21 @@ func TestExistingDepartmentWithoutSourceID(t *testing.T) {
 	require.Empty(t, f.kingdee.takeWrites())
 }
 
+// Kingdee's own number differs, so only place and name show that a new
+// department would be a second one.
+func TestExistingDepartmentWithAnotherNumber(t *testing.T) {
+	f := newDepartments(t, dept(11, 1, "D1"), dept(12, 11, "D2"), dept(13, 1, "D3"))
+	f.kingdee.add("7", "BM01", "部门D1", "", "100", "11")
+	f.kingdee.add("8", "BM02", "部门D2", "BM01", "100", "")
+	f.kingdee.add("9", "BM03", "部门D3", "BM01", "100", "") // under another parent
+	f.kingdee.add("10", "BM04", "部门D3", "", "200", "")    // in another organization
+	f.kingdee.add("11", "BM05", "部门D3", "", "100", "")["FForbidStatus"] = forbidden
+	f.kingdee.add("12", "BM06", "部门D3", "", "100", "99") // another Beisen department
+	f.round()
+	require.Contains(t, f.requireTask(12, manual, "target_exists").LastErrorMessage, "BM02")
+	f.requireTask(13, success, "")
+}
+
 func TestRepeatedSourceID(t *testing.T) {
 	f := newDepartments(t, dept(11, 1, "D1"))
 	f.kingdee.add("7", "D1", "部门D1", "", "100", "11")
