@@ -23,6 +23,9 @@ export interface HubFlow {
   lastPollAt: string | null
   lastPollStatus: string
   lastPollMessage: string
+  // Objects switched off or gone in the source, too many to go on without a
+  // confirmation.
+  pendingRemovals: number
   // False when the source pushes instead of being polled.
   polls: boolean
   steps: HubStep[]

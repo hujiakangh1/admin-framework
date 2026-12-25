@@ -66,6 +66,9 @@ export const usageText = (usage: HubOverview['usage']) =>
     ? `今日金蝶调用 ${usage.calls.toLocaleString('en-US')} / ${usage.limit.toLocaleString('en-US')}`
     : ''
 
+export const approvalText = (flow: HubFlow) =>
+  `“${flow.title}”有 ${flow.pendingRemovals} 个停用或缺失。确认后会在金蝶停用北森已停用的资料；北森查不到的不会停用，会转人工处理。`
+
 type StepStatus = 'success' | 'process' | 'error' | 'wait'
 
 export function stepStates(

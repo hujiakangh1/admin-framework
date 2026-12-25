@@ -31,6 +31,8 @@ export interface ConnectionForm {
   saleDeptNumber: string
   taxRate?: number
   useOrgNumber: string
+  // Custom Kingdee field that holds the Beisen ID on every form.
+  beisenIdField: string
   // Kingdee calls per day to warn about.
   dailyCallLimit?: number
   // Lingxing first-pull window when no cursor exists.
@@ -73,6 +75,7 @@ export const emptyForm = (systemType: SystemType): ConnectionForm => ({
   saleDeptNumber: '',
   taxRate: undefined,
   useOrgNumber: '',
+  beisenIdField: '',
   dailyCallLimit: undefined,
   initialLookbackHours: undefined,
   rootOrgId: '',
@@ -92,6 +95,7 @@ type StoredOptions = Pick<
   | 'saleDeptNumber'
   | 'taxRate'
   | 'useOrgNumber'
+  | 'beisenIdField'
   | 'dailyCallLimit'
   | 'initialLookbackHours'
   | 'rootOrgId'
@@ -120,6 +124,7 @@ function parseOptions(raw: string): StoredOptions {
     saleDeptNumber: text(parsed.saleDeptNumber),
     taxRate: num(parsed.taxRate),
     useOrgNumber: text(parsed.useOrgNumber),
+    beisenIdField: text(parsed.beisenIdField),
     dailyCallLimit: num(parsed.dailyCallLimit),
     initialLookbackHours: num(parsed.initialLookbackHours),
     rootOrgId: String(num(parsed.rootOrgId) ?? ''),
@@ -186,6 +191,10 @@ function validateOptions(form: ConnectionForm): string | null {
     if (field && !fieldKeyPattern.test(field)) {
       return '领星单号字段标识须以 F 开头，只含字母、数字、下划线'
     }
+    const idField = form.beisenIdField.trim()
+    if (idField && !fieldKeyPattern.test(idField)) {
+      return '北森 ID 字段标识须以 F 开头，只含字母、数字、下划线'
+    }
     if (form.taxRate != null && (form.taxRate < 0 || form.taxRate > 100)) {
       return '税率须在 0 到 100 之间'
     }
@@ -237,7 +246,8 @@ export function toPayload(form: ConnectionForm): SaveConfigPayload {
       externalOrderNoField: form.externalOrderNoField,
       salesOrderBillType: form.salesOrderBillType,
       salerNumber: form.salerNumber,
-      saleDeptNumber: form.saleDeptNumber
+      saleDeptNumber: form.saleDeptNumber,
+      beisenIdField: form.beisenIdField
     }
     for (const [key, value] of Object.entries(texts)) {
       if (value.trim()) options[key] = value.trim()

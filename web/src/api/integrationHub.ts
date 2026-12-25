@@ -26,6 +26,14 @@ export const runHubFlow = (flow: string) =>
     data: { flow }
   })
 
+// count is the number the operator has seen.
+export const approveHubFlow = (flow: string, count: number) =>
+  request<ApiResponse>({
+    url: `${base}/flow/approve`,
+    method: 'post',
+    data: { flow, count }
+  })
+
 export const getHubTasks = (params: HubTaskParams) =>
   request<ApiResponse<PageResult<HubTask>>>({
     url: `${base}/taskList`,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { HubFlow, HubTask, HubTaskDetail } from '@/types/integrationHub'
 import {
+  approvalText,
   hubErrorLabel,
   hubResultLabel,
   hubStatusOptions,
@@ -49,6 +50,7 @@ const flow = (over: Partial<HubFlow> = {}): HubFlow => ({
   lastPollAt: null,
   lastPollStatus: '',
   lastPollMessage: '',
+  pendingRemovals: 0,
   polls: true,
   steps,
   counts: {},
@@ -81,7 +83,7 @@ describe('hub labels', () => {
   })
 
   it('translates log results', () => {
-    const codes = 
+    const codes =
       'success retry manual waiting held released restart operator later'
     expect(codes.split(' ').map(hubResultLabel)).toEqual([
       '成功',
@@ -226,5 +228,15 @@ describe('results of an action', () => {
       'E1：任务不是待人工状态',
       '任务 #9：任务不存在'
     ])
+  })
+})
+
+describe('held removals', () => {
+  it('says what a confirmation does', () => {
+    expect(
+      approvalText(flow({ title: '北森部门同步', pendingRemovals: 7 }))
+    ).toBe(
+      '“北森部门同步”有 7 个停用或缺失。确认后会在金蝶停用北森已停用的资料；北森查不到的不会停用，会转人工处理。'
+    )
   })
 })
