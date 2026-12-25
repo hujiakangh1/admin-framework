@@ -40,9 +40,9 @@
               ><component :is="noticeIcon"
             /></el-icon>
             <div class="notice-text">
-              <p class="notice-title">{{ notice.title }}</p>
-              <p v-if="notice.detail" class="notice-detail">
-                {{ notice.detail }}
+              <p class="notice-title">{{ noticeTitle }}</p>
+              <p v-if="notice.detailKey" class="notice-detail">
+                {{ t(notice.detailKey) }}
               </p>
             </div>
           </div>
@@ -57,6 +57,8 @@
             hide-required-asterisk
             class="login-form"
             @submit.prevent="submitForm"
+            @keydown="syncCapsLock"
+            @keyup="syncCapsLock"
           >
             <el-form-item :label="t('login.username')" prop="username">
               <el-input
@@ -66,6 +68,7 @@
                 prefix-icon="User"
                 autocomplete="username"
                 name="username"
+                @input="loginForm?.clearValidate('username')"
               />
             </el-form-item>
 
@@ -79,9 +82,7 @@
                 prefix-icon="Lock"
                 autocomplete="current-password"
                 name="password"
-                @keydown="syncCapsLock"
-                @keyup="syncCapsLock"
-                @blur="capsLockOn = false"
+                @input="loginForm?.clearValidate('password')"
               />
               <p v-if="capsLockOn" class="field-hint is-warning" role="status">
                 <el-icon><WarningFilled /></el-icon>
@@ -90,7 +91,7 @@
             </el-form-item>
 
             <el-form-item
-              v-if="loginFormData.openCaptcha"
+              v-if="captchaVisible"
               :label="t('login.captcha')"
               prop="captcha"
             >
@@ -105,6 +106,7 @@
                   inputmode="numeric"
                   name="captcha"
                   class="captcha-input"
+                  @input="loginForm?.clearValidate('captcha')"
                 />
                 <button
                   type="button"
@@ -129,7 +131,11 @@
               <div class="field-hint captcha-meta">
                 <span>
                   {{
-                    t('login.captchaValidity', { minutes: CAPTCHA_TTL_MINUTES })
+                    captchaState === 'ready'
+                      ? t('login.captchaValidity', {
+                          minutes: CAPTCHA_TTL_MINUTES
+                        })
+                      : ''
                   }}
                 </span>
                 <button
@@ -188,7 +194,15 @@
 <script setup lang="ts">
   import { captcha } from '@/api/user'
   import { checkDB } from '@/api/initdb'
-  import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+  import {
+    computed,
+    nextTick,
+    onBeforeUnmount,
+    onMounted,
+    reactive,
+    ref,
+    watch
+  } from 'vue'
   import { ElMessage } from 'element-plus'
   import type { FormInstance, FormRules, InputInstance } from 'element-plus'
   import {
@@ -223,10 +237,13 @@
     openCaptcha: boolean
   }
 
+  // 保存文案键而不是译文，切换语言后已显示的提示会一起更新。
   interface Notice {
     type: NoticeType
-    title: string
-    detail?: string
+    titleKey?: string
+    /** 服务端原文，仅用于没有对应文案键的失败 */
+    title?: string
+    detailKey?: string
   }
 
   type FormValidator = (
@@ -235,7 +252,7 @@
     _callback: (_error?: Error) => void
   ) => void
 
-  const { t } = useI18n()
+  const { t, locale } = useI18n()
   const router = useRouter()
   const userStore = useUserStore()
 
@@ -244,6 +261,7 @@
   const notice = ref<Notice | null>(null)
   const picPath = ref('')
   const captchaState = ref<CaptchaState>('loading')
+  const captchaVisible = ref(false)
   const captchaRequiredLength = ref(6)
   const currentYear = new Date().getFullYear()
 
@@ -271,6 +289,11 @@
     if (notice.value?.type === 'warning') return WarningFilled
     return InfoFilled
   })
+
+  const noticeTitle = computed(
+    () =>
+      notice.value?.title || t(notice.value?.titleKey ?? 'login.loginFailed')
+  )
 
   const checkUsername: FormValidator = (_rule, value, callback) => {
     if (!value) {
@@ -316,10 +339,11 @@
     callback()
   }
 
+  // 只在提交时校验：失焦时弹出的报错会顶开下方内容，让正在进行的点击落空。
   const rules: FormRules<LoginFormData> = {
-    username: [{ validator: checkUsername, trigger: 'blur' }],
-    password: [{ validator: checkPassword, trigger: 'blur' }],
-    captcha: [{ validator: checkCaptcha, trigger: 'blur' }]
+    username: [{ validator: checkUsername, trigger: 'submit' }],
+    password: [{ validator: checkPassword, trigger: 'submit' }],
+    captcha: [{ validator: checkCaptcha, trigger: 'submit' }]
   }
 
   let captchaTimer: ReturnType<typeof setTimeout> | null = null
@@ -330,7 +354,7 @@
     }
   }
 
-  const loadCaptcha = async () => {
+  const requestCaptcha = async () => {
     clearCaptchaTimer()
     captchaState.value = 'loading'
     try {
@@ -343,6 +367,7 @@
       loginFormData.captchaId = res.data?.captchaId || ''
       loginFormData.openCaptcha = Boolean(res.data?.openCaptcha)
       loginFormData.captcha = ''
+      captchaVisible.value = loginFormData.openCaptcha
       captchaState.value = 'ready'
       if (loginFormData.openCaptcha) {
         captchaTimer = setTimeout(loadCaptcha, CAPTCHA_REFRESH_MS)
@@ -350,7 +375,17 @@
     } catch (error) {
       console.error('captcha error:', error)
       captchaState.value = 'failed'
+      // 此时还不知道是否需要验证码，先露出入口供用户重试。
+      captchaVisible.value = true
     }
+  }
+
+  let captchaRequest: Promise<void> | null = null
+  const loadCaptcha = () => {
+    captchaRequest ??= requestCaptcha().finally(() => {
+      captchaRequest = null
+    })
+    return captchaRequest
   }
 
   const syncCapsLock = (event: Event | KeyboardEvent) => {
@@ -359,41 +394,61 @@
     }
   }
 
-  const describeFailure = (outcome: LoginOutcome): Notice => {
-    if (outcome.reason === 'network') {
-      return { type: 'error', title: t('login.networkError') }
-    }
-    if (outcome.reason === 'timeout') {
-      return { type: 'error', title: t('login.timeoutError') }
-    }
-    const message = outcome.message || t('login.loginFailed')
-    // 账号被禁用属于锁定类状态，用琥珀色提示，与凭证错误区分。
-    const type: NoticeType = message.includes('禁止') ? 'warning' : 'error'
-    return { type, title: message }
+  const failureNotices: Partial<Record<string, Notice>> = {
+    captcha_invalid: { type: 'error', titleKey: 'login.invalidCaptcha' },
+    invalid_credentials: {
+      type: 'error',
+      titleKey: 'login.invalidUsernameOrPassword'
+    },
+    // 账号被停用属于锁定类状态，用琥珀色提示，与凭证错误区分。
+    user_disabled: { type: 'warning', titleKey: 'login.userDisabled' },
+    network: { type: 'error', titleKey: 'login.networkError' },
+    timeout: { type: 'error', titleKey: 'login.timeoutError' },
+    entry: { type: 'error', titleKey: 'login.entryFailed' },
+    'no-home': { type: 'warning', titleKey: 'login.noHomePage' }
   }
 
+  const describeFailure = (outcome: LoginOutcome): Notice => ({
+    ...(failureNotices[outcome.rejection ?? outcome.reason ?? ''] ?? {
+      type: 'error',
+      title: outcome.message
+    })
+  })
+
   const focusAfterFailure = (outcome: LoginOutcome) => {
-    const message = outcome.message || ''
-    if (loginFormData.openCaptcha && message.includes('验证码')) {
+    if (outcome.rejection === 'captcha_invalid') {
       captchaInput.value?.focus()
-      return
-    }
-    if (outcome.reason === 'rejected' && message.includes('密码')) {
+    } else if (outcome.rejection === 'invalid_credentials') {
       loginFormData.password = ''
       passwordInput.value?.focus()
     }
   }
 
-  const submitForm = async () => {
-    if (loading.value) return false
-
-    const valid = await loginForm.value?.validate().catch(() => false)
-    if (!valid) {
-      notice.value = null
-      return false
+  // 验证码未就绪时不能提交：服务端只会回“验证码错误”，用户却看不到输入框。
+  const ensureCaptcha = async () => {
+    if (captchaState.value === 'ready') return true
+    loading.value = true
+    try {
+      await loadCaptcha()
+    } finally {
+      loading.value = false
     }
+    await nextTick()
+    captchaInput.value?.focus()
+    return (captchaState.value as CaptchaState) === 'ready'
+  }
+
+  const submitForm = async () => {
+    if (loading.value) return
 
     notice.value = null
+    if (!(await ensureCaptcha())) {
+      notice.value = { type: 'error', titleKey: 'login.captchaUnavailable' }
+      return
+    }
+    const valid = await loginForm.value?.validate().catch(() => false)
+    if (!valid) return
+
     loading.value = true
     let outcome: LoginOutcome
     try {
@@ -401,24 +456,20 @@
     } finally {
       loading.value = false
     }
-
-    if (outcome.ok) {
-      return true
-    }
+    if (outcome.ok) return
 
     const captchaWasOpen = loginFormData.openCaptcha
     const failure = describeFailure(outcome)
     await loadCaptcha()
     if (!captchaWasOpen && loginFormData.openCaptcha) {
-      failure.detail = t('login.captchaRequiredNotice')
+      failure.detailKey = 'login.captchaRequiredNotice'
     }
     notice.value = failure
     focusAfterFailure(outcome)
-    return false
   }
 
   const showForgotPassword = () => {
-    notice.value = { type: 'info', title: t('login.forgotPwdTip') }
+    notice.value = { type: 'info', titleKey: 'login.forgotPwdTip' }
   }
 
   const checkInit = async () => {
@@ -436,8 +487,13 @@
     }
   }
 
-  onMounted(() => {
+  // 字段报错保存的是译文，切换语言后清掉，下次提交按新语言显示。
+  watch(locale, () => loginForm.value?.clearValidate())
+
+  onMounted(async () => {
     loadCaptcha()
+    // 等输入框挂好焦点监听后再聚焦，否则不显示聚焦外圈。
+    await nextTick()
     if (loginFormData.username) {
       passwordInput.value?.focus()
     } else {
@@ -490,10 +546,13 @@
     --lg-brand-ink-3: #94a3b8;
     --lg-brand-line: rgba(148, 163, 184, 0.18);
 
-    display: flex;
+    /* #app 不滚动，矮窗口下由登录页自己滚动；网格行随内容增高，品牌区背景不断开 */
+    display: grid;
+    grid-template-columns: 58% minmax(0, 1fr);
     width: 100%;
-    min-height: 100vh;
-    min-height: 100dvh;
+    height: 100vh;
+    height: 100dvh;
+    overflow-y: auto;
     background: var(--lg-canvas);
     color: var(--lg-ink);
     font-family:
@@ -551,7 +610,6 @@
   /* ---------- 左侧品牌区 ---------- */
   .brand-panel {
     position: relative;
-    flex: 0 0 58%;
     display: flex;
     flex-direction: column;
     padding: 40px 56px;
@@ -652,7 +710,6 @@
   /* ---------- 右侧认证区 ---------- */
   .auth-panel {
     position: relative;
-    flex: 1 1 auto;
     min-width: 0;
     display: flex;
     flex-direction: column;
@@ -1043,8 +1100,11 @@
   }
 
   @media (max-width: 1279px) {
+    .login-page {
+      grid-template-columns: 52% minmax(0, 1fr);
+    }
+
     .brand-panel {
-      flex-basis: 52%;
       padding: 36px 40px;
     }
 
@@ -1056,11 +1116,11 @@
   /* 窄屏：品牌区收为顶部紧凑栏，登录卡片单列居中 */
   @media (max-width: 1023px) {
     .login-page {
-      flex-direction: column;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto 1fr;
     }
 
     .brand-panel {
-      flex: 0 0 auto;
       padding: 14px 20px;
     }
 
