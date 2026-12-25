@@ -6,6 +6,7 @@ import (
 
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	commonRes "github.com/flipped-aurora/gin-vue-admin/server/model/common/response"
+	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
 	integrationReq "github.com/flipped-aurora/gin-vue-admin/server/model/integration/request"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/hub"
 	"github.com/flipped-aurora/gin-vue-admin/server/utils"
@@ -83,6 +84,7 @@ func (a *HubApi) UpdateHubFlow(c *gin.Context) {
 	if !hubReady(c) {
 		return
 	}
+	var row integrationModel.HubFlow
 	row, err := hub.UpdateFlow(global.GVA_DB, hubFlows(), hub.FlowSettings{
 		Flow:            req.Flow,
 		Enabled:         *req.Enabled,
