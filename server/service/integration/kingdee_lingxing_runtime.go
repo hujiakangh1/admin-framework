@@ -99,7 +99,7 @@ func NewDefaultRuntime(db *gorm.DB) (*KingdeeLingxingRuntime, error) {
 	if db == nil {
 		return nil, errors.New("database is required")
 	}
-	codec, err := newRuntimeCodec()
+	codec, err := NewRuntimeCodec()
 	if err != nil {
 		return nil, err
 	}
@@ -116,7 +116,8 @@ func NewDefaultRuntime(db *gorm.DB) (*KingdeeLingxingRuntime, error) {
 	}), nil
 }
 
-func newRuntimeCodec() (*SecretCodec, error) {
+// NewRuntimeCodec reads the deployment key from the environment.
+func NewRuntimeCodec() (*SecretCodec, error) {
 	key := os.Getenv("INTEGRATION_SECRET_KEY")
 	if key == "" {
 		return nil, errors.New("INTEGRATION_SECRET_KEY is required for integration configuration")
@@ -130,7 +131,7 @@ func newRuntimeCodec() (*SecretCodec, error) {
 
 // NewRuntimeConfigService keeps the key out of the readable system configuration.
 func NewRuntimeConfigService(db *gorm.DB) (*KingdeeLingxingConfigService, error) {
-	codec, err := newRuntimeCodec()
+	codec, err := NewRuntimeCodec()
 	if err != nil {
 		return nil, err
 	}

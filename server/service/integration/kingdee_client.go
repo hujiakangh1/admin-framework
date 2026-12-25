@@ -33,7 +33,7 @@ func NewKingdeeClient(db *gorm.DB, configID uint) (*kingdee.HTTPClient, integrat
 	case config.SystemType != integrationModel.SystemTypeKingdee:
 		return nil, none, fmt.Errorf("%w: connection %d is not a kingdee connection", ErrInvalidSyncRequest, configID)
 	}
-	codec, err := newRuntimeCodec()
+	codec, err := NewRuntimeCodec()
 	if err != nil {
 		return nil, none, err
 	}
