@@ -2,8 +2,10 @@ package hr
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -11,6 +13,7 @@ import (
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/beisen"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/kingdee"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/hub"
 )
 
@@ -45,8 +48,8 @@ func parsePositionKey(key string) (p Position, err error) {
 }
 
 // poll lists the positions in use today. One that nobody holds any more stays
-// as it is until Beisen closes the position or its department: it may just be
-// vacant.
+// as it is, because it may just be vacant, until Beisen closes the position or
+// its department. It comes back when Beisen opens both again.
 func (s positionSync) poll(ctx context.Context, p *hub.PollRun) error {
 	client, err := p.Beisen()
 	if err != nil {
@@ -65,14 +68,19 @@ func (s positionSync) poll(ctx context.Context, p *hub.PollRun) error {
 	if err != nil {
 		return err
 	}
+	closed, err := p.Known(hub.SourceInactive)
+	if err != nil {
+		return err
+	}
 	positions := UsedPositions(organizations, employees, s.fields.CompanyTypes)
 	used := map[string]bool{}
 	var oids []string
+	held := len(positions)
 	for _, position := range positions {
 		used[position.key()] = true
 		oids = append(oids, position.PositionOID)
 	}
-	for _, key := range known {
+	for _, key := range slices.Concat(known, closed) {
 		if used[key] {
 			continue
 		}
@@ -87,13 +95,19 @@ func (s positionSync) poll(ctx context.Context, p *hub.PollRun) error {
 	if err != nil {
 		return err
 	}
+	if held > 0 && len(details) == 0 {
+		return transport.WithClass(transport.ClassTransient, errors.New("incomplete_response: 北森没有返回任何职位资料"))
+	}
 	byOID := make(map[string]beisen.Position, len(details))
 	for _, detail := range details {
 		byOID[detail.OID] = detail
 	}
-	closedDepartments := map[int64]bool{}
+	departments := map[int64]hub.SourceState{} // none when Beisen does not list it
 	for _, d := range Departments(organizations, s.fields.CompanyTypes) {
-		closedDepartments[d.OID] = !d.Active
+		departments[d.OID] = hub.SourceInactive
+		if d.Active {
+			departments[d.OID] = hub.SourceActive
+		}
 	}
 	var items []hub.SnapshotItem
 	for _, position := range positions {
@@ -104,8 +118,10 @@ func (s positionSync) poll(ctx context.Context, p *hub.PollRun) error {
 		case position.Active && !found:
 			position.Problem = Missing
 		case position.Active:
-		case found && !detail.Active || closedDepartments[position.DepartmentOID]:
+		case found && !detail.Active || departments[position.DepartmentOID] == hub.SourceInactive:
 			state = hub.SourceInactive
+		case found && departments[position.DepartmentOID] == hub.SourceActive && slices.Contains(closed, position.key()):
+			position.Active = true
 		default:
 			continue
 		}
@@ -135,7 +151,7 @@ func (s positionSync) save(ctx context.Context, x *hub.Exec) error {
 	}
 	switch {
 	case p.Problem == Missing:
-		return hub.Manual("source_missing", "有员工使用这个职位，但北森查不到它"+note)
+		return hub.Manual("source_missing", "有员工使用这个职位，但北森查不到它；如果已没有人使用，可以忽略"+note)
 	case p.Name == "":
 		return hub.Manual("source_invalid", "北森职位没有名称"+note)
 	}

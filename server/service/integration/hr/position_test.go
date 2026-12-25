@@ -2,6 +2,7 @@ package hr
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -169,6 +170,70 @@ func TestPositionInAClosedDepartment(t *testing.T) {
 	f.round()
 	f.requireTaskOf("11:P1", success, "")
 	require.Equal(t, forbidden, f.kingdee.position("11:P1")["FForbidStatus"])
+}
+
+// A vacant position follows its last state in Beisen, not the one it was
+// closed in.
+func TestPositionReopenedWhileVacant(t *testing.T) {
+	for name, switchTo := range map[string]func(f *fixture, open bool){
+		"position":   func(f *fixture, open bool) { f.positions[0].Active = open },
+		"department": func(f *fixture, open bool) { f.organization(11).Active = open },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newPositions(t, person(501, 11, "P1"), person(502, 12, "P2"))
+			f.round()
+			f.employees = f.employees[1:]
+			assignment := assigned(f.kingdee.position("11:P1")["FNumber"], "100", "A")
+			f.kingdee.change(func() { f.kingdee.forms["BD_NEWSTAFF"] = []record{assignment} })
+			f.kingdee.takeWrites()
+			switchTo(f, false)
+			f.round()
+			f.requireTaskOf("11:P1", retrying, "waiting")
+			switchTo(f, true)
+			f.kingdee.change(func() { assignment["FForbidStatus"] = forbidden })
+			f.round()
+			f.requireTaskOf("11:P1", success, "")
+			require.Empty(t, f.kingdee.takeWrites(), "reopened before it was disabled")
+
+			switchTo(f, false)
+			f.round()
+			f.round() // still closed
+			require.Len(t, f.kingdee.takeWrites(), 1)
+			require.Equal(t, forbidden, f.kingdee.position("11:P1")["FForbidStatus"])
+			switchTo(f, true) // with the same name, so only the last step enables it
+			f.round()
+			require.Len(t, f.kingdee.takeWrites(), 1)
+			require.Equal(t, "A", f.kingdee.position("11:P1")["FForbidStatus"])
+		})
+	}
+}
+
+func TestClosedDepartmentIsDeleted(t *testing.T) {
+	f := newPositions(t, person(501, 11, "P1"), person(502, 12, "P2"))
+	f.round()
+	f.employees = f.employees[1:]
+	f.organization(11).Active = false
+	f.round()
+	require.Equal(t, forbidden, f.kingdee.position("11:P1")["FForbidStatus"])
+	f.kingdee.takeWrites()
+	f.organizations = slices.Delete(f.organizations, 1, 2)
+	f.round()
+	f.requireTaskOf("11:P1", success, "")
+	require.Empty(t, f.kingdee.takeWrites())
+}
+
+func TestNoPositionDetailsCreatesNoTasks(t *testing.T) {
+	f := newPositions(t, person(501, 11, "P1"))
+	f.positions = nil
+	require.Equal(t, 1, f.runner.Tick(time.Now()))
+	f.runner.Wait()
+	var flow integrationModel.HubFlow
+	require.NoError(t, f.db.Where("flow = ?", positionFlow).First(&flow).Error)
+	require.Equal(t, integrationModel.HubPollFailed, flow.LastPollStatus)
+	require.Contains(t, flow.LastPollMessage, "职位")
+	var tasks int64
+	require.NoError(t, f.db.Model(&integrationModel.HubTask{}).Count(&tasks).Error)
+	require.Zero(t, tasks)
 }
 
 func TestExistingPositionWithoutSourceID(t *testing.T) {
