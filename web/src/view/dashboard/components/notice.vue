@@ -1,57 +1,85 @@
 <template>
-  <ul class="m-0 list-none p-0">
-    <li
-      v-for="(item, index) in notices"
-      :key="index"
-      class="flex gap-3 py-3 first:pt-0 last:pb-0 [&:not(:last-child)]:border-0 [&:not(:last-child)]:border-b [&:not(:last-child)]:border-solid [&:not(:last-child)]:border-[var(--gva-line)]"
-    >
-      <span class="mt-1.5 h-2 w-2 shrink-0 rounded-full" :class="item.dotClass" />
-      <div class="min-w-0 flex-1">
-        <div class="flex items-center justify-between gap-2 text-xs">
-          <span class="font-medium" :class="item.textClass">{{ item.typeTitle }}</span>
-          <span class="shrink-0 text-[var(--gva-muted)]">{{ item.time }}</span>
-        </div>
-        <p class="m-0 mt-1 text-sm leading-relaxed text-[var(--gva-ink)]">
-          {{ item.title }}
-        </p>
-      </div>
+  <p v-if="message" class="m-0 text-sm text-[var(--gva-muted)]">{{ message }}</p>
+  <ul v-else class="m-0 list-none p-0">
+    <li v-for="item in items" :key="item.id">
+      <button type="button" class="gva-notice" @click="open(item)">
+        <span class="min-w-0 flex-1 truncate text-sm">{{ item.title }}</span>
+        <time class="shrink-0 text-xs text-[var(--gva-muted)]" :datetime="item.date">
+          {{ item.date }}
+        </time>
+      </button>
     </li>
   </ul>
+  <el-dialog
+    v-model="visible"
+    :title="current?.title"
+    width="min(720px, 92vw)"
+    append-to-body
+    destroy-on-close
+  >
+    <rich-view v-if="current?.content" :model-value="current.content" />
+    <p v-else class="m-0 text-sm text-[var(--gva-muted)]">这条公告没有正文。</p>
+  </el-dialog>
 </template>
 
 <script setup lang="ts">
+  import { computed, defineAsyncComponent, onMounted, ref } from 'vue'
+  import { getInfoList } from '@/plugin/announcement/api/info'
+  import { readNotices, type Notice, type NoticeResult } from './notices'
 
-  const notices = [
-    {
-      typeTitle: '通知',
-      time: '今天',
-      title: '欢迎使用管理后台，祝你工作顺利！',
-      dotClass: 'bg-cyan-500',
-      textClass: 'text-cyan-700 dark:text-cyan-300'
-    },
-    {
-      typeTitle: '更新',
-      time: '2天前',
-      title: '系统已更新至最新版本，修复了已知问题并优化了性能。',
-      dotClass: 'bg-emerald-500',
-      textClass: 'text-emerald-700 dark:text-emerald-300'
-    },
-    {
-      typeTitle: '安全',
-      time: '3天前',
-      title: '请定期更新系统以获取最新安全补丁和功能增强。',
-      dotClass: 'bg-amber-500',
-      textClass: 'text-amber-700 dark:text-amber-300'
-    },
-    {
-      typeTitle: '提示',
-      time: '5天前',
-      title: '建议定期备份数据库，确保数据安全可靠。',
-      dotClass: 'bg-violet-500',
-      textClass: 'text-violet-700 dark:text-violet-300'
-    }
-  ]
+  // 富文本组件较大，打开公告时才加载
+  const RichView = defineAsyncComponent(
+    () => import('@/components/richtext/rich-view.vue')
+  )
+
+  const PAGE_SIZE = 4
+  const result = ref<NoticeResult>()
+  const items = computed(() => result.value?.items ?? [])
+  const message = computed(() => {
+    if (!result.value) return '正在读取公告…'
+    if (result.value.state === 'denied') return '当前角色没有查看公告的权限。'
+    if (result.value.state === 'failed') return '公告读取失败，请稍后刷新。'
+    return items.value.length ? '' : '暂无公告。'
+  })
+
+  const visible = ref(false)
+  const current = ref<Notice>()
+  const open = (item: Notice) => {
+    current.value = item
+    visible.value = true
+  }
+
+  onMounted(async () => {
+    result.value = await readNotices(() =>
+      getInfoList(
+        { page: 1, pageSize: PAGE_SIZE },
+        { donNotShowLoading: true, quietError: true }
+      )
+    )
+  })
 </script>
 
-<style scoped lang="scss"></style>
-
+<style scoped lang="scss">
+  .gva-notice {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    width: 100%;
+    padding: 9px 10px;
+    text-align: left;
+    cursor: pointer;
+    color: var(--gva-ink);
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    transition: background-color 0.15s ease;
+    &:hover,
+    &:focus-visible {
+      background: var(--gva-hover);
+      outline: none;
+    }
+    &:focus-visible {
+      box-shadow: 0 0 0 2px var(--el-color-primary-light-7);
+    }
+  }
+</style>
