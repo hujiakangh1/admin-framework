@@ -30,6 +30,12 @@ func ClearTable(db *gorm.DB) error {
 		Interval:     "168h",
 	})
 
+	ClearTableDetail = append(ClearTableDetail, common.ClearDB{
+		TableName:    "hub_task_logs",
+		CompareField: "created_at",
+		Interval:     "4320h",
+	})
+
 	if db == nil {
 		return errors.New("db Cannot be empty")
 	}
