@@ -130,10 +130,15 @@ func Post(ctx context.Context, client *http.Client, baseURL, endpoint, contentTy
 }
 
 // Login posts an authentication request and also returns the session cookies.
+// A refused login is a connection problem, not a problem of one document.
 func Login(ctx context.Context, client *http.Client, baseURL, endpoint, contentType string, body io.Reader) (Response, error) {
 	resp, err := Do(ctx, client, Request{Method: http.MethodPost, BaseURL: baseURL, Endpoint: endpoint, ContentType: contentType, Body: body, Operation: "authentication"})
 	if err != nil {
-		return Response{}, authWording(err)
+		err = authWording(err)
+		if ClassOf(err) == ClassRejected {
+			err = WithClass(ClassConnection, err)
+		}
+		return Response{}, err
 	}
 	return resp, nil
 }

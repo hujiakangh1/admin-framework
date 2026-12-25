@@ -107,3 +107,13 @@ func TestClassOfWrappedError(t *testing.T) {
 	require.Equal(t, Class(""), ClassOf(nil))
 	require.NoError(t, WithClass(ClassUnknown, nil))
 }
+
+func TestLoginRefusalIsConnectionError(t *testing.T) {
+	for _, status := range []int{http.StatusBadRequest, http.StatusMethodNotAllowed} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(status) }))
+		_, err := Login(context.Background(), server.Client(), server.URL, "x", "application/json", strings.NewReader("{}"))
+		server.Close()
+		require.EqualError(t, err, fmt.Sprintf("remote_error: authentication endpoint returned HTTP %d", status))
+		require.Equal(t, ClassConnection, ClassOf(err))
+	}
+}
