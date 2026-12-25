@@ -1,0 +1,12 @@
+{
+  "form": "SAL_SaleOrder",
+  "keyField": "FID",
+  "numberField": "FBillNo",
+  "externalField": "F_ABC_LxOrderNo",
+  "entryKeyField": "FSaleOrderEntry_FEntryID",
+  "updateField": "FNote",
+  "updateValue": "smoke updated",
+  "model": {
+    "FBillTypeID": { "FNUMBER": "XSDD01_SYS" }
+  }
+}
