@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
 	"github.com/stretchr/testify/require"
 )
 
@@ -40,7 +41,7 @@ func TestQueryAllDefaultPageFitsKingdeeLimit(t *testing.T) {
 		limits = append(limits, queryData(body)["Limit"].(float64))
 		return `[]`
 	}
-	_, err := f.client("").queryAll(context.Background(), billQuery{FormID: "BD_STOCK", FieldKeys: "FNumber"}, "kingdee test")
+	_, err := f.client("").queryAll(context.Background(), BillQuery{FormID: "BD_STOCK", FieldKeys: "FNumber"}, "kingdee test")
 	require.NoError(t, err)
 	require.Equal(t, []float64{1000}, limits)
 }
@@ -49,7 +50,7 @@ func TestQueryAllReturnsEveryRowWhenServerCapsPages(t *testing.T) {
 	f := newFakeKingdee(t)
 	var starts []int
 	f.handlers["ExecuteBillQuery"] = cappedQuery(1200, 500, &starts)
-	got, err := f.client("").queryAll(context.Background(), billQuery{FormID: "BD_STOCK", FieldKeys: "FNumber"}, "kingdee test")
+	got, err := f.client("").queryAll(context.Background(), BillQuery{FormID: "BD_STOCK", FieldKeys: "FNumber"}, "kingdee test")
 	require.NoError(t, err)
 	requireNumberedRows(t, got, 1200)
 	require.Equal(t, []int{0, 500, 1000, 1200}, starts)
@@ -59,7 +60,7 @@ func TestQueryAllStopsAfterExactlyFullPages(t *testing.T) {
 	f := newFakeKingdee(t)
 	var starts []int
 	f.handlers["ExecuteBillQuery"] = cappedQuery(4, 1000, &starts)
-	got, err := f.client("").queryAll(context.Background(), billQuery{FormID: "BD_STOCK", FieldKeys: "FNumber", Limit: 2}, "kingdee test")
+	got, err := f.client("").queryAll(context.Background(), BillQuery{FormID: "BD_STOCK", FieldKeys: "FNumber", Limit: 2}, "kingdee test")
 	require.NoError(t, err)
 	requireNumberedRows(t, got, 4)
 	require.Equal(t, []int{0, 2, 4}, starts)
@@ -71,7 +72,7 @@ func TestQueryAllParsesErrorArray(t *testing.T) {
 	f.handlers["ExecuteBillQuery"] = func(r *http.Request, body map[string]any) string {
 		return `[[{"Result":{"ResponseStatus":{"IsSuccess":false,"MsgCode":0,"Errors":[{"FieldName":"FX","Message":"` + long + `"}]}}}]]`
 	}
-	_, err := f.client("").queryAll(context.Background(), billQuery{FormID: "BD_STOCK", FieldKeys: "FNumber"}, "kingdee warehouse query")
+	_, err := f.client("").queryAll(context.Background(), BillQuery{FormID: "BD_STOCK", FieldKeys: "FNumber"}, "kingdee warehouse query")
 	require.Error(t, err)
 	prefix := "remote_error: kingdee warehouse query failed: "
 	require.True(t, strings.HasPrefix(err.Error(), prefix), err.Error())
@@ -81,4 +82,21 @@ func TestQueryAllParsesErrorArray(t *testing.T) {
 
 func TestQuoteEscapes(t *testing.T) {
 	require.Equal(t, "'A''B'", quote("A'B"))
+}
+
+func TestQueryRequiresOrder(t *testing.T) {
+	f := newFakeKingdee(t)
+	_, err := f.client("").Query(context.Background(), BillQuery{FormID: "BD_STOCK", FieldKeys: "FNumber"})
+	require.Equal(t, transport.ClassRejected, transport.ClassOf(err))
+	require.Zero(t, f.logins.Load())
+}
+
+func TestQueryReturnsEveryPage(t *testing.T) {
+	f := newFakeKingdee(t)
+	var starts []int
+	f.handlers["ExecuteBillQuery"] = cappedQuery(5, 2, &starts)
+	got, err := f.client("").Query(context.Background(), BillQuery{FormID: "BD_STOCK", FieldKeys: "FNumber", OrderString: "FNumber ASC"})
+	require.NoError(t, err)
+	requireNumberedRows(t, got, 5)
+	require.Equal(t, "4", CellString(got[4], 0))
 }
