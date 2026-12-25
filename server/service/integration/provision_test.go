@@ -2,6 +2,8 @@ package integration
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"testing"
 
 	gormadapter "github.com/casbin/gorm-adapter/v3"
@@ -74,4 +76,35 @@ func TestIntegrationAPIsIncludeSchedule(t *testing.T) {
 		}
 	}
 	require.Empty(t, want)
+}
+
+// A deployment from before the hub gets its access and menu, and other roles
+// keep what they had.
+func TestUpgradeAddsHubAccess(t *testing.T) {
+	const hubPrefix = "/integration/hub/"
+	db := newProvisionDB(t)
+	require.NoError(t, db.Create(&system.SysAuthority{AuthorityId: 888, AuthorityName: "super"}).Error)
+	require.NoError(t, db.Create(&gormadapter.CasbinRule{Ptype: "p", V0: "100", V1: integrationRoute + "/configList", V2: "GET"}).Error)
+	allAPIs, allMenus := IntegrationAPIs, IntegrationMenus
+	t.Cleanup(func() { IntegrationAPIs, IntegrationMenus = allAPIs, allMenus })
+	IntegrationAPIs = slices.DeleteFunc(slices.Clone(allAPIs), func(api system.SysApi) bool { return strings.HasPrefix(api.Path, hubPrefix) })
+	IntegrationMenus = slices.DeleteFunc(slices.Clone(allMenus), func(menu system.SysBaseMenu) bool { return menu.Name == "integrationHub" })
+	provisioner := NewProvisioner(db, 888)
+	provisioner.SetPolicyReloader(func() error { return nil })
+	require.NoError(t, provisioner.Apply(context.Background()))
+	IntegrationAPIs, IntegrationMenus = allAPIs, allMenus
+	require.NoError(t, provisioner.Apply(context.Background()))
+
+	var apis, rules, others int64
+	require.NoError(t, db.Model(&system.SysApi{}).Where("path LIKE ?", hubPrefix+"%").Count(&apis).Error)
+	require.NoError(t, db.Model(&gormadapter.CasbinRule{}).Where("v0 = ? AND v1 LIKE ?", "888", hubPrefix+"%").Count(&rules).Error)
+	require.NoError(t, db.Model(&gormadapter.CasbinRule{}).Where("v0 = ?", "100").Count(&others).Error)
+	require.Equal(t, []int64{6, 6, 1}, []int64{apis, rules, others})
+	var parent, menu system.SysBaseMenu
+	require.NoError(t, db.Where("name = ?", "integration").First(&parent).Error)
+	require.NoError(t, db.Where("name = ?", "integrationHub").First(&menu).Error)
+	require.Equal(t, []any{parent.ID, "hub", "view/integration/hub/index.vue", "流程任务"}, []any{menu.ParentId, menu.Path, menu.Component, menu.Title})
+	var granted int64
+	require.NoError(t, db.Table("sys_authority_menus").Where("sys_authority_authority_id = 888 AND sys_base_menu_id = ?", menu.ID).Count(&granted).Error)
+	require.EqualValues(t, 1, granted)
 }
