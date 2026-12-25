@@ -211,3 +211,15 @@ func TestConnectionChecksTheRootOrganization(t *testing.T) {
 	require.EqualError(t, err, "configuration_error: beisen organization 900100000 does not exist")
 	require.Equal(t, transport.ClassConnection, transport.ClassOf(err))
 }
+
+func TestAllEmployeesHasNoEmploymentTypeFilter(t *testing.T) {
+	fake := newFake(t)
+	fake.reply(employeesEndpoint, page("s", true, 1, person(1)))
+	employees, err := fake.client().AllEmployees(context.Background(), today)
+	require.NoError(t, err)
+	require.Len(t, employees, 1)
+	body := fake.bodies[employeesEndpoint][0]
+	require.Contains(t, body, "employType")
+	require.Nil(t, body["employType"])
+	require.Equal(t, false, body["isGetLatestRecord"])
+}

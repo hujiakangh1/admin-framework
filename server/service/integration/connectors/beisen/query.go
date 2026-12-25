@@ -94,6 +94,22 @@ func (c *HTTPClient) Employees(ctx context.Context, day time.Time, latest bool) 
 	if err != nil {
 		return nil, err
 	}
+	return c.employees(ctx, options, day, latest, options.EmployTypes)
+}
+
+// AllEmployees is Employees for day without the connection's employment types,
+// to find out which ones exist. The documents do not say whether Beisen then
+// returns every type or a default selection.
+func (c *HTTPClient) AllEmployees(ctx context.Context, day time.Time) ([]Employee, error) {
+	options, err := c.options()
+	if err != nil {
+		return nil, err
+	}
+	return c.employees(ctx, options, day, false, nil)
+}
+
+// employees sends null for nil employTypes.
+func (c *HTTPClient) employees(ctx context.Context, options transport.AuthOptions, day time.Time, latest bool, employTypes []int) ([]Employee, error) {
 	var employees []Employee
 	seen := map[int64]bool{}
 	scrollID := ""
@@ -112,7 +128,7 @@ func (c *HTTPClient) Employees(ctx context.Context, day time.Time, latest bool) 
 		}
 		body := request(employeeColumns, map[string]any{
 			"orgOId": options.RootOrgID, "includeSubOrg": true, "isWithDisable": true, "queryDate": queryDate(day),
-			"employType": options.EmployTypes, "isGetLatestRecord": latest, "withDisabled": false,
+			"employType": employTypes, "isGetLatestRecord": latest, "withDisabled": false,
 			"scrollId": scrollID, "capacity": pageSize,
 		})
 		if err := c.call(ctx, "Employee/GetEmployeeOfOrganization", "beisen employee query", body, &page); err != nil {
