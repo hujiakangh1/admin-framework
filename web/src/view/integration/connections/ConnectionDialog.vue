@@ -23,6 +23,17 @@
   const form = ref<ConnectionForm>(emptyForm(props.systemType))
   const saving = ref(false)
   const isKingdee = computed(() => form.value.systemType === 'kingdee')
+  const isBeisen = computed(() => form.value.systemType === 'beisen')
+  const urlPlaceholders: Record<SystemType, string> = {
+    kingdee: 'https://erp.example.com/K3Cloud（包含站点路径）',
+    lingxing: 'https://openapi.lingxing.com',
+    beisen: 'https://openapi.italent.cn'
+  }
+  const secretLabels: Record<SystemType, string> = {
+    kingdee: '应用密钥',
+    lingxing: 'AppSecret',
+    beisen: 'App Secret'
+  }
   const title = computed(
     () =>
       `${form.value.id ? '编辑' : '新建'}${systemLabel(form.value.systemType)}连接`
@@ -93,11 +104,7 @@
       <el-form-item label="接口地址" required>
         <el-input
           v-model="form.baseUrl"
-          :placeholder="
-            isKingdee
-              ? 'https://erp.example.com/K3Cloud（包含站点路径）'
-              : 'https://openapi.lingxing.com'
-          "
+          :placeholder="urlPlaceholders[form.systemType]"
         />
       </el-form-item>
       <template v-if="isKingdee">
@@ -122,6 +129,9 @@
           />
         </el-form-item>
       </template>
+      <el-form-item v-else-if="isBeisen" label="App Key">
+        <el-input v-model="form.appKey" placeholder="北森开放平台 App Key" />
+      </el-form-item>
       <el-form-item v-else label="AppId">
         <el-input v-model="form.appKey" placeholder="领星开放平台 AppId" />
       </el-form-item>
@@ -179,6 +189,21 @@
           </div>
         </el-form-item>
       </template>
+      <template v-else-if="isBeisen">
+        <el-divider content-position="left">同步范围</el-divider>
+        <el-form-item label="根组织 ID" required>
+          <el-input v-model="form.rootOrgId" placeholder="如 900100000" />
+          <div class="integration-hint">
+            一般是 900 加租户 ID，可在北森后台查看。
+          </div>
+        </el-form-item>
+        <el-form-item label="雇佣类型">
+          <el-input v-model="form.employTypes" placeholder="默认 0,2" />
+          <div class="integration-hint">
+            默认 0,2（内部员工、实习生）。取值以 hr-check --probe 的结果为准。
+          </div>
+        </el-form-item>
+      </template>
       <template v-else>
         <el-divider content-position="left">订单拉取</el-divider>
         <el-form-item label="首次回看小时数">
@@ -208,7 +233,7 @@
           取消保留后，需要重新填写所有已保存的凭据。
         </div>
       </el-form-item>
-      <el-form-item :label="isKingdee ? '应用密钥' : 'AppSecret'">
+      <el-form-item :label="secretLabels[form.systemType]">
         <el-input
           v-model="form.appSecret"
           type="password"

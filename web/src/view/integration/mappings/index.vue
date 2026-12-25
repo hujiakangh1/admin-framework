@@ -16,6 +16,7 @@
     systemOptions
   } from '../labels'
   import { usePagedList } from '../usePagedList'
+  import { otherSystem } from './mappingForm'
   import '../integration.scss'
 
   defineOptions({ name: 'IntegrationMappings' })
@@ -28,9 +29,6 @@
   const list = usePagedList<Mapping, MappingListParams>(getMappingList, () => ({
     ...filters
   }))
-
-  const otherSystem = (system: SystemType): SystemType =>
-    system === 'kingdee' ? 'lingxing' : 'kingdee'
 
   const blankForm = (): SaveMappingPayload => ({
     mappingType: 'customer',
