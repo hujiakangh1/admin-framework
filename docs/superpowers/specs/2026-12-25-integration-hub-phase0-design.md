@@ -1,7 +1,7 @@
 # 阶段 0 详细设计：金蝶通用方法与集成平台通用层
 
 日期：2026-12-25
-状态：待确认。确认后先写实施计划，再开发。
+状态：已确认（2026-12-25）。0A 实施计划见 `../plans/2026-12-25-kingdee-generic-documents.md`。
 上级方案：`2026-12-25-kingdee-business-integration-solution-design.md`（下称“总方案”）
 
 > 事实来源标注：
@@ -52,10 +52,10 @@ B 的延迟够用：总方案中最频繁的 L2C 状态是每 10 分钟一次。
 
 | 类别 | 含义 | 来源 | 通用层的动作 |
 |---|---|---|---|
-| `Transient` | 稍后可能成功 | 查询时的网络错误、HTTP 429 / 5xx；错误码 13 网控冲突、14 调用限制 | 退避重试 |
+| `Transient` | 稍后可能成功 | 查询时的网络错误、HTTP 429（写入时也算）/ 5xx；错误码 13 网控冲突、14 调用限制 | 退避重试 |
 | `Unknown` | **写入请求已发出，不知道是否成功** | 写入时超时、断网、取消、HTTP 5xx、返回内容无法解析；错误码 4 异常、6 数据库操作失败 | 先回查，再决定 |
 | `Rejected` | 对方明确拒绝 | 错误码 2 没有权限、7 许可错误、8 参数错误、9 字段不存在、10 未找到数据、11 验证失败、12 不可操作；`IsSuccess=false` 且为 0 或其他未知代码 | 转人工 |
-| `Connection` | 连接本身有问题，换哪张单都一样 | 登录被拒绝、缺少配置、密钥解不开、错误码 15 禁止管理员登录 | 整个流程暂停 5 分钟，任务不计失败次数 |
+| `Connection` | 连接本身有问题，换哪张单都一样 | 登录被拒绝、缺少配置、密钥解不开、地址不对（HTTP 3xx、401、403、404）、错误码 15 禁止管理员登录 | 整个流程暂停 5 分钟，任务不计失败次数 |
 
 错误码含义来自〔说明书〕第 6 节。错误码 1 是会话丢失，请求没有执行；沿用现有的“重新登录一次并重发”，再次丢失时归为 `Connection`。
 
@@ -66,10 +66,13 @@ B 的延迟够用：总方案中最频繁的 L2C 状态是每 10 分钟一次。
 新文件 `connectors/kingdee/document.go`：
 
 ```go
+// 单据默认 FID / FBillNo；基础资料的内码、编码字段各不相同，要写明，
+// 例如物料是 FMATERIALID / FNumber。
+type Form struct{ ID, KeyField, NumberField string }
 type Ref struct{ ID, Number string }
 
 // 按“外部单号字段”查单据。没有返回 nil；多于一张返回 Rejected 错误。
-func (c *HTTPClient) FindByExternalNo(ctx, form, field, value string) (*Ref, error)
+func (c *HTTPClient) FindByExternalNo(ctx, form Form, field, value string) (*Ref, error)
 
 // 新增。先按外部单号回查，已存在则直接返回，不重复建单。
 func (c *HTTPClient) Create(ctx, req CreateRequest) (ref Ref, created bool, err error)
@@ -77,9 +80,9 @@ func (c *HTTPClient) Create(ctx, req CreateRequest) (ref Ref, created bool, err 
 // 更新。必须有内码，并列明要改的字段。
 func (c *HTTPClient) Update(ctx, req UpdateRequest) (Ref, error)
 
-func (c *HTTPClient) Submit(ctx, form string, numbers []string) error
-func (c *HTTPClient) Audit(ctx, form string, numbers []string) error
-func (c *HTTPClient) UnAudit(ctx, form string, numbers []string) error
+func (c *HTTPClient) Submit(ctx, form Form, numbers []string) error
+func (c *HTTPClient) Audit(ctx, form Form, numbers []string) error
+func (c *HTTPClient) UnAudit(ctx, form Form, numbers []string) error
 
 // 把现有的分页查询公开给流程使用。
 func (c *HTTPClient) Query(ctx, q BillQuery) ([][]any, error)
@@ -102,6 +105,8 @@ func (c *HTTPClient) Query(ctx, q BillQuery) ([][]any, error)
 其他规则：
 
 - `Create` 必须提供外部单号字段和值，字段名用现有规则校验（`F` 开头的字母、数字、下划线）。没有外部单号就不能保证不重复，因此不提供“直接新增”的方法。
+- 按外部单号回查时，要逐字比对返回的值。SQL Server 的比较通常不分大小写并忽略末尾空格，直接相信查询结果可能认错单据。
+- `Update` 的内码为空或为 0 时拒绝执行，否则金蝶会当成新增；数据里也不允许带单据编号，否则编号会被一并修改〔社区文章〕。
 - 提交、审核按单据编号调用〔说明书〕。基础资料的编码在不同组织间可能重复，这时需要传创建组织，留到阶段 1 按北森的实际用法增加。
 - 提交、审核被拒绝或结果不明时，查一次单据状态；确实已到位就算成功。状态字段一般是 `FDocumentStatus`〔验证〕。
 - **不做批量保存。** 说明书指出使用 `BatchCount` 后，返回的错误行号只在每个分批内有效，无法准确对应到单据。先逐张保存，压测不够再加。
@@ -131,7 +136,7 @@ flowchart TD
 
 ### 3.6 联调命令行工具
 
-`server/cmd/kingdee-smoke`，读取已保存的默认金蝶连接，不在命令行传密码。
+`server/cmd/kingdee-smoke`，读取已保存的金蝶连接（默认连接，或用 `--connection` 指定测试账套的连接），不在命令行传密码。
 
 | 步骤 | 做什么 | 通过标准 |
 |---|---|---|
@@ -401,4 +406,5 @@ WHERE id=? AND (
 - [金蝶社区：金蝶云星空 WebAPI 接口说明书 V6.0](https://vip.kingdee.com/article/490771221039228672)
 - [金蝶社区：WebAPI 保存接口](https://vip.kingdee.com/article/112644692445323776)
 - [金蝶社区：调用保存接口修改单据分录行数据](https://vip.kingdee.com/article/285119786168737758)
+- [金蝶社区：通过 WebAPI 保存接口修改单据](https://vip.kingdee.com/article/44869)
 - [金蝶 AI 星空私有云（订阅）产品特性说明，2026-07](https://www.kingdee.com/u/cms/www/202607/13152616rs1j.pdf)
