@@ -31,11 +31,15 @@ let captcha: () => Reply | Promise<Reply>
 let loginReply: Reply
 const requests: string[] = []
 
+// Long enough for a field error, which Element Plus shows after about 100ms.
+// Only proves that something did not happen; wait for results with `shows`.
 const settle = () => new Promise((resolve) => setTimeout(resolve, 150))
 const input = (name: string) =>
   root.querySelector<HTMLInputElement>(`[name=${name}]`)
 const text = (selector: string) =>
   [...root.querySelectorAll(selector)].map((el) => el.textContent?.trim())
+const shows = (selector: string, expected: string[]) =>
+  vi.waitFor(() => expect(text(selector)).toEqual(expected), { timeout: 3000 })
 const sent = (url: string) => requests.filter((item) => item === url).length
 
 async function type(name: string, value: string) {
@@ -90,12 +94,13 @@ describe('Login page', () => {
   it('offers a retry when the first captcha does not load', async () => {
     captcha = () => 'offline'
     await open()
-    expect(text('.captcha-image')).toEqual(['加载失败，点击重试'])
+    await shows('.captcha-image', ['加载失败，点击重试'])
 
     captcha = () => captchaReply
     root.querySelector<HTMLElement>('.captcha-image')!.click()
-    await settle()
-    expect(root.querySelector('.captcha-image img')).not.toBeNull()
+    await vi.waitFor(() =>
+      expect(root.querySelector('.captcha-image img')).not.toBeNull()
+    )
   })
 
   it('does not send the login while the captcha cannot load', async () => {
@@ -103,8 +108,8 @@ describe('Login page', () => {
     await open()
     await fill()
     await submit()
+    await shows('.notice-title', ['验证码加载失败，请检查网络后重试'])
     expect(sent('/base/login')).toBe(0)
-    expect(text('.notice-title')).toEqual(['验证码加载失败，请检查网络后重试'])
   })
 
   it('waits for a slow captcha instead of logging in without it', async () => {
@@ -114,10 +119,9 @@ describe('Login page', () => {
     await fill()
     await submit()
     arrive(captchaReply)
-    await settle()
+    await shows('.el-form-item__error', ['请输入验证码'])
     expect(sent('/base/captcha')).toBe(1)
     expect(sent('/base/login')).toBe(0)
-    expect(text('.el-form-item__error')).toEqual(['请输入验证码'])
   })
 
   it('logs in without a captcha when the server does not ask for one', async () => {
@@ -130,7 +134,7 @@ describe('Login page', () => {
     expect(input('captcha')).toBeNull()
     await fill()
     await submit()
-    expect(sent('/base/login')).toBe(1)
+    await vi.waitFor(() => expect(sent('/base/login')).toBe(1))
   })
 
   it('checks the fields on submit, not when the focus leaves them', async () => {
@@ -142,7 +146,7 @@ describe('Login page', () => {
     expect(text('.el-form-item__error')).toEqual([])
 
     await submit()
-    expect(text('.el-form-item__error')).toEqual([
+    await shows('.el-form-item__error', [
       '请输入用户名',
       '请输入密码',
       '请输入验证码'
@@ -154,7 +158,7 @@ describe('Login page', () => {
     await submit()
     await type('username', 'admin')
     await settle()
-    expect(text('.el-form-item.is-error label')).toEqual(['密码', '验证码'])
+    await shows('.el-form-item.is-error label', ['密码', '验证码'])
   })
 
   it('keeps the Caps Lock hint when the focus moves on', async () => {
@@ -168,11 +172,10 @@ describe('Login page', () => {
     press(password, true)
     input('captcha')!.focus()
     await settle()
-    expect(text('.field-hint.is-warning')).toEqual(['大写锁定已开启'])
+    await shows('.field-hint.is-warning', ['大写锁定已开启'])
 
     press(input('captcha')!, false)
-    await settle()
-    expect(text('.field-hint.is-warning')).toEqual([])
+    await shows('.field-hint.is-warning', [])
   })
 
   it('shows which field has the focus when the page opens', async () => {
@@ -197,7 +200,7 @@ describe('Login page', () => {
     await open()
     await fill()
     await submit()
-    expect(text('.notice-title')).toEqual([en])
+    await shows('.notice-title', [en])
     expect(document.activeElement).toBe(input(focused))
   })
 
@@ -206,7 +209,7 @@ describe('Login page', () => {
     await open()
     await fill()
     await submit()
-    expect(text('.form-notice.is-warning .notice-title')).toEqual([
+    await shows('.form-notice.is-warning .notice-title', [
       '账号已被停用，请联系系统管理员'
     ])
   })
@@ -216,7 +219,7 @@ describe('Login page', () => {
     await open()
     await fill()
     await submit()
-    expect(text('.notice-title')).toEqual(['设置登录状态失败'])
+    await shows('.notice-title', ['设置登录状态失败'])
   })
 
   it('translates a shown message when the language changes', async () => {
@@ -225,7 +228,7 @@ describe('Login page', () => {
     await submit()
     i18n.global.locale.value = 'en'
     await settle()
-    expect(text('.notice-title')).toEqual(['Invalid username or password'])
+    await shows('.notice-title', ['Invalid username or password'])
     expect(input('username')!.value).toBe('admin')
   })
 })
