@@ -7,8 +7,11 @@
     "nameField": "FName",
     "parentField": "FParentID.FNumber",
     "orgField": "FUseOrgId.FNumber",
+    "createOrgField": "FCreateOrgId.FNumber",
     "statusField": "FForbidStatus",
-    "sourceField": ""
+    "documentStatusField": "FDocumentStatus",
+    "sourceField": "",
+    "createDefaults": {}
   },
   "employee": {
     "form": "BD_Empinfo",
@@ -16,6 +19,17 @@
     "numberField": "FNumber",
     "staffNumberField": "FStaffNumber",
     "nameField": "FName",
+    "statusField": "FForbidStatus",
+    "sourceField": ""
+  },
+  "assignment": {
+    "form": "BD_NEWSTAFF",
+    "keyField": "FSTAFFID",
+    "numberField": "FNumber",
+    "nameField": "FName",
+    "departmentField": "FDept.FNumber",
+    "positionField": "FPosition.FNumber",
+    "orgField": "FUseOrgId.FNumber",
     "statusField": "FForbidStatus",
     "sourceField": ""
   }

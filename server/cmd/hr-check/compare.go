@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/beisen"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/hr"
 )
 
 // Results in the order they are reported: what needs work comes first.
@@ -71,7 +72,7 @@ func unknownParent(id string) string { return "?" + id }
 // wording names the compared fields in notes.
 type wording struct{ number, name string }
 
-func compareEmployees(source []beisen.Employee, target []kingdeeItem) []row {
+func compareEmployees(source []beisen.Employee, target []hr.Item) []row {
 	var left, right []*entry
 	for _, e := range source {
 		left = append(left, &entry{id: strconv.FormatInt(e.UserID, 10), number: strings.TrimSpace(e.JobNumber), name: strings.TrimSpace(e.Name)})
@@ -90,7 +91,7 @@ func compareEmployees(source []beisen.Employee, target []kingdeeItem) []row {
 
 // compareDepartments leaves out companies, virtual organizations and disabled
 // departments that Kingdee does not have.
-func compareDepartments(source []beisen.Organization, target []kingdeeItem, companyTypes []string) []row {
+func compareDepartments(source []beisen.Organization, target []hr.Item, companyTypes []string) []row {
 	isCompany := func(o beisen.Organization) bool { return slices.Contains(companyTypes, o.BroadType) }
 	byID := map[int64]beisen.Organization{}
 	for _, o := range source {
@@ -293,7 +294,7 @@ const (
 )
 
 // compare reads both systems and writes the reports into dir.
-func compare(ctx context.Context, out io.Writer, source hrSource, target kingdeeSource, fields fieldMap, dir string, now time.Time) error {
+func compare(ctx context.Context, out io.Writer, source hrSource, target hr.Querier, fields hr.FieldMap, dir string, now time.Time) error {
 	if err := checkReportDir(dir, departmentReport, employeeReport, organizationReport); err != nil {
 		return publicError{err}
 	}
@@ -313,11 +314,11 @@ func compare(ctx context.Context, out io.Writer, source hrSource, target kingdee
 	if err != nil {
 		return failed("北森员工", err)
 	}
-	kingdeeDepartments, err := loadItems(ctx, target, fields.Department)
+	kingdeeDepartments, err := hr.Load(ctx, target, fields.Department, "")
 	if err != nil {
 		return failed("金蝶部门", err)
 	}
-	kingdeeEmployees, err := loadItems(ctx, target, fields.Employee)
+	kingdeeEmployees, err := hr.Load(ctx, target, fields.Employee, "")
 	if err != nil {
 		return failed("金蝶员工", err)
 	}

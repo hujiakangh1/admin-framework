@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/hr"
 	"github.com/stretchr/testify/require"
 )
 
@@ -50,7 +51,7 @@ func TestReportRefusesUnsafeFolders(t *testing.T) {
 	refuse := func(dir string) {
 		t.Helper()
 		source, target := testSource(), &fakeTarget{}
-		err := compare(context.Background(), &bytes.Buffer{}, source, target, defaultFields(t), dir, testNow)
+		err := compare(context.Background(), &bytes.Buffer{}, source, target, hr.DefaultFields(), dir, testNow)
 		var public publicError
 		require.ErrorAs(t, err, &public)
 		require.Empty(t, source.calls)

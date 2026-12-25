@@ -19,6 +19,8 @@
 
 1B-1 合并后没有新流程，金蝶和领星的现有功能不变。
 
+> **进度（2026-12-25）：** 用户决定不等结论，先按“暂定”开发部门流程，即 Task 5 的部门部分和 Task 6。岗位（`Position`、`UsedPositions` 和 JSON 的 `position`）留给 Task 7。有结论后先修正暂定值，再开启流程。
+
 ### 1B-2 动工前必须有的结论
 
 由 IT 按 `docs/integration-joint-test.md` 第 9 步和 BOS 设计器核对。下表的“暂定”来自公开资料，没有核对过。
