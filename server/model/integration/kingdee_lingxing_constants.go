@@ -47,6 +47,7 @@ const (
 	ErrorCodeNetworkError     = "network_error"
 	ErrorCodeRemoteError      = "remote_error"
 	ErrorCodeInternalError    = "internal_error"
+	ErrorCodeInterrupted      = "interrupted"
 )
 
 const (

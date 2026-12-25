@@ -27,6 +27,7 @@ describe('integration labels', () => {
     expect(triggerTypeLabel('retry')).toBe('重试')
     expect(mappingTypeLabel('currency')).toBe('币别')
     expect(errorCodeLabel('mapping_missing')).toBe('缺少映射')
+    expect(errorCodeLabel('interrupted')).toBe('处理中断')
   })
 
   it('falls back to the raw value for unknown codes', () => {
