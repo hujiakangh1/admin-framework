@@ -37,6 +37,7 @@ Manual sync, retry, run-log and record queries are wired (`kingdee_lingxing_runt
 - Kingdee warehouses are upserted into Lingxing and then written to the warehouse mapping table before the sync record is marked successful.
 - Materials are pulled from Kingdee by updated-time cursor and filtered to enabled sellable ordinary materials by the Kingdee connector boundary.
 - Kingdee materials are upserted into Lingxing product/SKU data and then written to the material mapping table before the sync record is marked successful.
+- A successful material record is reopened when Kingdee's modify time is newer than the record's `source_updated_at` (`SyncedVersion` / `ClaimRecordVersion`, 1 ms tolerance for database rounding), with a fresh retry count. Sales order and warehouse records are never reopened.
 - Sync records use profile-scoped idempotency keys and statuses to avoid duplicate target documents across repeated runs.
 - Cursors advance only when a batch has no failed records and no record that was skipped while still failed/retrying/claimed, so failed records are pulled again later.
 - Failed records store stable error codes, retry counts, next retry time, and payload summaries.
