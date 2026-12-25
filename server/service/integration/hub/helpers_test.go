@@ -41,7 +41,10 @@ func openHubDB(t *testing.T, path string) *gorm.DB {
 	if dsn := os.Getenv(mysqlVariable); dsn != "" {
 		dialector = mysql.New(mysql.Config{DSN: dsn, DefaultStringSize: 191}) // as in production
 	}
-	db, err := gorm.Open(dialector, &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
+	db, err := gorm.Open(dialector, &gorm.Config{
+		Logger:                                   logger.Default.LogMode(logger.Silent),
+		DisableForeignKeyConstraintWhenMigrating: true, // as in production
+	})
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		sqlDB, err := db.DB()

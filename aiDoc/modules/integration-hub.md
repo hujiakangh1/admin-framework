@@ -97,4 +97,4 @@ var orderFlow = hub.Flow{
 
 `go test ./service/integration/hub/` 默认用 SQLite 文件库。正式环境是 MySQL，改动队列后请再用 MySQL 跑一遍：设置环境变量 `HUB_TEST_MYSQL_DSN`，连接串要带 `parseTime=True`。
 
-**只能指向专用的空测试库**：测试会清空 `hub_*`、连接配置和映射表。
+**只能指向专用的空测试库**：测试会清空 `hub_*`、连接配置、映射表和**用户表**。
