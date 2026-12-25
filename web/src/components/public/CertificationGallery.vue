@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { computed, nextTick, ref } from 'vue'
+  import { computed, nextTick, onDeactivated, ref } from 'vue'
   import type { PublicCertification } from '@/types/blog'
   import { publicCertifications } from '@/utils/certifications'
   import { getUrl } from '@/utils/image'
@@ -24,6 +24,8 @@
   function close() {
     dialog.value?.close()
   }
+  // A kept-alive page must not come back with a stale preview.
+  onDeactivated(close)
 </script>
 <template>
   <div class="certification-grid">

@@ -2,6 +2,7 @@
   import { onMounted, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import { usePublicProfile } from '@/composables/usePublicProfile'
+  import { usePublicVisits } from '@/composables/usePublicVisits'
   import '@/style/public.scss'
   type Theme = 'light' | 'dark'
   const THEME_KEY = 'public-theme'
@@ -9,6 +10,7 @@
   const route = useRoute()
   const open = ref(false)
   const portal = ref<HTMLElement | null>(null)
+  const { visitKey } = usePublicVisits(portal)
   const theme = ref<Theme>('light')
   function initialTheme(): Theme {
     try {
@@ -33,7 +35,6 @@
     () => route.path,
     () => {
       open.value = false
-      portal.value?.scrollTo({ top: 0 })
     }
   )
   onMounted(() => {
@@ -86,7 +87,17 @@
         </button>
       </div>
     </header>
-    <main id="public-content" class="public-main"><RouterView /></main>
+    <main id="public-content" class="public-main">
+      <RouterView v-slot="{ Component }">
+        <!-- Detail pages follow the route, so they must not outlive it. -->
+        <KeepAlive
+          :exclude="['PublicArticleDetail', 'PublicCaseDetail']"
+          :max="10"
+        >
+          <component :is="Component" :key="visitKey" />
+        </KeepAlive>
+      </RouterView>
+    </main>
     <footer class="public-footer">
       <span
         >{{ profile?.brandName || '工程手记' }} ·
