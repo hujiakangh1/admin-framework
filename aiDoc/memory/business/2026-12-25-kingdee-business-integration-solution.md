@@ -11,3 +11,4 @@
 - 待确认：替换销帮帮后的承接系统、云之家或钉钉二选一，以及财务规则等，见设计第 11 节。
 - 设计：`docs/superpowers/specs/2026-12-25-kingdee-business-integration-solution-design.md`。
 - 已修正：金蝶 `ExecuteBillQuery` 改为每页 1000 条，按实际返回条数推进，直到空页才结束，避免服务端限制单次条数时漏取。真实账套验证见 `docs/integration-joint-test.md` 第 4.7a 步。
+- 已更正（2026-12-25，对照金蝶在线帮助）：影响分析和变更申请单用标准功能，不开发；订单记录“执行版本”和“来源 ECN”；版本差按执行版本用量和同一套年度标准价计算，不用现行标准相减。
