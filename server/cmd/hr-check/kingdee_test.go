@@ -85,3 +85,13 @@ func TestCompareNeedsACompany(t *testing.T) {
 	require.ErrorContains(t, err, "companyTypes")
 	require.NoFileExists(t, filepath.Join(dir, "departments.csv"))
 }
+
+func TestCompareUsesTheConnectionsBeisenIDField(t *testing.T) {
+	client := func(extra string) *kingdee.HTTPClient {
+		return kingdee.NewHTTPClient(integrationModel.KingdeeLingxingConfig{ExtraConfigJSON: extra}, nil)
+	}
+	fields := withBeisenID(hr.DefaultFields(), client(`{"beisenIdField":"F_BS_ID"}`))
+	require.Equal(t, "F_BS_ID", fields.Department.SourceField)
+	require.Equal(t, "F_BS_ID", fields.Employee.SourceField)
+	require.Equal(t, hr.DefaultFields(), withBeisenID(hr.DefaultFields(), client("")), "before the field exists")
+}

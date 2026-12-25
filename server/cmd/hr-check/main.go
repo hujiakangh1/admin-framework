@@ -16,6 +16,7 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	"github.com/flipped-aurora/gin-vue-admin/server/initialize"
 	integration "github.com/flipped-aurora/gin-vue-admin/server/service/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/kingdee"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/hr"
 	"go.uber.org/zap"
@@ -137,7 +138,16 @@ func execute(o options) (err error) {
 	if err != nil {
 		return publicError{err}
 	}
-	return compare(ctx, os.Stdout, source, target, o.fields, o.compare, time.Now())
+	return compare(ctx, os.Stdout, source, target, withBeisenID(o.fields, target), o.compare, time.Now())
 }
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout, execute)) }
+
+// withBeisenID also compares by Beisen ID once the connection names its field.
+func withBeisenID(fields hr.FieldMap, target *kingdee.HTTPClient) hr.FieldMap {
+	if field, err := target.BeisenIDField(); err == nil {
+		fields.Department = fields.Department.WithSource(field)
+		fields.Employee = fields.Employee.WithSource(field)
+	}
+	return fields
+}
