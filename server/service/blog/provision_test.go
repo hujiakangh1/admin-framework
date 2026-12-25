@@ -129,6 +129,9 @@ func TestPublicGETPathsReturnsDefensiveCopy(t *testing.T) {
 		"/public/cases/:slug",
 		"/public/site-profile",
 		"/public/projects",
+		"/public/pages/articles/:slug",
+		"/public/pages/cases/:slug",
+		"/public/sitemap.xml",
 	}
 
 	paths := PublicGETPaths()
