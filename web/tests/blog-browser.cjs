@@ -17,7 +17,7 @@ const article = {
   summary: '一篇用于验收的合成技术文章。',
   contentMarkdown:
     '# 工程实践\n\n## 实现步骤\n\n| A | B |\n| - | - |\n| 1 | 2 |\n\n```go\nfmt.Println("ok")\n```\n\n<script>window.__blogUnsafe = true</script><img src=x onerror="window.__blogUnsafe = true">\n\n[安全链接](https://example.test)',
-  seoDescription: '',
+  seoDescription: '合成搜索描述。',
   coverImageUrl: '',
   featured: true,
   publishedAt: now,
@@ -238,7 +238,14 @@ async function mock(route) {
         row.status === 'published' &&
         (url.searchParams.get('featured') !== 'true' || row.featured)
     )
-    return respond({ list, total: list.length, page: 1, pageSize: 12 })
+    const pageNumber = Number(url.searchParams.get('page')) || 1
+    const pageSize = Number(url.searchParams.get('pageSize')) || 10
+    return respond({
+      list: list.slice((pageNumber - 1) * pageSize, pageNumber * pageSize),
+      total: list.length,
+      page: pageNumber,
+      pageSize
+    })
   }
   assert.equal(request.headers()['x-token'], 'blog-browser-test-token')
   if (!key && request.method() === 'GET')
@@ -324,10 +331,21 @@ async function main() {
   const page = await context.newPage()
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
+  const scripts = []
+  page.on('request', (request) => scripts.push(request.url()))
+  const description = () =>
+    page.locator('meta[name="description"]').getAttribute('content')
   try {
     await page.goto(base)
     await page.getByRole('heading', { name: profile.heroTitle }).waitFor()
     await page.getByRole('heading', { name: caseStudy.title }).waitFor()
+    assert.equal(
+      scripts.some((url) => /vendor-markdown.*\.js$/.test(url)),
+      false,
+      'Home must not download the article renderer'
+    )
+    const siteDescription = await description()
+    assert.ok(siteDescription)
     await page
       .getByRole('navigation')
       .getByRole('link', { name: '认证资质', exact: true })
@@ -452,6 +470,58 @@ async function main() {
       0
     )
     assert.equal(await page.evaluate(() => window.__blogUnsafe), undefined)
+    assert.equal(await description(), article.seoDescription)
+
+    // Returning from an article keeps the loaded list, search and position.
+    articles.push(
+      ...Array.from({ length: 23 }, (_, index) => ({
+        ...article,
+        id: 100 + index,
+        title: `合成列表文章 ${index + 1}`,
+        slug: `filler-${index + 1}`,
+        featured: false
+      }))
+    )
+    await page.setViewportSize({ width: 1440, height: 1000 })
+    await page.goto(base + '/articles')
+    const cards = page.locator('.public-card')
+    const scrollTop = () =>
+      page.locator('.public-portal').evaluate((el) => el.scrollTop)
+    await page.getByRole('button', { name: '加载更多文章' }).click()
+    await cards.nth(23).waitFor()
+    await page.getByPlaceholder('搜索已加载文章的标题或摘要').fill('合成')
+    const target = page.locator('a[href="/articles/filler-20"]')
+    await target.scrollIntoViewIfNeeded()
+    const listPosition = await scrollTop()
+    assert.ok(listPosition > 500)
+    await target.click()
+    await page.locator('.article-toc').waitFor()
+    assert.equal(await scrollTop(), 0)
+    await page.locator('.article-toc a').first().click()
+    await page.waitForURL(/\/articles\/filler-20#./)
+    await page.getByRole('link', { name: '返回技术文章' }).click()
+    await page.waitForURL(base + '/articles')
+    await cards.nth(23).waitFor()
+    assert.equal(await cards.count(), 24)
+    assert.equal(
+      await page.getByPlaceholder('搜索已加载文章的标题或摘要').inputValue(),
+      '合成'
+    )
+    assert.equal(await scrollTop(), listPosition)
+    assert.equal(await description(), siteDescription)
+    await page.goForward()
+    await page.locator('.article-toc').waitFor()
+    await page
+      .getByRole('navigation')
+      .getByRole('link', { name: '技术文章' })
+      .click()
+    await cards.nth(11).waitFor()
+    assert.equal(await cards.count(), 12, 'Opening from the menu starts over')
+    assert.equal(await scrollTop(), 0)
+    await page.goto(base + '/articles/filler-1')
+    await page.getByRole('link', { name: '返回技术文章' }).click()
+    await page.waitForURL(base + '/articles')
+    articles.length = 1
     await page.goto(base + '/articles/missing')
     await page.getByRole('heading', { name: '这一页，暂未写下。' }).waitFor()
     failArticleFeed = true
@@ -471,12 +541,28 @@ async function main() {
     await page.getByRole('button', { name: '新建文章', exact: true }).click()
     let dialog = page.locator('.el-dialog:visible')
     await dialog.getByLabel('文章标题').fill('浏览器验收草稿')
+    // Closing by accident keeps the text; a reload offers it again.
+    const box = page.locator('.el-message-box:visible')
+    await page.keyboard.press('Escape')
+    await box.getByRole('button', { name: '继续编辑', exact: true }).click()
+    await box.waitFor({ state: 'hidden' })
+    assert.equal(
+      await dialog.getByLabel('文章标题').inputValue(),
+      '浏览器验收草稿'
+    )
+    await dialog.getByText('未保存，已暂存在本机').waitFor()
+    await page.reload()
+    await page.getByRole('button', { name: '新建文章', exact: true }).click()
+    await box.getByRole('button', { name: '恢复草稿', exact: true }).click()
+    await box.waitFor({ state: 'hidden' })
+    assert.equal(
+      await dialog.getByLabel('文章标题').inputValue(),
+      '浏览器验收草稿'
+    )
     await dialog.getByLabel('Slug（公开链接标识）').fill('browser-draft')
     await dialog.getByLabel('摘要', { exact: true }).fill('合成验收摘要')
     await dialog
-      .getByPlaceholder(
-        '使用 Markdown 编写正文。标题、摘要和正文在发布前必填。'
-      )
+      .getByPlaceholder('标题、摘要和正文在发布前必填。')
       .fill('## 浏览器验收\n\n正文。')
     await dialog.getByRole('tab', { name: '安全预览' }).click()
     await dialog
@@ -487,6 +573,22 @@ async function main() {
       .locator('.el-table__row')
       .filter({ hasText: '浏览器验收草稿' })
     await draftRow.waitFor()
+    const localDrafts = () =>
+      page.evaluate(() =>
+        Object.keys(localStorage).filter((key) => key.startsWith('blog-draft:'))
+      )
+    assert.deepEqual(await localDrafts(), [], 'Saving removes the local draft')
+    await page.getByRole('button', { name: '新建文章', exact: true }).click()
+    await dialog.getByLabel('文章标题').fill('不要的内容')
+    await dialog.getByRole('button', { name: '取消', exact: true }).click()
+    await box.getByRole('button', { name: '放弃修改', exact: true }).click()
+    await dialog.waitFor({ state: 'hidden' })
+    assert.deepEqual(await localDrafts(), [])
+    await page.getByRole('button', { name: '新建文章', exact: true }).click()
+    assert.equal(await dialog.getByLabel('文章标题').inputValue(), '')
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+    assert.equal(await box.count(), 0, 'Unchanged editors close directly')
     assert.equal(
       articles.find((a) => a.slug === 'browser-draft').status,
       'draft'
@@ -589,7 +691,7 @@ async function main() {
     assert.equal(new URL(page.url()).pathname, '/layout/404')
     assert.deepEqual(errors, [])
     console.log(
-      'PASS: public desktop/mobile, no anonymous admin bootstrap, missing/error/retry, safe Markdown, editors, contact privacy, certification filtering/preview/expiry/legacy/retry/admin save.'
+      'PASS: public desktop/mobile, no anonymous admin bootstrap, missing/error/retry, safe Markdown, editors, contact privacy, certification filtering/preview/expiry/legacy/retry/admin save, return to list, local drafts.'
     )
   } catch (error) {
     if (process.env.BLOG_SCREENSHOT_DIR)
