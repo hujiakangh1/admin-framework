@@ -1,0 +1,333 @@
+package hr
+
+import (
+	"testing"
+	"time"
+
+	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/beisen"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/hub"
+	"github.com/stretchr/testify/require"
+)
+
+const (
+	success  = integrationModel.HubStatusSuccess
+	manual   = integrationModel.HubStatusManual
+	retrying = integrationModel.HubStatusRetrying
+)
+
+func TestNewDepartmentTree(t *testing.T) {
+	f := newDepartments(t, dept(13, 12, ""), dept(12, 11, "D2"), dept(11, 1, "D1"))
+	f.round()
+	for _, oid := range []int64{11, 12, 13} {
+		f.requireTask(oid, success, "")
+	}
+	for oid, want := range map[int64]record{
+		11: {"FNumber": "D1", "FName": "部门D1"},
+		12: {"FNumber": "D2", "FName": "部门D2", "FParentID.FNumber": "D1"},
+		13: {"FNumber": "BS13", "FName": "部门", "FParentID.FNumber": "D2"}, // no code in Beisen
+	} {
+		got := f.kingdee.department(oid)
+		want["FUseOrgId.FNumber"], want["FCreateOrgId.FNumber"], want["FDocumentStatus"], want["FForbidStatus"] = "100", "100", "C", "A"
+		for field, value := range want {
+			require.Equal(t, value, got[field], "%d %s", oid, field)
+		}
+	}
+	require.NotContains(t, f.kingdee.department(11), "FParentID.FNumber")
+
+	var waited int64
+	require.NoError(t, f.db.Model(&integrationModel.HubTaskLog{}).Where("result = ?", integrationModel.HubResultWaiting).Count(&waited).Error)
+	require.Zero(t, waited)
+	var link integrationModel.HubDocLink
+	require.NoError(t, f.db.Where("source_no = ?", "12").First(&link).Error)
+	require.Equal(t, []string{"BD_Department", "D2"}, []string{link.TargetType, link.TargetNo})
+}
+
+func TestSecondPollWritesNothing(t *testing.T) {
+	f := newDepartments(t, dept(11, 1, "D1"), dept(12, 11, "D2"))
+	f.round()
+	require.NotEmpty(t, f.kingdee.takeWrites())
+	calls := f.kingdee.calls
+	f.round()
+	require.Empty(t, f.kingdee.takeWrites())
+	require.Equal(t, calls, f.kingdee.calls)
+}
+
+func TestRenameAndMove(t *testing.T) {
+	f := newDepartments(t, dept(11, 1, "D1"), dept(12, 1, "D2"), dept(13, 11, "D3"))
+	f.kingdee.add("7", "OLD3", "部门D3", "D1", "100", "13")
+	f.round()
+	f.kingdee.takeWrites()
+	f.organization(13).Name = "新名称"
+	f.round()
+	require.Equal(t, []string{"Update 7 FName"}, f.kingdee.takeWrites())
+
+	f.organization(13).ParentOID = 12
+	f.organization(13).Code = "D9" // Kingdee keeps its number
+	f.round()
+	require.Equal(t, []string{"Update 7 FParentID"}, f.kingdee.takeWrites())
+	got := f.kingdee.department(13)
+	require.Equal(t, []string{"新名称", "D2", "OLD3"}, []string{got["FName"], got["FParentID.FNumber"], got["FNumber"]})
+
+	f.organization(13).ParentOID = 1 // to the top
+	f.round()
+	f.requireTask(13, success, "")
+	require.Empty(t, f.kingdee.department(13)["FParentID.FNumber"])
+}
+
+func TestAuditedDepartmentRefusesUpdate(t *testing.T) {
+	f := newDepartments(t, dept(11, 1, "D1"))
+	f.kingdee.refuseAudited = true
+	f.kingdee.add("7", "D1", "旧名称", "", "100", "11")
+	f.round()
+	f.requireTask(11, success, "")
+	require.Equal(t, []string{"UnAudit 7", "Update 7 FName", "Submit 7", "Audit 7"}, f.kingdee.takeWrites())
+	require.Equal(t, "部门D1", f.kingdee.department(11)["FName"])
+}
+
+func TestFailedUpdateRestoresAudit(t *testing.T) {
+	f := newDepartments(t, dept(11, 1, "D1"))
+	f.kingdee.refuseAudited, f.kingdee.refuseName = true, "部门D1"
+	f.kingdee.add("7", "D1", "旧名称", "", "100", "11")
+	f.round()
+	f.requireTask(11, manual, "rejected:11")
+	got := f.kingdee.department(11)
+	require.Equal(t, []string{"旧名称", audited}, []string{got["FName"], got["FDocumentStatus"]})
+}
+
+func TestAuditThatCannotBeRestoredIsReported(t *testing.T) {
+	f := newDepartments(t, dept(11, 1, "D1"))
+	f.kingdee.refuseAudited, f.kingdee.refuseName, f.kingdee.refuseSubmit = true, "部门D1", true
+	f.kingdee.add("7", "D1", "旧名称", "", "100", "11")
+	f.round()
+	require.Contains(t, f.requireTask(11, manual, "audit_lost").LastErrorMessage, "D1")
+}
+
+func TestDepartmentInUseCannotBeReopened(t *testing.T) {
+	f := newDepartments(t, dept(11, 1, "D1"))
+	f.kingdee.refuseAudited, f.kingdee.refuseUnAudit = true, true
+	f.kingdee.add("7", "D1", "旧名称", "", "100", "11")
+	f.round()
+	f.requireTask(11, manual, "target_in_use")
+	require.Empty(t, f.kingdee.takeWrites())
+}
+
+func TestChildWaitsForItsParent(t *testing.T) {
+	f := newDepartments(t, dept(11, 1, "D1"), dept(12, 11, "D2"))
+	require.NoError(t, f.db.Unscoped().Where("1 = 1").Delete(&integrationModel.KingdeeLingxingMapping{}).Error)
+	f.round()
+	f.requireTask(11, manual, "mapping_missing")
+	f.requireTask(12, manual, "mapping_missing")
+	f.mapCompany("ROOT", "100")
+	f.retry(12)
+	f.round()
+	require.Equal(t, "上级部门 11 还没有同步完成", f.requireTask(12, retrying, "waiting").LastErrorMessage)
+	require.Empty(t, f.kingdee.takeWrites())
+	f.retry(11)
+	f.round()
+	f.requireTask(11, success, "")
+	f.requireTask(12, success, "")
+}
+
+func TestChildWaitsUntilItsParentIsUsable(t *testing.T) {
+	f := newDepartments(t, dept(11, 1, "D1"), dept(12, 11, "D2"))
+	parent := f.kingdee.add("7", "D1", "部门D1", "", "100", "11")
+	f.round()
+	f.requireTask(12, success, "")
+	for field, value := range map[string]string{"FDocumentStatus": "D", "FForbidStatus": forbidden, "FUseOrgId.FNumber": "200"} {
+		before := parent[field]
+		f.kingdee.change(func() { parent[field] = value })
+		f.organization(12).Name += "改"
+		f.round()
+		f.requireTask(12, retrying, "waiting")
+		f.kingdee.change(func() { parent[field] = before })
+		f.round()
+		f.requireTask(12, success, "")
+	}
+}
+
+func TestDisabledDepartment(t *testing.T) {
+	f := newDepartments(t, dept(11, 1, "D1"), dept(12, 11, "D2"), dept(13, 1, "D3"))
+	f.round()
+	assignment := record{"FSTAFFID": "5", "FDept.FNumber": "D2", "FUseOrgId.FNumber": "100", "FForbidStatus": "A"}
+	f.kingdee.change(func() {
+		f.kingdee.forms["BD_NEWSTAFF"] = []record{
+			assignment,
+			{"FSTAFFID": "6", "FDept.FNumber": "D2", "FUseOrgId.FNumber": "100", "FForbidStatus": "B"},
+			{"FSTAFFID": "7", "FDept.FNumber": "D2", "FUseOrgId.FNumber": "200", "FForbidStatus": "A"}, // another department
+		}
+	})
+	f.kingdee.takeWrites()
+	f.organization(11).Active, f.organization(12).Active = false, false
+	f.round()
+	require.Equal(t, "还有 1 个下级部门、0 条任岗没有停用", f.requireTask(11, retrying, "waiting").LastErrorMessage)
+	require.Equal(t, "还有 0 个下级部门、1 条任岗没有停用", f.requireTask(12, retrying, "waiting").LastErrorMessage)
+	require.Empty(t, f.kingdee.takeWrites())
+
+	f.kingdee.change(func() { assignment["FForbidStatus"] = forbidden })
+	f.round()
+	f.round() // the parent looked before its child was disabled
+	f.requireTask(11, success, "")
+	f.requireTask(12, success, "")
+	require.Equal(t, forbidden, f.kingdee.department(11)["FForbidStatus"])
+	require.Equal(t, forbidden, f.kingdee.department(12)["FForbidStatus"])
+	require.Equal(t, "A", f.kingdee.department(13)["FForbidStatus"])
+
+	f.organization(11).Active, f.organization(11).Name = true, "重新启用"
+	f.round()
+	got := f.kingdee.department(11)
+	require.Equal(t, []string{"A", "重新启用", audited}, []string{got["FForbidStatus"], got["FName"], got["FDocumentStatus"]})
+}
+
+func TestDisabledDepartmentUnknownToKingdee(t *testing.T) {
+	// A closed department needs neither a mapping nor its parent.
+	f := newDepartments(t, closed(dept(11, 1, "D1")), closed(dept(12, 99, "D2")))
+	require.NoError(t, f.db.Unscoped().Where("1 = 1").Delete(&integrationModel.KingdeeLingxingMapping{}).Error)
+	f.round()
+	f.requireTask(11, success, "")
+	f.requireTask(12, success, "")
+	require.Empty(t, f.kingdee.takeWrites())
+}
+
+func TestMissingDepartmentIsNotDisabled(t *testing.T) {
+	f := newDepartments(t, dept(11, 1, "D1"), dept(12, 1, "D2"))
+	f.round()
+	f.kingdee.takeWrites()
+	all := f.organizations
+	f.organizations = all[:2]
+	f.round()
+	f.requireTask(12, manual, "source_missing")
+	f.organizations = append(all[:2:2], virtual(dept(12, 1, "D2")))
+	f.round()
+	f.requireTask(12, manual, "source_missing")
+	require.Empty(t, f.kingdee.takeWrites())
+	require.Equal(t, "A", f.kingdee.department(12)["FForbidStatus"])
+
+	f.organizations = all
+	f.round()
+	f.requireTask(12, success, "")
+	require.Empty(t, f.kingdee.takeWrites())
+}
+
+func TestUnusableSourceData(t *testing.T) {
+	nameless := dept(12, 1, "D2")
+	nameless.Name = ""
+	f := newDepartments(t, dept(11, 99, "D1"), nameless)
+	f.round()
+	f.requireTask(11, manual, "parent_missing")
+	f.requireTask(12, manual, "source_invalid")
+	require.Zero(t, f.kingdee.calls)
+}
+
+func TestSameNumberInAnotherOrganization(t *testing.T) {
+	f := newDepartments(t, dept(11, 1, "D1"))
+	f.kingdee.add("7", "D1", "别的部门", "", "200", "")
+	f.round()
+	f.requireTask(11, success, "")
+	id := f.kingdee.department(11)["FDEPTID"]
+	require.NotEqual(t, "7", id)
+	f.kingdee.takeWrites()
+	f.organization(11).Active = false
+	f.round()
+	f.requireTask(11, success, "")
+	require.Equal(t, []string{"Forbid " + id}, f.kingdee.takeWrites())
+}
+
+func TestExistingDepartmentWithoutSourceID(t *testing.T) {
+	f := newDepartments(t, dept(11, 1, "d'1"))
+	f.kingdee.add("7", "D'1", "部门D1", "", "100", "")
+	f.round()
+	require.Contains(t, f.requireTask(11, manual, "target_exists").LastErrorMessage, "hr-check --compare")
+	require.Empty(t, f.kingdee.takeWrites())
+}
+
+func TestRepeatedSourceID(t *testing.T) {
+	f := newDepartments(t, dept(11, 1, "D1"))
+	f.kingdee.add("7", "D1", "部门D1", "", "100", "11")
+	f.kingdee.add("8", "D2", "部门D2", "", "100", "11")
+	f.round()
+	f.requireTask(11, manual, "target_repeated")
+	require.Empty(t, f.kingdee.takeWrites())
+}
+
+func TestDepartmentMovesToAnotherCompany(t *testing.T) {
+	f := newDepartments(t, company(2, 1, "SZ"), dept(11, 1, "D1"))
+	f.mapCompany("SZ", "200")
+	f.round()
+	f.kingdee.takeWrites()
+	f.organization(11).ParentOID = 2
+	f.round()
+	f.requireTask(11, manual, "organization_changed")
+	require.Empty(t, f.kingdee.takeWrites())
+}
+
+func TestDeletedDuringTheTask(t *testing.T) {
+	f := newDepartments(t, dept(11, 1, "D1"))
+	f.kingdee.refuseSubmit = true
+	f.round()
+	f.requireTask(11, manual, "rejected:11")
+	f.kingdee.change(func() { f.kingdee.refuseSubmit, f.kingdee.forms = false, map[string][]record{} })
+	f.retry(11)
+	f.round()
+	f.requireTask(11, manual, "target_missing")
+}
+
+func TestLostReplyCreatesOneDepartment(t *testing.T) {
+	f := newDepartments(t, dept(11, 1, "D1"))
+	f.kingdee.dropCreates = true
+	f.round()
+	f.round()
+	f.requireTask(11, success, "")
+	require.Equal(t, audited, f.kingdee.department(11)["FDocumentStatus"])
+}
+
+func TestHalfOfTheDepartmentsDisabled(t *testing.T) {
+	f := newDepartments(t)
+	for i := range int64(20) {
+		f.organizations = append(f.organizations, dept(11+i, 1, "D"+string(rune('A'+i))))
+	}
+	f.round()
+	f.kingdee.takeWrites()
+	for i := range int64(10) {
+		f.organization(11 + i).Active = false
+	}
+	f.round()
+	require.Empty(t, f.kingdee.takeWrites())
+	require.NoError(t, hub.ApproveRemovals(f.db, Flows(), departmentFlow, 10, 1, time.Now()))
+	f.round()
+	require.Len(t, f.kingdee.takeWrites(), 10)
+	for i := range int64(20) {
+		want := "A"
+		if i < 10 {
+			want = forbidden
+		}
+		require.Equal(t, want, f.kingdee.department(11 + i)["FForbidStatus"])
+	}
+}
+
+func TestMissingSourceFieldHoldsTheFlow(t *testing.T) {
+	f := newFixture(t, "{}")
+	f.organizations = []beisen.Organization{company(1, 0, "ROOT"), dept(11, 1, "D1")}
+	f.mapCompany("ROOT", "100")
+	f.round()
+	var flow integrationModel.HubFlow
+	require.NoError(t, f.db.First(&flow).Error)
+	require.NotNil(t, flow.HoldUntil)
+	require.Contains(t, flow.HoldReason, "北森 ID 字段")
+	require.Zero(t, f.kingdee.calls)
+}
+
+// Wrong companyTypes would turn every company into a department.
+func TestNoCompanyStopsThePoll(t *testing.T) {
+	f := newDepartments(t, dept(11, 1, "D1"))
+	f.organizations[0].BroadType = "7"
+	require.Equal(t, 1, f.runner.Tick(time.Now()))
+	f.runner.Wait()
+	var flow integrationModel.HubFlow
+	require.NoError(t, f.db.First(&flow).Error)
+	require.Equal(t, integrationModel.HubPollFailed, flow.LastPollStatus)
+	require.Contains(t, flow.LastPollMessage, "companyTypes")
+	var tasks int64
+	require.NoError(t, f.db.Model(&integrationModel.HubTask{}).Count(&tasks).Error)
+	require.Zero(t, tasks)
+}

@@ -48,6 +48,22 @@ func (x *Exec) Mapping(mappingType, sourceSystem, sourceCode, targetSystem strin
 	return code, err
 }
 
+// FirstMapping is Mapping for the first of sourceCodes that has one.
+func (x *Exec) FirstMapping(mappingType, sourceSystem string, sourceCodes []string, targetSystem string) (string, error) {
+	missing := Manual("mapping_missing", fmt.Sprintf("缺少映射：%s，来源没有编码", mappingType))
+	for i, sourceCode := range sourceCodes {
+		code, err := x.Mapping(mappingType, sourceSystem, sourceCode, targetSystem)
+		var manual *manualError
+		if !errors.As(err, &manual) {
+			return code, err
+		}
+		if i == 0 {
+			missing = err
+		}
+	}
+	return "", missing
+}
+
 // Link returns the target document saved for sourceNo, or nil.
 func (x *Exec) Link(sourceNo, targetType string) (*integrationModel.HubDocLink, error) {
 	var links []integrationModel.HubDocLink
