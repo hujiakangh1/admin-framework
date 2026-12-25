@@ -1,7 +1,7 @@
 # 阶段 0 详细设计：金蝶通用方法与集成平台通用层
 
 日期：2026-12-25
-状态：已确认（2026-12-25）。0A 实施计划见 `../plans/2026-12-25-kingdee-generic-documents.md`。
+状态：已确认（2026-12-25）。实施计划：0A 见 `../plans/2026-12-25-kingdee-generic-documents.md`，0B 见 `../plans/2026-12-25-integration-hub-core.md`。
 上级方案：`2026-12-25-kingdee-business-integration-solution-design.md`（下称“总方案”）
 
 > 事实来源标注：
@@ -164,8 +164,8 @@ server/service/integration/hub/
   queue.go       入队、领取、完成、失败
   runner.go      每分钟调度，执行拉取和任务
   connections.go 按需加载连接，缓存客户端
-  usage.go       调用量统计
   admin.go       列表、详情、重试、忽略
+server/service/integration/api_usage.go   调用量统计；领星同步也要用，所以不放在 hub
 ```
 
 流程清单在代码里显式列出（`hub.Flows()`），不用 `init()` 自动注册。阶段 0 清单为空，测试使用假流程。
@@ -191,7 +191,7 @@ type Step struct {
 
 `Exec` 提供：业务键、来源版本、来源数据、读写单据对应关系、金蝶客户端、映射查询。**每个步骤都必须能安全地重复执行**，这是写新流程时唯一要遵守的约定；`kingdee.Create` 已经满足。
 
-步骤返回的错误按 3.1 分类处理。缺映射、数据校验失败由步骤用 `hub.Manual(code, message)` 明确返回。没有分类的错误按可重试处理，重试用完后转人工。
+步骤返回的错误按 3.1 分类处理。缺映射、数据校验失败由步骤用 `hub.Manual(code, message)` 明确返回。没有分类的错误按可重试处理，重试用完后转人工；它的文字可能带有来源数据或 SQL，所以只写服务日志，任务里保存固定提示。
 
 ### 4.3 数据表
 
@@ -207,9 +207,10 @@ type Step struct {
 | `cursor_time` | 已拉取到的来源时间 |
 | `hold_until`、`hold_reason` | 连接有问题时暂停到何时 |
 | `last_poll_at`、`last_poll_status`、`last_poll_message`、`failed_polls` | 最近一次拉取结果、连续失败次数 |
+| `poll_ok_at` | 最近一次拉取成功的时间；开启流程时重置为当时，用于判断是否太久没有成功 |
 | `updated_by` | 最后修改人 |
 
-**`hub_tasks`**：`flow + biz_key` 唯一。
+**`hub_tasks`**：`flow + biz_key` 唯一。唯一索引建在两者的摘要 `key_hash` 上，因为 MySQL 默认不区分大小写，会把 `E1` 和 `e1` 当成同一个。
 
 | 字段 | 说明 |
 |---|---|
@@ -224,11 +225,11 @@ type Step struct {
 | `last_error_code`、`last_error_message` | 最近一次错误，最长 500 字 |
 | `manual_since` | 转人工的时间，用于超时提醒 |
 
-另建索引 `status + next_run_at`。
+另建索引 `flow + status + next_run_at`。
 
 **`hub_task_logs`**：只追加。`task_id`、`source_version`、`step`、`result`、`error_code`、`message`、`duration_ms`、`operator_id`（人工操作时填写）。不记录来源数据。保留 180 天，用现有的每日清理任务删除。
 
-**`hub_doc_links`**：`flow + source_no + target_type` 唯一。`target_system`、`target_type`（金蝶表单标识）、`target_id`、`target_no`、`source_version`。长期保留。
+**`hub_doc_links`**：`flow + source_no + target_type` 唯一，同样用 `key_hash`。`task_id` 供详情页查询。`target_system`、`target_type`（金蝶表单标识）、`target_id`、`target_no`、`source_version`。长期保留。
 
 **`hub_api_usage`**：`连接 ID + day` 唯一，`calls`。日期按北京时间。每次调用加 1，包括登录和现有的领星同步对金蝶的调用。写入失败只记日志，不影响业务调用。
 
