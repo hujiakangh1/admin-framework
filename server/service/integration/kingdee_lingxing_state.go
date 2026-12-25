@@ -109,6 +109,40 @@ func (s *KingdeeLingxingStateService) MarkRecordProcessing(id uint, runID string
 	return nil
 }
 
+// sourceTimeTolerance covers the fractional digits a database drops when it
+// stores a source system's modify time.
+const sourceTimeTolerance = time.Millisecond
+
+// SyncedVersion reports whether record already holds the source document as it
+// was at updatedAt.
+func SyncedVersion(record integrationModel.KingdeeLingxingRecord, updatedAt time.Time) bool {
+	return record.Status == integrationModel.SyncStatusSuccess && record.SourceUpdatedAt != nil && !updatedAt.After(record.SourceUpdatedAt.Add(sourceTimeTolerance))
+}
+
+// ClaimRecordVersion claims a record to sync the source document as it was at
+// updatedAt. Unlike MarkRecordProcessing it also reopens a successful record,
+// with a fresh retry count, so only use it for targets that can be updated in
+// place.
+func (s *KingdeeLingxingStateService) ClaimRecordVersion(record integrationModel.KingdeeLingxingRecord, runID string, updatedAt time.Time) error {
+	return s.db.Transaction(func(tx *gorm.DB) error {
+		if record.Status == integrationModel.SyncStatusSuccess {
+			result := tx.Model(&integrationModel.KingdeeLingxingRecord{}).
+				Where("id = ? AND status = ?", record.ID, integrationModel.SyncStatusSuccess).
+				Updates(map[string]interface{}{"status": integrationModel.SyncStatusPending, "retry_count": 0})
+			if result.Error != nil {
+				return result.Error
+			}
+			if result.RowsAffected == 0 {
+				return ErrStateTransitionConflict
+			}
+		}
+		if err := NewKingdeeLingxingStateService(tx).MarkRecordProcessing(record.ID, runID); err != nil {
+			return err
+		}
+		return tx.Model(&integrationModel.KingdeeLingxingRecord{}).Where("id = ?", record.ID).Update("source_updated_at", updatedAt).Error
+	})
+}
+
 func (s *KingdeeLingxingStateService) MarkRecordSuccess(id uint, targetBizNo, targetBizID string) error {
 	result := s.db.Model(&integrationModel.KingdeeLingxingRecord{}).Where("id = ?", id).Updates(map[string]interface{}{"status": integrationModel.SyncStatusSuccess, "target_biz_no": targetBizNo, "target_biz_id": targetBizID, "last_error_code": "", "last_error_message": "", "next_retry_at": nil})
 	if result.Error != nil {

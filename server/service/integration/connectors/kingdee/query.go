@@ -12,7 +12,9 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
 )
 
-const defaultQueryLimit = 2000
+// defaultQueryLimit is the most rows Kingdee's published API terms allow per
+// query.
+const defaultQueryLimit = 1000
 
 type billQuery struct {
 	FormID       string
@@ -22,22 +24,24 @@ type billQuery struct {
 	Limit        int
 }
 
-// queryAll runs ExecuteBillQuery page by page until a short page.
+// queryAll runs ExecuteBillQuery page by page until an empty page. A short page
+// is not the end: the server may return fewer rows than Limit, so the next page
+// starts after the rows actually received.
 func (c *HTTPClient) queryAll(ctx context.Context, q billQuery, operation string) ([][]any, error) {
 	limit := q.Limit
 	if limit <= 0 {
 		limit = defaultQueryLimit
 	}
 	var all [][]any
-	for start := 0; ; start += limit {
-		page, err := c.queryPage(ctx, q, start, limit, operation)
+	for {
+		page, err := c.queryPage(ctx, q, len(all), limit, operation)
 		if err != nil {
 			return nil, err
 		}
-		all = append(all, page...)
-		if len(page) < limit {
+		if len(page) == 0 {
 			return all, nil
 		}
+		all = append(all, page...)
 	}
 }
 

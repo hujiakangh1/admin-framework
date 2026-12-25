@@ -78,6 +78,14 @@ func queryData(body map[string]any) map[string]any {
 	return body["data"].(map[string]any)
 }
 
+// singlePage returns values for the first page and no rows after it.
+func singlePage(body map[string]any, values ...[]any) string {
+	if queryData(body)["StartRow"].(float64) > 0 {
+		return `[]`
+	}
+	return rows(values...)
+}
+
 func rows(values ...[]any) string {
 	encoded, _ := json.Marshal(values)
 	return string(encoded)

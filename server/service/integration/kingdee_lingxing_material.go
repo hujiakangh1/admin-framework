@@ -26,7 +26,7 @@ type materialStateService interface {
 	StartRun(syncType, triggerType string, now time.Time) (integrationModel.KingdeeLingxingRunLog, error)
 	FinishRun(runID string, total, success, failed, skipped int, summary string, now time.Time) error
 	GetOrCreateRecord(input GetOrCreateRecordInput) (integrationModel.KingdeeLingxingRecord, bool, error)
-	MarkRecordProcessing(id uint, runID string) error
+	ClaimRecordVersion(record integrationModel.KingdeeLingxingRecord, runID string, updatedAt time.Time) error
 	MarkRecordSuccess(id uint, targetBizNo, targetBizID string) error
 	MarkRecordFailed(id uint, errorCode, errorMessage, payloadSnapshot string, now time.Time) error
 	GetCursor(syncType, profileID string) (integrationModel.KingdeeLingxingCursor, error)
@@ -95,11 +95,11 @@ func (s *KingdeeLingxingMaterialService) RunMaterialSync(ctx context.Context, op
 			operationErr = errors.Join(operationErr, err)
 			continue
 		}
-		if record.Status == integrationModel.SyncStatusSuccess {
+		if SyncedVersion(record, material.UpdatedAt) {
 			skipped++
 			continue
 		}
-		if err = s.state.MarkRecordProcessing(record.ID, run.RunID); err != nil {
+		if err = s.state.ClaimRecordVersion(record, run.RunID, material.UpdatedAt); err != nil {
 			if errors.Is(err, ErrStateTransitionConflict) {
 				// The record is still owned by a retry window or another run;
 				// keep the cursor behind it so a later pull sees it again.

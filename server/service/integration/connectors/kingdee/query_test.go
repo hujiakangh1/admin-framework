@@ -3,30 +3,66 @@ package kingdee
 import (
 	"context"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 )
 
-func TestQueryAllPagesUntilShortPage(t *testing.T) {
-	f := newFakeKingdee(t)
-	var starts []float64
-	f.handlers["ExecuteBillQuery"] = func(r *http.Request, body map[string]any) string {
+// cappedQuery serves total numbered rows, never more than serverMax per call,
+// and records the StartRow of every call.
+func cappedQuery(total, serverMax int, starts *[]int) func(*http.Request, map[string]any) string {
+	return func(_ *http.Request, body map[string]any) string {
 		data := queryData(body)
-		require.Equal(t, "BD_STOCK", data["FormId"])
-		require.Equal(t, float64(2), data["Limit"])
-		start := data["StartRow"].(float64)
-		starts = append(starts, start)
-		if start < 4 {
-			return rows([]any{"a"}, []any{"b"})
+		start, limit := int(data["StartRow"].(float64)), int(data["Limit"].(float64))
+		*starts = append(*starts, start)
+		page := [][]any{}
+		for i := start; i < total && len(page) < min(limit, serverMax); i++ {
+			page = append(page, []any{i})
 		}
-		return rows([]any{"c"})
+		return rows(page...)
 	}
+}
+
+func requireNumberedRows(t *testing.T, got [][]any, total int) {
+	t.Helper()
+	require.Len(t, got, total)
+	for i, row := range got {
+		require.Equal(t, strconv.Itoa(i), cellString(row, 0))
+	}
+}
+
+func TestQueryAllDefaultPageFitsKingdeeLimit(t *testing.T) {
+	f := newFakeKingdee(t)
+	var limits []float64
+	f.handlers["ExecuteBillQuery"] = func(r *http.Request, body map[string]any) string {
+		limits = append(limits, queryData(body)["Limit"].(float64))
+		return `[]`
+	}
+	_, err := f.client("").queryAll(context.Background(), billQuery{FormID: "BD_STOCK", FieldKeys: "FNumber"}, "kingdee test")
+	require.NoError(t, err)
+	require.Equal(t, []float64{1000}, limits)
+}
+
+func TestQueryAllReturnsEveryRowWhenServerCapsPages(t *testing.T) {
+	f := newFakeKingdee(t)
+	var starts []int
+	f.handlers["ExecuteBillQuery"] = cappedQuery(1200, 500, &starts)
+	got, err := f.client("").queryAll(context.Background(), billQuery{FormID: "BD_STOCK", FieldKeys: "FNumber"}, "kingdee test")
+	require.NoError(t, err)
+	requireNumberedRows(t, got, 1200)
+	require.Equal(t, []int{0, 500, 1000, 1200}, starts)
+}
+
+func TestQueryAllStopsAfterExactlyFullPages(t *testing.T) {
+	f := newFakeKingdee(t)
+	var starts []int
+	f.handlers["ExecuteBillQuery"] = cappedQuery(4, 1000, &starts)
 	got, err := f.client("").queryAll(context.Background(), billQuery{FormID: "BD_STOCK", FieldKeys: "FNumber", Limit: 2}, "kingdee test")
 	require.NoError(t, err)
-	require.Equal(t, []float64{0, 2, 4}, starts)
-	require.Len(t, got, 5)
+	requireNumberedRows(t, got, 4)
+	require.Equal(t, []int{0, 2, 4}, starts)
 }
 
 func TestQueryAllParsesErrorArray(t *testing.T) {
