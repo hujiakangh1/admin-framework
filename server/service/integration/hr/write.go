@@ -2,6 +2,7 @@ package hr
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -17,17 +18,20 @@ func (f FormFields) form() kingdee.Form {
 
 func equals(field, value string) string { return field + " = " + kingdee.Quote(value) }
 
-// findBySource returns the document with this Beisen ID, or nil.
-func findBySource(ctx context.Context, client *kingdee.HTTPClient, fields FormFields, sourceID string) (*Item, error) {
+// bySource returns the documents with this Beisen ID; more than one is a mistake
+// in Kingdee.
+func bySource(ctx context.Context, client *kingdee.HTTPClient, fields FormFields, sourceID string) ([]Item, error) {
 	items, err := Load(ctx, client, fields, equals(fields.SourceField, sourceID))
-	if err != nil {
+	return slices.DeleteFunc(items, func(item Item) bool { return item.SourceID != sourceID }), err
+}
+
+// findBySource returns the only document with this Beisen ID, or nil.
+func findBySource(ctx context.Context, client *kingdee.HTTPClient, fields FormFields, sourceID string) (*Item, error) {
+	items, err := bySource(ctx, client, fields, sourceID)
+	switch {
+	case err != nil || len(items) == 0:
 		return nil, err
-	}
-	items = slices.DeleteFunc(items, func(item Item) bool { return item.SourceID != sourceID })
-	switch len(items) {
-	case 0:
-		return nil, nil
-	case 1:
+	case len(items) == 1:
 		return &items[0], nil
 	default:
 		return nil, hub.Manual("target_repeated", fmt.Sprintf("金蝶有 %d 条资料写了同一个北森 ID %s，内码 %s、%s 等", len(items), sourceID, items[0].ID, items[1].ID))
@@ -66,11 +70,11 @@ func change(ctx context.Context, client *kingdee.HTTPClient, fields FormFields, 
 	}
 	slices.Sort(request.Fields)
 	_, err := client.Update(ctx, request)
-	if err == nil || !item.Audited || transport.ClassOf(err) != transport.ClassRejected {
+	if !refused(err) || errors.Is(err, kingdee.ErrOtherDocument) {
 		return err
 	}
 	err = client.UnAuditIDs(ctx, fields.form(), []string{item.ID})
-	if transport.ClassOf(err) == transport.ClassRejected {
+	if refused(err) {
 		return hub.Manual("target_in_use", fmt.Sprintf("金蝶不允许修改编码 %s 的资料，也不能反审核：%v", item.Number, err))
 	}
 	if err != nil {
@@ -79,11 +83,15 @@ func change(ctx context.Context, client *kingdee.HTTPClient, fields FormFields, 
 	if _, err = client.Update(ctx, request); err == nil {
 		return nil
 	}
-	if restoreErr := submitAndAudit(ctx, client, fields, item.ID); restoreErr != nil && transport.ClassOf(err) == transport.ClassRejected {
-		return hub.Manual("audit_lost", fmt.Sprintf("编码 %s 的资料没有改成，并且现在是未审核状态，请在金蝶里重新审核：%v", item.Number, err))
+	// When this fails for lack of a connection, the next run of the step
+	// restores the audit first.
+	if restoreErr := submitAndAudit(ctx, client, fields, item.ID); restoreErr != nil && refused(err) {
+		return hub.Manual("audit_lost", fmt.Sprintf("编码 %s 的资料没有改成，并且现在未审核，请在金蝶里处理：%v", item.Number, err))
 	}
 	return err
 }
+
+func refused(err error) bool { return transport.ClassOf(err) == transport.ClassRejected }
 
 func submitAndAudit(ctx context.Context, client *kingdee.HTTPClient, fields FormFields, id string) error {
 	if err := client.SubmitIDs(ctx, fields.form(), []string{id}); err != nil {

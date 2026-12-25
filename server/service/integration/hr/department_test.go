@@ -1,6 +1,7 @@
 package hr
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -103,6 +104,92 @@ func TestAuditThatCannotBeRestoredIsReported(t *testing.T) {
 	require.Contains(t, f.requireTask(11, manual, "audit_lost").LastErrorMessage, "D1")
 }
 
+// interrupted leaves department 11 un-audited because the network failed in the
+// middle of a rename.
+func interrupted(t *testing.T) *fixture {
+	t.Helper()
+	f := newDepartments(t, dept(11, 1, "D1"), dept(12, 1, "D2"))
+	f.mapCompany("SZ", "200")
+	f.kingdee.refuseAudited = true
+	f.kingdee.add("7", "D1", "部门D1", "", "100", "11")
+	f.round()
+	f.kingdee.change(func() { f.kingdee.dropUnAudit = true })
+	f.organization(11).Name = "新名称"
+	f.round()
+	require.NotEqual(t, success, f.task(11).Status)
+	f.kingdee.change(func() { f.kingdee.offline = false })
+	require.Equal(t, "D", f.kingdee.department(11)["FDocumentStatus"])
+	return f
+}
+
+func TestInterruptedChangeRestoresAudit(t *testing.T) {
+	for name, tc := range map[string]struct {
+		then         func(f *fixture)
+		status, code string
+		kingdeeName  string
+	}{
+		"goes on":      {func(*fixture) {}, success, "", "新名称"},
+		"name refused": {func(f *fixture) { f.kingdee.refuseName = "新名称" }, manual, "rejected:11", "部门D1"},
+		"missing":      {func(f *fixture) { f.organizations = slices.Delete(f.organizations, 1, 2) }, manual, "source_missing", "部门D1"},
+		"no parent":    {func(f *fixture) { f.organization(11).ParentOID = 99 }, manual, "parent_missing", "部门D1"},
+		"another company": {func(f *fixture) {
+			f.organizations = append(f.organizations, company(2, 1, "SZ"))
+			f.organization(11).ParentOID = 2
+		}, manual, "organization_changed", "部门D1"},
+		"waits for its parent": {func(f *fixture) {
+			f.organizations = append(f.organizations, closed(dept(13, 1, "D3")))
+			f.organization(11).ParentOID = 13
+		}, retrying, "waiting", "部门D1"},
+		"closed": {func(f *fixture) {
+			f.organization(11).Active = false
+			f.kingdee.forms["BD_NEWSTAFF"] = []record{{"FSTAFFID": "5", "FDept.FNumber": "D1", "FUseOrgId.FNumber": "100", "FForbidStatus": "A"}}
+		}, retrying, "waiting", "部门D1"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := interrupted(t)
+			tc.then(f)
+			f.round()
+			f.requireTask(11, tc.status, tc.code)
+			got := f.kingdee.department(11)
+			require.Equal(t, []string{audited, tc.kingdeeName}, []string{got["FDocumentStatus"], got["FName"]})
+		})
+	}
+}
+
+func TestInterruptedChangeThatCannotBeRestored(t *testing.T) {
+	for name, then := range map[string]func(f *fixture){
+		"audit_lost":     func(f *fixture) { f.kingdee.refuseName = "新名称" },
+		"source_missing": func(f *fixture) { f.organizations = slices.Delete(f.organizations, 1, 2) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := interrupted(t)
+			f.kingdee.refuseSubmit = true
+			then(f)
+			f.round()
+			require.Contains(t, f.requireTask(11, manual, name).LastErrorMessage, "未审核")
+		})
+	}
+}
+
+func TestRenameWhileInReview(t *testing.T) {
+	f := newDepartments(t, dept(11, 1, "D1"))
+	f.kingdee.refuseAudited = true
+	f.kingdee.add("7", "D1", "旧名称", "", "100", "11")["FDocumentStatus"] = "B"
+	f.round()
+	f.requireTask(11, success, "")
+	require.Equal(t, "部门D1", f.kingdee.department(11)["FName"])
+}
+
+// With a wrong key field Kingdee saves a new document. That must stop there.
+func TestWrongKeyFieldCreatesNoMoreDocuments(t *testing.T) {
+	f := newDepartments(t, dept(11, 1, "D1"))
+	f.kingdee.add("7", "D1", "旧名称", "", "100", "11")
+	f.kingdee.wrongKey = true
+	f.round()
+	f.requireTask(11, manual, "rejected")
+	require.Equal(t, []string{"Create 101"}, f.kingdee.takeWrites())
+}
+
 func TestDepartmentInUseCannotBeReopened(t *testing.T) {
 	f := newDepartments(t, dept(11, 1, "D1"))
 	f.kingdee.refuseAudited, f.kingdee.refuseUnAudit = true, true
@@ -121,7 +208,7 @@ func TestChildWaitsForItsParent(t *testing.T) {
 	f.mapCompany("ROOT", "100")
 	f.retry(12)
 	f.round()
-	require.Equal(t, "上级部门 11 还没有同步完成", f.requireTask(12, retrying, "waiting").LastErrorMessage)
+	require.Equal(t, "上级部门 11 还没有同步完成：金蝶里没有", f.requireTask(12, retrying, "waiting").LastErrorMessage)
 	require.Empty(t, f.kingdee.takeWrites())
 	f.retry(11)
 	f.round()
@@ -134,15 +221,60 @@ func TestChildWaitsUntilItsParentIsUsable(t *testing.T) {
 	parent := f.kingdee.add("7", "D1", "部门D1", "", "100", "11")
 	f.round()
 	f.requireTask(12, success, "")
-	for field, value := range map[string]string{"FDocumentStatus": "D", "FForbidStatus": forbidden, "FUseOrgId.FNumber": "200"} {
+	for field, tc := range map[string]struct{ value, reason string }{
+		"FDocumentStatus":   {"D", "金蝶里未审核"},
+		"FForbidStatus":     {forbidden, "金蝶里已禁用"},
+		"FUseOrgId.FNumber": {"200", "在金蝶属于组织 200，应为 100"},
+	} {
 		before := parent[field]
-		f.kingdee.change(func() { parent[field] = value })
+		f.kingdee.change(func() { parent[field] = tc.value })
 		f.organization(12).Name += "改"
 		f.round()
-		f.requireTask(12, retrying, "waiting")
+		require.Contains(t, f.requireTask(12, retrying, "waiting").LastErrorMessage, tc.reason)
 		f.kingdee.change(func() { parent[field] = before })
 		f.round()
 		f.requireTask(12, success, "")
+	}
+}
+
+func TestChildOfARepeatedParentWaits(t *testing.T) {
+	f := newDepartments(t, dept(11, 1, "D1"), dept(12, 11, "D2"))
+	f.kingdee.add("7", "D1", "部门D1", "", "100", "11")
+	extra := f.kingdee.add("8", "X", "部门X", "", "100", "11")
+	f.round()
+	f.requireTask(11, manual, "target_repeated")
+	f.requireTask(12, retrying, "waiting")
+	f.kingdee.change(func() { extra[sourceField] = "" })
+	f.retry(11)
+	f.round()
+	f.requireTask(11, success, "")
+	f.requireTask(12, success, "")
+}
+
+// Kingdee allows no circle while 11 > 12 > 13 changes places.
+func TestTurnedAroundDepartments(t *testing.T) {
+	for name, parents := range map[string]map[int64]int64{
+		"13 > 12 > 11": {13: 1, 12: 13, 11: 12},
+		"13 > 11 > 12": {13: 1, 11: 13, 12: 11},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newDepartments(t, dept(11, 1, "D1"), dept(12, 11, "D2"), dept(13, 12, "D3"))
+			f.round()
+			for oid, parent := range parents {
+				f.organization(oid).ParentOID = parent
+			}
+			for range 3 {
+				f.round()
+				for oid := range parents {
+					require.NotEqual(t, manual, f.task(oid).Status, f.task(oid).LastErrorMessage)
+				}
+			}
+			numbers := map[int64]string{1: "", 11: "D1", 12: "D2", 13: "D3"}
+			for oid, parent := range parents {
+				f.requireTask(oid, success, "")
+				require.Equal(t, numbers[parent], f.kingdee.department(oid)["FParentID.FNumber"])
+			}
+		})
 	}
 }
 
@@ -216,7 +348,7 @@ func TestUnusableSourceData(t *testing.T) {
 	f.round()
 	f.requireTask(11, manual, "parent_missing")
 	f.requireTask(12, manual, "source_invalid")
-	require.Zero(t, f.kingdee.calls)
+	require.Empty(t, f.kingdee.takeWrites())
 }
 
 func TestSameNumberInAnotherOrganization(t *testing.T) {
@@ -254,6 +386,15 @@ func TestExistingDepartmentWithAnotherNumber(t *testing.T) {
 	f.round()
 	require.Contains(t, f.requireTask(12, manual, "target_exists").LastErrorMessage, "BM02")
 	f.requireTask(13, success, "")
+}
+
+func TestNumberOfAClosedDepartmentIsReused(t *testing.T) {
+	f := newDepartments(t, closed(dept(11, 1, "D1")), dept(12, 1, "D1"))
+	f.kingdee.add("7", "D1", "旧部门", "", "100", "11")
+	f.round()
+	message := f.requireTask(12, manual, "target_exists").LastErrorMessage
+	require.Contains(t, message, "北森 ID 11")
+	require.NotContains(t, message, "hr-check")
 }
 
 func TestRepeatedSourceID(t *testing.T) {

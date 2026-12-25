@@ -18,7 +18,11 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/hub"
 )
 
-const departmentFlow = "hr_department"
+const (
+	departmentFlow = "hr_department"
+	// maxDepth ends the way up when Kingdee's data has a circle.
+	maxDepth = 30
+)
 
 // Flows lists the flows from Beisen to Kingdee.
 func Flows() []hub.Flow {
@@ -94,46 +98,54 @@ func (s departmentSync) open(x *hub.Exec) (d Department, client *kingdee.HTTPCli
 // save creates the department or brings its name and parent up to date.
 func (s departmentSync) save(ctx context.Context, x *hub.Exec) error {
 	d, client, fields, err := s.open(x)
-	if err != nil {
-		return err
-	}
-	switch {
-	case d.Problem == Missing:
-		return hub.Manual("source_missing", "北森查不到这个部门，或它已改成虚拟组织、机构；金蝶没有停用")
-	case !d.Active:
-		return nil // the status step switches it off
-	case d.Problem == ParentMissing:
-		return hub.Manual("parent_missing", "北森没有返回上级部门")
-	case d.Name == "":
-		return hub.Manual("source_invalid", "北森部门没有名称")
-	}
-	org, err := x.FirstMapping(integrationModel.MappingTypeOrganization, integrationModel.SystemTypeBeisen, d.Companies, integrationModel.SystemTypeKingdee)
-	if err != nil {
-		return err
-	}
-	parentNumber := ""
-	if d.ParentOID != 0 {
-		parent, err := findBySource(ctx, client, fields, departmentKey(d.ParentOID))
-		if err != nil {
-			return err
-		}
-		if parent == nil || !parent.Audited || parent.Disabled || !strings.EqualFold(parent.Org, org) {
-			return hub.Wait(fmt.Sprintf("上级部门 %d 还没有同步完成", d.ParentOID))
-		}
-		parentNumber = parent.Number
+	if err != nil || !d.Active && d.Problem != Missing {
+		return err // the status step switches it off
 	}
 	item, err := findBySource(ctx, client, fields, departmentKey(d.OID))
 	if err != nil {
 		return err
 	}
-	if item == nil {
-		return s.create(ctx, x, client, fields, d, org, parentNumber)
+	// An interrupted change can have left the document without its audit. That
+	// comes first: every way out below would leave it like that.
+	note := ""
+	if item != nil && !item.Audited {
+		switch err := submitAndAudit(ctx, client, fields, item.ID); {
+		case err == nil:
+			item.Audited = true
+		case refused(err):
+			note = "。金蝶里这个部门未审核，请一并处理"
+		default:
+			return err
+		}
 	}
-	if err := x.SaveLink(x.BizKey, integrationModel.SystemTypeKingdee, fields.Form, kingdee.Ref{ID: item.ID, Number: item.Number}); err != nil {
+	switch {
+	case d.Problem == Missing:
+		return hub.Manual("source_missing", "北森查不到这个部门，或它已改成虚拟组织、机构；金蝶没有停用"+note)
+	case d.Problem == ParentMissing:
+		return hub.Manual("parent_missing", "北森没有返回上级部门"+note)
+	case d.Name == "":
+		return hub.Manual("source_invalid", "北森部门没有名称"+note)
+	}
+	org, err := x.FirstMapping(integrationModel.MappingTypeOrganization, integrationModel.SystemTypeBeisen, d.Companies, integrationModel.SystemTypeKingdee)
+	if err != nil {
 		return err
 	}
-	if !strings.EqualFold(item.Org, org) {
-		return hub.Manual("organization_changed", fmt.Sprintf("部门在金蝶属于组织 %s，按北森应属于 %s；金蝶部门不能换组织，请人工处理", item.Org, org))
+	if item != nil {
+		if err := x.SaveLink(x.BizKey, integrationModel.SystemTypeKingdee, fields.Form, kingdee.Ref{ID: item.ID, Number: item.Number}); err != nil {
+			return err
+		}
+		if !strings.EqualFold(item.Org, org) {
+			return hub.Manual("organization_changed", fmt.Sprintf("部门在金蝶属于组织 %s，按北森应属于 %s；金蝶部门不能换组织，请人工处理%s", item.Org, org, note))
+		}
+	}
+	parentNumber := ""
+	if d.ParentOID != 0 {
+		if parentNumber, err = usableParent(ctx, client, fields, d.ParentOID, org, item); err != nil {
+			return err
+		}
+	}
+	if item == nil {
+		return s.create(ctx, x, client, fields, d, org, parentNumber)
 	}
 	values := map[string]string{}
 	if item.Name != d.Name {
@@ -151,6 +163,53 @@ func (s departmentSync) save(ctx context.Context, x *hub.Exec) error {
 	return change(ctx, client, fields, *item, values)
 }
 
+// usableParent returns the parent's number in Kingdee, or waits until item can
+// be put under it. item is nil for a new department.
+func usableParent(ctx context.Context, client *kingdee.HTTPClient, fields FormFields, oid int64, org string, item *Item) (string, error) {
+	wait := func(reason string) error {
+		return hub.Wait(fmt.Sprintf("上级部门 %d 还没有同步完成：%s", oid, reason))
+	}
+	parents, err := bySource(ctx, client, fields, departmentKey(oid))
+	switch {
+	case err != nil:
+		return "", err
+	case len(parents) == 0:
+		return "", wait("金蝶里没有")
+	case len(parents) > 1:
+		return "", wait("金蝶有多条资料写了它的北森 ID")
+	}
+	parent := parents[0]
+	switch {
+	case !strings.EqualFold(parent.Org, org):
+		return "", wait(fmt.Sprintf("在金蝶属于组织 %s，应为 %s", parent.Org, org))
+	case parent.Disabled:
+		return "", wait("金蝶里已禁用")
+	case !parent.Audited:
+		return "", wait("金蝶里未审核")
+	case item == nil || item.ParentNumber == parent.Number:
+		return parent.Number, nil
+	}
+	// When departments change places, the parent has to move away first.
+	above := parent
+	for range maxDepth {
+		if above.ParentNumber == "" {
+			break
+		}
+		if strings.EqualFold(above.ParentNumber, item.Number) {
+			return "", wait("在金蝶里还是这个部门的下级")
+		}
+		next, err := Load(ctx, client, fields, equals(fields.NumberField, above.ParentNumber)+" AND "+equals(fields.OrgField, org))
+		if err != nil {
+			return "", err
+		}
+		if len(next) != 1 {
+			break
+		}
+		above = next[0]
+	}
+	return parent.Number, nil
+}
+
 // create refuses when Kingdee seems to have the department already: a second one
 // is hard to remove once it is used.
 func (s departmentSync) create(ctx context.Context, x *hub.Exec, client *kingdee.HTTPClient, fields FormFields, d Department, org, parentNumber string) error {
@@ -158,6 +217,9 @@ func (s departmentSync) create(ctx context.Context, x *hub.Exec, client *kingdee
 	same, err := Load(ctx, client, fields, equals(fields.NumberField, number)+" AND "+equals(fields.OrgField, org))
 	if err != nil {
 		return err
+	}
+	if len(same) > 0 && same[0].SourceID != "" {
+		return hub.Manual("target_exists", fmt.Sprintf("金蝶组织 %s 里编码 %s 已被另一个部门使用（北森 ID %s，内码 %s），请先改掉其中一个编码", org, number, same[0].SourceID, same[0].ID))
 	}
 	if len(same) > 0 {
 		return hub.Manual("target_exists", fmt.Sprintf("金蝶组织 %s 已有编码为 %s 的部门（内码 %s），但没有写这个北森 ID；请先运行 hr-check --compare 对照", org, number, same[0].ID))
@@ -189,10 +251,22 @@ func (s departmentSync) create(ctx context.Context, x *hub.Exec, client *kingdee
 
 func (s departmentSync) audit(ctx context.Context, x *hub.Exec) error {
 	d, client, fields, err := s.open(x)
-	if err != nil || !d.Active {
+	if err != nil {
 		return err
 	}
-	return audit(ctx, client, fields, departmentKey(d.OID))
+	if d.Active {
+		return audit(ctx, client, fields, departmentKey(d.OID))
+	}
+	// A closed department may have to wait for its staff; an interrupted change
+	// must not leave it without its audit meanwhile.
+	item, err := findBySource(ctx, client, fields, departmentKey(d.OID))
+	if err != nil || item == nil || item.Audited || item.Disabled {
+		return err
+	}
+	if err := submitAndAudit(ctx, client, fields, item.ID); !refused(err) {
+		return err
+	}
+	return nil // it is about to be switched off anyway
 }
 
 // status switches the department on, or off once nothing uses it any more.

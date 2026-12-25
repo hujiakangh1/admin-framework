@@ -48,6 +48,9 @@ type fakeKingdee struct {
 	refuseName    string // no document may get this name
 	refuseSubmit  bool
 	dropCreates   bool // creates are saved but never answered
+	dropUnAudit   bool // the network fails right after the next un-audit
+	offline       bool
+	wrongKey      bool // updates create a document, as with a wrong key field
 }
 
 func newFakeKingdee(t *testing.T) *fakeKingdee {
@@ -59,13 +62,16 @@ func newFakeKingdee(t *testing.T) *fakeKingdee {
 
 const (
 	accepted = `{"Result":{"ResponseStatus":{"IsSuccess":true}}}`
-	refused  = `{"Result":{"ResponseStatus":{"IsSuccess":false,"MsgCode":11,"Errors":[{"Message":"不允许"}]}}}`
+	refusal  = `{"Result":{"ResponseStatus":{"IsSuccess":false,"MsgCode":11,"Errors":[{"Message":"不允许"}]}}}`
 )
 
 func (f *fakeKingdee) serve(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls++
+	if f.offline {
+		panic(http.ErrAbortHandler)
+	}
 	service := strings.TrimSuffix(r.URL.Path[strings.LastIndex(r.URL.Path, "Service.")+len("Service."):], ".common.kdsvc")
 	if service == "LoginByAppSecret" {
 		http.SetCookie(w, &http.Cookie{Name: "kdservice-sessionid", Value: "s"})
@@ -164,9 +170,9 @@ func (f *fakeKingdee) save(form string, model map[string]any, fields []string) s
 	values := flatten(model)
 	id := values["FDEPTID"]
 	if f.refuseName != "" && values["FName"] == f.refuseName {
-		return refused
+		return refusal
 	}
-	if id == "0" {
+	if id == "0" || f.wrongKey {
 		f.nextID++
 		id = strconv.Itoa(f.nextID)
 		values["FDEPTID"], values["FDocumentStatus"], values["FForbidStatus"] = id, "A", "A"
@@ -181,8 +187,9 @@ func (f *fakeKingdee) save(form string, model map[string]any, fields []string) s
 		if rec["FDEPTID"] != id {
 			continue
 		}
-		if rec["FForbidStatus"] == forbidden || f.refuseAudited && rec["FDocumentStatus"] == audited {
-			return refused
+		inReview := rec["FDocumentStatus"] == "B"
+		if rec["FForbidStatus"] == forbidden || inReview || f.refuseAudited && rec["FDocumentStatus"] == audited || f.below(form, values["FParentID.FNumber"], rec["FNumber"]) {
+			return refusal
 		}
 		f.writes = append(f.writes, "Update "+id+" "+strings.Join(fields, ","))
 		for key, value := range values {
@@ -190,7 +197,27 @@ func (f *fakeKingdee) save(form string, model map[string]any, fields []string) s
 		}
 		return f.saved(rec)
 	}
-	return refused
+	return refusal
+}
+
+// below tells whether the department with this number is under upper.
+func (f *fakeKingdee) below(form, number, upper string) bool {
+	for range 10 {
+		if number == "" {
+			return false
+		}
+		if number == upper {
+			return true
+		}
+		next := ""
+		for _, rec := range f.forms[form] {
+			if rec["FNumber"] == number {
+				next = rec["FParentID.FNumber"]
+			}
+		}
+		number = next
+	}
+	return true
 }
 
 func (f *fakeKingdee) saved(rec record) string {
@@ -212,20 +239,23 @@ func (f *fakeKingdee) operate(form, name string, ids []string) string {
 		field, from, to = "FForbidStatus", "B", "A"
 	default:
 		f.t.Errorf("unexpected operation %q", name)
-		return refused
+		return refusal
 	}
 	if name == "UnAudit" && f.refuseUnAudit || name == "Submit" && f.refuseSubmit {
-		return refused
+		return refusal
 	}
 	for _, rec := range f.forms[form] {
 		if !slices.Contains(ids, rec["FDEPTID"]) {
 			continue
 		}
 		if !strings.Contains(from, rec[field]) {
-			return refused
+			return refusal
 		}
 		rec[field] = to
 		f.writes = append(f.writes, name+" "+rec["FDEPTID"])
+	}
+	if name == "UnAudit" && f.dropUnAudit {
+		f.dropUnAudit, f.offline = false, true
 	}
 	return accepted
 }
