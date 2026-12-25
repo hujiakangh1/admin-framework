@@ -25,22 +25,23 @@ export function usePublicVisits(portal: Ref<HTMLElement | null>) {
     top: 0
   })
 
-  let position = entryPosition()
   let visit = open(router.currentRoute.value.path)
-  visits.set(position, visit)
+  visits.set(entryPosition(), visit)
   const visitKey = ref(visit.key)
 
+  // A popstate listener would be too late: browsers finish the navigation's
+  // microtasks between two listeners. The router's own history calls both in
+  // one go, before the navigation continues.
   let popped = false
-  const onPopState = () => {
+  const stopHistory = router.options.history.listen(() => {
     popped = true
-  }
-  window.addEventListener('popstate', onPopState)
+  })
 
   const stop = router.afterEach(async (to, _from, failure) => {
     const isPop = popped
     popped = false
     if (failure) return
-    position = entryPosition()
+    const position = entryPosition()
     if (to.path === visit.path) {
       // Only the anchor changed: same page, possibly a new history entry.
       visits.set(position, visit)
@@ -62,7 +63,7 @@ export function usePublicVisits(portal: Ref<HTMLElement | null>) {
   })
 
   onScopeDispose(() => {
-    window.removeEventListener('popstate', onPopState)
+    stopHistory()
     stop()
   })
 
