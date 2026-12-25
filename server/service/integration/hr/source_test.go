@@ -74,16 +74,43 @@ func TestDepartments(t *testing.T) {
 	}
 }
 
-// The payload is stored, so a field added here must be checked against the
+func person(id, department int64, position string) beisen.Employee {
+	return beisen.Employee{Name: "测试员工", Employment: beisen.Employment{UserID: id, JobNumber: "GH-0099", DepartmentOID: department, PositionOID: position}}
+}
+
+func TestUsedPositions(t *testing.T) {
+	organizations := []beisen.Organization{
+		company(1, 0, "ROOT"), dept(11, 1, "D1"), dept(12, 11, "D2"),
+		virtual(dept(13, 11, "V")), virtual(dept(14, 13, "V")), // below 11
+		virtual(dept(15, 1, "V")),                              // below the company
+		virtual(dept(16, 17, "V")), virtual(dept(17, 16, "V")), // a circle
+	}
+	got := UsedPositions(organizations, []beisen.Employee{
+		person(501, 11, "P1"), person(502, 11, "P1"), person(503, 12, "P1"), person(504, 11, "P2"),
+		person(505, 14, "P3"), person(506, 13, "P1"),
+		person(507, 11, ""), person(508, 0, "P1"), person(509, 1, "P1"), person(510, 15, "P1"), person(511, 16, "P1"), person(512, 99, "P1"),
+	}, []string{"1"})
+	require.Equal(t, []Position{
+		{DepartmentOID: 11, PositionOID: "P1", Active: true}, {DepartmentOID: 12, PositionOID: "P1", Active: true},
+		{DepartmentOID: 11, PositionOID: "P2", Active: true}, {DepartmentOID: 11, PositionOID: "P3", Active: true},
+	}, got)
+}
+
+// The payloads are stored, so a field added here must be checked against the
 // design first.
 func TestPayloadsHoldNoPersonalData(t *testing.T) {
-	encoded, err := json.Marshal(Department{Problem: "x"})
-	require.NoError(t, err)
-	var fields map[string]any
-	require.NoError(t, json.Unmarshal(encoded, &fields))
-	var names []string
-	for name := range fields {
-		names = append(names, name)
+	for payload, want := range map[any][]string{
+		&Department{Problem: "x"}: {"oid", "code", "name", "parentOid", "companies", "active", "problem"},
+		&Position{Problem: "x"}:   {"departmentOid", "positionOid", "name", "active", "problem"},
+	} {
+		encoded, err := json.Marshal(payload)
+		require.NoError(t, err)
+		var fields map[string]any
+		require.NoError(t, json.Unmarshal(encoded, &fields))
+		var names []string
+		for name := range fields {
+			names = append(names, name)
+		}
+		require.ElementsMatch(t, want, names)
 	}
-	require.ElementsMatch(t, []string{"oid", "code", "name", "parentOid", "companies", "active", "problem"}, names)
 }
