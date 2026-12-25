@@ -100,6 +100,34 @@ func submitAndAudit(ctx context.Context, client *kingdee.HTTPClient, fields Form
 	return client.AuditIDs(ctx, fields.form(), []string{id})
 }
 
+// restoreAudit ends an interrupted change, which can have left the document
+// without its audit. That comes before everything else, because a step can end
+// in many ways that would leave it like that. When Kingdee refuses, note is to
+// be added to whatever the step reports.
+func restoreAudit(ctx context.Context, client *kingdee.HTTPClient, fields FormFields, item *Item) (note string, err error) {
+	if item == nil || item.Audited {
+		return "", nil
+	}
+	err = submitAndAudit(ctx, client, fields, item.ID)
+	if refused(err) {
+		return "。金蝶里这条资料未审核，请一并处理", nil
+	}
+	item.Audited = err == nil
+	return "", err
+}
+
+// auditClosed is the audit step of something that is about to be switched off
+// but may have to wait: an interrupted change must not leave it without its
+// audit meanwhile.
+func auditClosed(ctx context.Context, client *kingdee.HTTPClient, fields FormFields, sourceID string) error {
+	item, err := findBySource(ctx, client, fields, sourceID)
+	if err != nil || item == nil || item.Disabled {
+		return err
+	}
+	_, err = restoreAudit(ctx, client, fields, item)
+	return err
+}
+
 func audit(ctx context.Context, client *kingdee.HTTPClient, fields FormFields, sourceID string) error {
 	item, err := mustFind(ctx, client, fields, sourceID)
 	if err != nil || item.Audited {
@@ -118,4 +146,40 @@ func setStatus(ctx context.Context, client *kingdee.HTTPClient, fields FormField
 	default:
 		return client.Forbid(ctx, fields.form(), []string{item.ID})
 	}
+}
+
+// activate is the status step of something in use.
+func activate(ctx context.Context, client *kingdee.HTTPClient, fields FormFields, sourceID string) error {
+	item, err := mustFind(ctx, client, fields, sourceID)
+	if err != nil {
+		return err
+	}
+	return setStatus(ctx, client, fields, *item, true)
+}
+
+// inUse counts the enabled documents whose field refers to target. Another
+// organization can have its own document with the same number.
+func inUse(ctx context.Context, client *kingdee.HTTPClient, fields FormFields, field string, target Item) (int, error) {
+	items, err := Load(ctx, client, fields, equals(field, target.Number))
+	count := 0
+	for _, item := range items {
+		if !item.Disabled && strings.EqualFold(item.Org, target.Org) {
+			count++
+		}
+	}
+	return count, err
+}
+
+// open decodes the payload and returns what every step needs. It does not call
+// Kingdee.
+func open(x *hub.Exec, payload any, fields FormFields) (*kingdee.HTTPClient, FormFields, error) {
+	if err := x.Decode(payload); err != nil {
+		return nil, fields, err
+	}
+	client, err := x.Kingdee()
+	if err != nil {
+		return nil, fields, err
+	}
+	sourceField, err := client.BeisenIDField()
+	return client, fields.WithSource(sourceField), err
 }

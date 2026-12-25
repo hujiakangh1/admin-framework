@@ -462,7 +462,7 @@ func TestHalfOfTheDepartmentsDisabled(t *testing.T) {
 }
 
 func TestMissingSourceFieldHoldsTheFlow(t *testing.T) {
-	f := newFixture(t, "{}")
+	f := newFixture(t, "{}", departmentFlow)
 	f.organizations = []beisen.Organization{company(1, 0, "ROOT"), dept(11, 1, "D1")}
 	f.mapCompany("ROOT", "100")
 	f.round()

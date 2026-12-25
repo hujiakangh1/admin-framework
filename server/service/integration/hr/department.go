@@ -3,18 +3,14 @@ package hr
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"maps"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
-	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/beisen"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/kingdee"
-	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/hub"
 )
 
@@ -24,22 +20,20 @@ const (
 	maxDepth = 30
 )
 
-// Flows lists the flows from Beisen to Kingdee.
-func Flows() []hub.Flow {
-	s := departmentSync{DefaultFields()}
-	return []hub.Flow{{
-		Name: departmentFlow, Title: "北森部门同步", Interval: 30 * time.Minute, Poll: s.poll,
+type departmentSync struct{ fields FieldMap }
+
+func departmentKey(oid int64) string { return strconv.FormatInt(oid, 10) }
+
+func (s departmentSync) flow() hub.Flow {
+	return hub.Flow{
+		Name: departmentFlow, Title: "北森部门同步", Interval: interval, Poll: s.poll,
 		Steps: []hub.Step{
 			{Name: "save", Title: "保存", Run: s.save},
 			{Name: "audit", Title: "审核", Run: s.audit},
 			{Name: "status", Title: "启用或停用", Run: s.status},
 		},
-	}}
+	}
 }
-
-type departmentSync struct{ fields FieldMap }
-
-func departmentKey(oid int64) string { return strconv.FormatInt(oid, 10) }
 
 // poll reads the whole organization tree as of today, so that a change planned
 // for later is not carried out early.
@@ -48,12 +42,9 @@ func (s departmentSync) poll(ctx context.Context, p *hub.PollRun) error {
 	if err != nil {
 		return err
 	}
-	organizations, err := client.Organizations(ctx, time.Now())
+	organizations, err := organizationTree(ctx, client, s.fields.CompanyTypes, time.Now())
 	if err != nil {
 		return err
-	}
-	if !slices.ContainsFunc(organizations, func(o beisen.Organization) bool { return slices.Contains(s.fields.CompanyTypes, o.BroadType) }) {
-		return transport.WithClass(transport.ClassConnection, errors.New("configuration_error: 北森组织里没有 companyTypes 指定的机构，请核对组织大类代码"))
 	}
 	known, err := p.Known()
 	if err != nil {
@@ -83,16 +74,9 @@ func (s departmentSync) poll(ctx context.Context, p *hub.PollRun) error {
 	return p.EmitSnapshot(items)
 }
 
-// open returns what every step needs. It does not call Kingdee.
 func (s departmentSync) open(x *hub.Exec) (d Department, client *kingdee.HTTPClient, fields FormFields, err error) {
-	if err = x.Decode(&d); err != nil {
-		return d, nil, fields, err
-	}
-	if client, err = x.Kingdee(); err != nil {
-		return d, nil, fields, err
-	}
-	sourceField, err := client.BeisenIDField()
-	return d, client, s.fields.Department.WithSource(sourceField), err
+	client, fields, err = open(x, &d, s.fields.Department)
+	return d, client, fields, err
 }
 
 // save creates the department or brings its name and parent up to date.
@@ -105,18 +89,9 @@ func (s departmentSync) save(ctx context.Context, x *hub.Exec) error {
 	if err != nil {
 		return err
 	}
-	// An interrupted change can have left the document without its audit. That
-	// comes first: every way out below would leave it like that.
-	note := ""
-	if item != nil && !item.Audited {
-		switch err := submitAndAudit(ctx, client, fields, item.ID); {
-		case err == nil:
-			item.Audited = true
-		case refused(err):
-			note = "。金蝶里这个部门未审核，请一并处理"
-		default:
-			return err
-		}
+	note, err := restoreAudit(ctx, client, fields, item)
+	if err != nil {
+		return err
 	}
 	switch {
 	case d.Problem == Missing:
@@ -163,29 +138,39 @@ func (s departmentSync) save(ctx context.Context, x *hub.Exec) error {
 	return change(ctx, client, fields, *item, values)
 }
 
+// usableDepartment returns a department that others can refer to, or waits for
+// it. label tells what it is to them.
+func usableDepartment(ctx context.Context, client *kingdee.HTTPClient, fields FormFields, oid int64, label string) (Item, error) {
+	found, err := bySource(ctx, client, fields, departmentKey(oid))
+	switch {
+	case err != nil:
+		return Item{}, err
+	case len(found) == 0:
+		return Item{}, waitFor(label, oid, "金蝶里没有")
+	case len(found) > 1:
+		return Item{}, waitFor(label, oid, "金蝶有多条资料写了它的北森 ID")
+	case found[0].Disabled:
+		return Item{}, waitFor(label, oid, "金蝶里已禁用")
+	case !found[0].Audited:
+		return Item{}, waitFor(label, oid, "金蝶里未审核")
+	}
+	return found[0], nil
+}
+
+func waitFor(label string, oid int64, reason string) error {
+	return hub.Wait(fmt.Sprintf("%s %d 还没有同步完成：%s", label, oid, reason))
+}
+
 // usableParent returns the parent's number in Kingdee, or waits until item can
 // be put under it. item is nil for a new department.
 func usableParent(ctx context.Context, client *kingdee.HTTPClient, fields FormFields, oid int64, org string, item *Item) (string, error) {
-	wait := func(reason string) error {
-		return hub.Wait(fmt.Sprintf("上级部门 %d 还没有同步完成：%s", oid, reason))
-	}
-	parents, err := bySource(ctx, client, fields, departmentKey(oid))
+	const label = "上级部门"
+	parent, err := usableDepartment(ctx, client, fields, oid, label)
 	switch {
 	case err != nil:
 		return "", err
-	case len(parents) == 0:
-		return "", wait("金蝶里没有")
-	case len(parents) > 1:
-		return "", wait("金蝶有多条资料写了它的北森 ID")
-	}
-	parent := parents[0]
-	switch {
 	case !strings.EqualFold(parent.Org, org):
-		return "", wait(fmt.Sprintf("在金蝶属于组织 %s，应为 %s", parent.Org, org))
-	case parent.Disabled:
-		return "", wait("金蝶里已禁用")
-	case !parent.Audited:
-		return "", wait("金蝶里未审核")
+		return "", waitFor(label, oid, fmt.Sprintf("在金蝶属于组织 %s，应为 %s", parent.Org, org))
 	case item == nil || item.ParentNumber == parent.Number:
 		return parent.Number, nil
 	}
@@ -196,7 +181,7 @@ func usableParent(ctx context.Context, client *kingdee.HTTPClient, fields FormFi
 			break
 		}
 		if strings.EqualFold(above.ParentNumber, item.Number) {
-			return "", wait("在金蝶里还是这个部门的下级")
+			return "", waitFor(label, oid, "在金蝶里还是这个部门的下级")
 		}
 		next, err := Load(ctx, client, fields, equals(fields.NumberField, above.ParentNumber)+" AND "+equals(fields.OrgField, org))
 		if err != nil {
@@ -257,16 +242,7 @@ func (s departmentSync) audit(ctx context.Context, x *hub.Exec) error {
 	if d.Active {
 		return audit(ctx, client, fields, departmentKey(d.OID))
 	}
-	// A closed department may have to wait for its staff; an interrupted change
-	// must not leave it without its audit meanwhile.
-	item, err := findBySource(ctx, client, fields, departmentKey(d.OID))
-	if err != nil || item == nil || item.Audited || item.Disabled {
-		return err
-	}
-	if err := submitAndAudit(ctx, client, fields, item.ID); !refused(err) {
-		return err
-	}
-	return nil // it is about to be switched off anyway
+	return auditClosed(ctx, client, fields, departmentKey(d.OID))
 }
 
 // status switches the department on, or off once nothing uses it any more.
@@ -276,11 +252,7 @@ func (s departmentSync) status(ctx context.Context, x *hub.Exec) error {
 		return err
 	}
 	if d.Active {
-		item, err := mustFind(ctx, client, fields, departmentKey(d.OID))
-		if err != nil {
-			return err
-		}
-		return setStatus(ctx, client, fields, *item, true)
+		return activate(ctx, client, fields, departmentKey(d.OID))
 	}
 	item, err := findBySource(ctx, client, fields, departmentKey(d.OID))
 	if err != nil || item == nil || item.Disabled {
@@ -298,17 +270,4 @@ func (s departmentSync) status(ctx context.Context, x *hub.Exec) error {
 		return hub.Wait(fmt.Sprintf("还有 %d 个下级部门、%d 条任岗没有停用", children, assignments))
 	}
 	return setStatus(ctx, client, fields, *item, false)
-}
-
-// inUse counts the enabled documents whose field refers to the department.
-// Another organization can have its own department with the same number.
-func inUse(ctx context.Context, client *kingdee.HTTPClient, fields FormFields, field string, department Item) (int, error) {
-	items, err := Load(ctx, client, fields, equals(field, department.Number))
-	count := 0
-	for _, item := range items {
-		if !item.Disabled && strings.EqualFold(item.Org, department.Org) {
-			count++
-		}
-	}
-	return count, err
 }
