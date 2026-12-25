@@ -10,10 +10,15 @@ import (
 
 func TestArguments(t *testing.T) {
 	for name, args := range map[string][]string{
-		"no mode":        {},
-		"extra argument": {"--probe", "extra"},
-		"negative user":  {"--probe", "--user", "-1"},
-		"unknown flag":   {"--stamp", "x"},
+		"no mode":                 {},
+		"both modes":              {"--probe", "--compare", "x"},
+		"user without probe":      {"--compare", "x", "--user", "1"},
+		"fields without compare":  {"--probe", "--kingdee-fields", "kingdee-fields.json"},
+		"kingdee without compare": {"--probe", "--kingdee", "1"},
+		"missing fields file":     {"--compare", "x", "--kingdee-fields", "none.json"},
+		"extra argument":          {"--probe", "extra"},
+		"negative user":           {"--probe", "--user", "-1"},
+		"unknown flag":            {"--stamp", "x"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var output bytes.Buffer
@@ -26,6 +31,8 @@ func TestArguments(t *testing.T) {
 	var got options
 	require.Zero(t, run([]string{"-c", "x.yaml", "--probe", "--beisen", "3", "--user", "7"}, &bytes.Buffer{}, func(o options) error { got = o; return nil }))
 	require.Equal(t, options{config: "x.yaml", probe: true, beisen: 3, user: 7}, got)
+	require.Zero(t, run([]string{"--compare", "out", "--kingdee", "4"}, &bytes.Buffer{}, func(o options) error { got = o; return nil }))
+	require.Equal(t, options{compare: "out", kingdee: 4, fields: defaultFields(t)}, got)
 }
 
 func TestFailuresStayPrivate(t *testing.T) {
