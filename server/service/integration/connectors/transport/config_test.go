@@ -78,3 +78,27 @@ func TestDailyCallLimitOption(t *testing.T) {
 	_, err = ParseOptions("lingxing", `{"dailyCallLimit":500}`)
 	require.Error(t, err)
 }
+
+func TestParseOptionsBeisen(t *testing.T) {
+	options, err := ParseOptions("beisen", `{"rootOrgId":900100000}`)
+	require.NoError(t, err)
+	require.EqualValues(t, 900100000, options.RootOrgID)
+	require.Equal(t, []int{0, 2}, options.EmployTypes)
+	options, err = ParseOptions("beisen", `{"rootOrgId":1,"employTypes":[1]}`)
+	require.NoError(t, err)
+	require.Equal(t, []int{1}, options.EmployTypes)
+	for raw, message := range map[string]string{
+		``:                                    "rootOrgId must be a positive number",
+		`{}`:                                  "rootOrgId must be a positive number",
+		`{"rootOrgId":-1}`:                    "rootOrgId must be a positive number",
+		`{"rootOrgId":1,"employTypes":[-1]}`:  "employTypes must be different numbers of 0 or more",
+		`{"rootOrgId":1,"employTypes":[2,2]}`: "employTypes must be different numbers of 0 or more",
+	} {
+		_, err := ParseOptions("beisen", raw)
+		require.EqualError(t, err, message, raw)
+	}
+	for system, raw := range map[string]string{"kingdee": `{"rootOrgId":1}`, "lingxing": `{"employTypes":[0]}`, "beisen": `{"rootOrgId":1,"taxRate":1}`} {
+		_, err := ParseOptions(system, raw)
+		require.Error(t, err, system)
+	}
+}

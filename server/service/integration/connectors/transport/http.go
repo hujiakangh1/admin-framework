@@ -27,8 +27,10 @@ type Request struct {
 	ContentType string
 	Body        io.Reader
 	Cookies     []*http.Cookie
-	MaxBytes    int64
-	Operation   string
+	// Bearer is sent as the Authorization header when it is not empty.
+	Bearer    string
+	MaxBytes  int64
+	Operation string
 	// Write marks a request that may change remote data: once it is sent, a
 	// lost reply leaves its outcome unknown.
 	Write bool
@@ -75,6 +77,9 @@ func Do(ctx context.Context, client *http.Client, r Request) (Response, error) {
 		req.Header.Set("Content-Type", r.ContentType)
 	}
 	req.Header.Set("Accept", "application/json")
+	if r.Bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+r.Bearer)
+	}
 	for _, cookie := range r.Cookies {
 		req.AddCookie(cookie)
 	}
@@ -96,7 +101,7 @@ func Do(ctx context.Context, client *http.Client, r Request) (Response, error) {
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return Response{}, WithClass(statusClass(response.StatusCode, lost), fmt.Errorf("remote_error: %s endpoint returned HTTP %d", op, response.StatusCode))
+		return Response{}, &Error{Class: statusClass(response.StatusCode, lost), Status: response.StatusCode, Err: fmt.Errorf("remote_error: %s endpoint returned HTTP %d", op, response.StatusCode)}
 	}
 	data, err := io.ReadAll(io.LimitReader(response.Body, maxBytes+1))
 	if err != nil {
@@ -136,7 +141,7 @@ func Login(ctx context.Context, client *http.Client, baseURL, endpoint, contentT
 	if err != nil {
 		err = authWording(err)
 		if ClassOf(err) == ClassRejected {
-			err = WithClass(ClassConnection, err)
+			err = &Error{Class: ClassConnection, Status: StatusOf(err), Err: err}
 		}
 		return Response{}, err
 	}
