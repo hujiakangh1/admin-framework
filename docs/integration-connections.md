@@ -130,7 +130,7 @@ go run ./cmd/integration-provision --provision --authority=888 --apply
 ```
 
 - `rootOrgId`：必填，同步范围的根组织 ID，一般是 900 加租户 ID。
-- `employTypes`：雇佣类型，默认 `[0,2]`（内部员工、实习生）。公开资料的取值不一致，以 `hr-check --probe` 的结果为准。
+- `employTypes`：雇佣类型，默认 `[0,2]`（内部员工、实习生）。公开资料的取值不一致，以 `hr-check --probe` 第 3 步列出的全部类型为准。
 - 服务器要能访问 `openapi.italent.cn`。
 - “测试连接”会取一次令牌，再读取根组织。提示 `beisen organization … does not exist` 时，检查根组织 ID 和接口账号的权限。
 - 目前只有连接配置和只读核对工具，**保存北森连接不会触发任何同步**。工具用法见 `docs/integration-joint-test.md` 第 9 步。

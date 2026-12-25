@@ -11,6 +11,7 @@
 | `TestConnection` | 取令牌并读取根组织 |
 | `Organizations(day)` | 根组织及全部下级，含停用和虚拟组织 |
 | `Employees(day, latest)` | 当天在职的人，每人一条主职。`latest=false` 取当天生效的任职，`true` 取最新任职（可能未来才生效） |
+| `AllEmployees(day)` | 同上，但不限雇佣类型，只给 `--probe` 找出连接配置漏掉的类型 |
 | `Employments(userIDs, latestOnly)` | 按 UserID 查任职，离职的人也能查到；查不到的人不在结果里 |
 | `Positions(oids)` | 按 ID 查职位 |
 
@@ -30,4 +31,6 @@
 
 - `--probe`：核对北森接口的真实行为，只显示数量和代码。
 - `--compare <目录>`：对照部门和员工，输出 CSV。规则在 `compare.go` 的 `match`，不访问网络。
+- 金蝶同一个部门在每个组织各有一条，不同部门也可能在不同组织用同一编码。编码、名称、上级和北森 ID 都相同才合并成一行，其余各占一行，不会从结果里消失。
+- **1B 读取 CSV 前要还原单元格**：`report.go` 的 `excelCell` 会把数字、日期和公式样式的内容写成 `="…"`，超过 255 字的前面加 `'`。
 - 金蝶的表单和字段标识在 `kingdee-fields.json`，来自公开资料，未在 9.1 核对；可用 `--kingdee-fields` 替换，不必重新编译。
