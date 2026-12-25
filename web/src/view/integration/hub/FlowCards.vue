@@ -270,7 +270,7 @@
 
   .hub-card__alerts {
     margin: 0;
-    padding: 8px 10px 8px 24px;
+    padding: 8px 10px;
     border-radius: 6px;
     background: var(--el-color-warning-light-9);
     font-size: 12px;
