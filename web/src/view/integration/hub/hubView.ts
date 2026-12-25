@@ -38,7 +38,16 @@ const errors: Record<string, string> = {
   mapping_missing: '缺少映射',
   payload_invalid: '来源数据无效',
   payload_unreadable: '来源数据无法读取',
-  waiting: '等待前置数据'
+  waiting: '等待前置数据',
+  source_missing: '来源查不到',
+  parent_missing: '缺少上级',
+  source_invalid: '来源数据不完整',
+  target_exists: '金蝶已有同编码',
+  target_repeated: '金蝶重复对应',
+  target_missing: '金蝶资料不存在',
+  target_in_use: '金蝶资料已被使用',
+  organization_changed: '所属组织变化',
+  audit_lost: '金蝶未恢复审核'
 }
 
 export const hubStatusTag = (code: string): StatusTag =>
