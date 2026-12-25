@@ -37,8 +37,11 @@ const (
 	HubPollFailed  = "failed"
 )
 
-// HubMessageLimit is the column size of hub messages, in characters.
-const HubMessageLimit = 500
+// Column sizes of hub messages and error codes, in characters.
+const (
+	HubMessageLimit   = 500
+	HubErrorCodeLimit = 80
+)
 
 // HubModel is the common part of the hub tables. They have no soft delete: a
 // deleted row would still occupy its unique key.

@@ -96,30 +96,34 @@ const (
 type failure struct {
 	kind          failureKind
 	code, message string
+	// hidden means the error says more than message, which only the service
+	// log may show.
+	hidden bool
 }
 
 const internalErrorCode = "internal_error"
 
-// classify decides what happens after err. The text of an error without a
-// class may contain SQL or source data, so internalMessage replaces it.
+// classify decides what happens after err. Only the text of a Manual or
+// classified error itself is kept: anything around it, and every other error,
+// may contain SQL or source data. internalMessage stands for the latter.
 func classify(err error, internalMessage string) failure {
 	var manual *manualError
 	if errors.As(err, &manual) {
-		return failure{failureManual, manual.code, manual.message}
+		return failure{failureManual, manual.code, manual.message, err.Error() != manual.Error()}
 	}
-	class := transport.ClassOf(err)
-	code := string(class)
-	if remote := transport.CodeOf(err); remote != 0 {
-		code = fmt.Sprintf("%s:%d", class, remote)
+	var classified *transport.Error
+	if !errors.As(err, &classified) {
+		return failure{failureRetry, internalErrorCode, internalMessage, true}
 	}
-	switch class {
-	case transport.ClassTransient, transport.ClassUnknown:
-		return failure{failureRetry, code, err.Error()}
+	f := failure{failureRetry, string(classified.Class), classified.Error(), err.Error() != classified.Error()}
+	if classified.Code != 0 {
+		f.code = fmt.Sprintf("%s:%d", classified.Class, classified.Code)
+	}
+	switch classified.Class {
 	case transport.ClassRejected:
-		return failure{failureManual, code, err.Error()}
+		f.kind = failureManual
 	case transport.ClassConnection:
-		return failure{failureConnection, code, err.Error()}
-	default:
-		return failure{failureRetry, internalErrorCode, internalMessage}
+		f.kind = failureConnection
 	}
+	return f
 }

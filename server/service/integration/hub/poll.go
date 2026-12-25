@@ -124,7 +124,7 @@ func (r *Runner) poll(flow Flow, now time.Time) {
 		updates = map[string]any{"next_poll_at": storedTime(now)}
 	default:
 		f := classify(pollErr, pollErrorMessage)
-		if f.code == internalErrorCode {
+		if f.hidden {
 			r.logger.Error("流程拉取出错", zap.String("flow", flow.Name), zap.Error(pollErr))
 		}
 		updates["last_poll_status"] = integrationModel.HubPollFailed

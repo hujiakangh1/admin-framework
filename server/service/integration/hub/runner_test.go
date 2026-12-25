@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
 	integration "github.com/flipped-aurora/gin-vue-admin/server/service/integration"
@@ -178,6 +179,8 @@ func TestRunnerErrorTable(t *testing.T) {
 		"unknown":        {classified(transport.ClassUnknown, 6, "remote_error: b"), integrationModel.HubStatusRetrying, "unknown:6", "remote_error: b", integrationModel.HubResultRetry},
 		"rejected":       {classified(transport.ClassRejected, 11, "remote_error: c"), integrationModel.HubStatusManual, "rejected:11", "remote_error: c", integrationModel.HubResultManual},
 		"connection":     {classified(transport.ClassConnection, 15, "remote_error: d"), integrationModel.HubStatusPending, "connection:15", "remote_error: d", integrationModel.HubResultHeld},
+		"wrapped class":  {fmt.Errorf("save secret-payload: %w", classified(transport.ClassTransient, 0, "network_error: a")), integrationModel.HubStatusRetrying, "transient", "network_error: a", integrationModel.HubResultRetry},
+		"joined class":   {errors.Join(errors.New("sql: secret-payload"), classified(transport.ClassRejected, 11, "remote_error: c")), integrationModel.HubStatusManual, "rejected:11", "remote_error: c", integrationModel.HubResultManual},
 		"unclassified":   {errors.New("sql: secret"), integrationModel.HubStatusRetrying, "internal_error", private, integrationModel.HubResultRetry},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -230,6 +233,46 @@ func TestInternalErrorTextStaysPrivate(t *testing.T) {
 	logged := f.logs.FilterMessage("流程步骤出错").All()
 	require.Len(t, logged, 1)
 	require.Contains(t, fmt.Sprint(logged[0].ContextMap()), "secret-payload")
+}
+
+// What a step adds around a known error may be source data, so only the known
+// text is stored; the rest is in the service log.
+func TestWrappedErrorIsLogged(t *testing.T) {
+	flow := flowOf("f", func(_ context.Context, x *Exec) error {
+		err := classified(transport.ClassTransient, 0, "network_error: a")
+		if x.BizKey == "E1" {
+			return fmt.Errorf("save secret-payload: %w", err)
+		}
+		return err
+	})
+	f := newRunnerFixture(t, flow)
+	f.enqueue(flow, "E1", 1, "a")
+	f.enqueue(flow, "E2", 1, "a")
+	f.runner.runTasks(flow)
+	logged := f.logs.FilterMessage("流程步骤出错").All()
+	require.Len(t, logged, 1)
+	require.Contains(t, fmt.Sprint(logged[0].ContextMap()), "secret-payload")
+}
+
+// MySQL refuses text that is too long or not UTF-8. If the result could not be
+// saved, the step would run again and again.
+func TestOddErrorTextIsStored(t *testing.T) {
+	flow := flowOf("f", func(context.Context, *Exec) error {
+		return Manual(strings.Repeat("码", 81), "bad \xe5\xbc"+strings.Repeat("长", 600))
+	})
+	f := newRunnerFixture(t, flow)
+	f.enqueue(flow, "E1", 1, "a")
+	f.runner.runTasks(flow)
+	task := loadTask(t, f.db, "E1")
+	require.Equal(t, integrationModel.HubStatusManual, task.Status)
+	log := loadLogs(t, f.db, task.ID)[0]
+	for limit, texts := range map[int][]string{80: {task.LastErrorCode, log.ErrorCode}, 500: {task.LastErrorMessage, log.Message}} {
+		for _, text := range texts {
+			require.True(t, utf8.ValidString(text))
+			require.LessOrEqual(t, utf8.RuneCountInString(text), limit)
+			require.NotEmpty(t, text)
+		}
+	}
 }
 
 func TestPanicIsRecovered(t *testing.T) {

@@ -191,7 +191,7 @@ func (r *Runner) runTasks(flow Flow) {
 // errors of saving the task's state.
 func (r *Runner) runTask(queue *Queue, c *claim) error {
 	if c.payloadErr != nil {
-		return r.fail(queue, c, failure{failureManual, "payload_unreadable", c.payloadErr.Error()}, 0)
+		return r.fail(queue, c, failure{kind: failureManual, code: "payload_unreadable", message: c.payloadErr.Error()}, 0)
 	}
 	exec := &Exec{
 		BizKey: c.task.BizKey, Version: c.task.SourceVersion,
@@ -217,7 +217,7 @@ func (r *Runner) runTask(queue *Queue, c *claim) error {
 				return r.release(queue, c, took)
 			}
 			f := classify(err, stepErrorMessage)
-			if f.code == internalErrorCode {
+			if f.hidden {
 				r.logger.Error("流程步骤出错", zap.String("flow", c.flow.Name), zap.Uint("taskId", c.task.ID), zap.String("step", step.Name), zap.Error(err))
 			}
 			return r.fail(queue, c, f, took)

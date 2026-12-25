@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -309,7 +310,7 @@ func (q *Queue) finish(c *claim, end outcome, entry logEntry) error {
 			"attempts":           end.attempts,
 			"lease_token":        "",
 			"lease_until":        nil,
-			"last_error_code":    end.code,
+			"last_error_code":    limitText(end.code, integrationModel.HubErrorCodeLimit),
 			"last_error_message": limitMessage(end.message),
 			"manual_since":       nil,
 		}
@@ -346,14 +347,20 @@ func saveLog(tx *gorm.DB, task integrationModel.HubTask, entry logEntry, operato
 		SourceVersion: task.SourceVersion,
 		Step:          entry.step,
 		Result:        entry.result,
-		ErrorCode:     entry.code,
+		ErrorCode:     limitText(entry.code, integrationModel.HubErrorCodeLimit),
 		Message:       limitMessage(entry.message),
 		DurationMs:    entry.took.Milliseconds(),
 		OperatorID:    operatorID,
 	}).Error
 }
 
-// limitMessage fits the column; Truncate adds one character when it cuts.
 func limitMessage(message string) string {
-	return transport.Truncate(message, integrationModel.HubMessageLimit-1)
+	return limitText(message, integrationModel.HubMessageLimit)
+}
+
+// limitText makes text fit its column. MySQL refuses text that is too long or
+// not UTF-8, and a result that cannot be saved would repeat the step forever.
+// Truncate adds one character when it cuts.
+func limitText(text string, limit int) string {
+	return transport.Truncate(strings.ToValidUTF8(text, "?"), limit-1)
 }
