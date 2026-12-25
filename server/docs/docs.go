@@ -4715,6 +4715,359 @@ const docTemplate = `{
                 }
             }
         },
+        "/integration/hub/flow": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "enabled 必填。频率只能是 5、10、30、60、1440 分钟；不拉取的流程忽略频率。开启后 1 分钟内拉取一次。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "IntegrationHub"
+                ],
+                "summary": "修改集成流程开关和频率",
+                "parameters": [
+                    {
+                        "description": "流程、是否开启、频率（分钟）",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.HubFlowReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "修改后的流程",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/integration.HubFlow"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/hub/flow/run": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "安排流程在 1 分钟内拉取一次，并解除因连接问题的暂停。流程关闭或不需要拉取时拒绝。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "IntegrationHub"
+                ],
+                "summary": "立即拉取集成流程",
+                "parameters": [
+                    {
+                        "description": "流程",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.HubRunReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "已安排拉取",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/hub/flowList": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "返回每个流程的开关、频率、步骤名称、上次拉取结果、各状态任务数和提醒，以及可选频率和当日金蝶调用量。没有默认金蝶连接时 usage 为 null。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "IntegrationHub"
+                ],
+                "summary": "获取集成流程列表",
+                "responses": {
+                    "200": {
+                        "description": "集成流程列表",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/hub.Overview"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/hub/task": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "返回任务、流程步骤、最近 100 条日志、对应单据和操作人昵称。流程已删除时 steps 为空。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "IntegrationHub"
+                ],
+                "summary": "获取流程任务详情",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "任务ID",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "流程任务详情",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/hub.TaskDetail"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/hub/task/action": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "只处理待人工的任务，一次 1 到 100 个。retry 从当前步骤继续，restart 从第一步重来，ignore 放弃并必须填写原因。没有处理的任务和原因在 skipped 中。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "IntegrationHub"
+                ],
+                "summary": "重试或忽略流程任务",
+                "parameters": [
+                    {
+                        "description": "操作、任务ID、原因",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.HubActionReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "处理结果",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/hub.ActionResult"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/hub/taskList": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "bizKey 匹配业务键的开头，其余条件为精确匹配，按更新时间倒序。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "IntegrationHub"
+                ],
+                "summary": "获取流程任务列表",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "beginning of the key",
+                        "name": "bizKey",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "name": "errorCode",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "name": "flow",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "关键字",
+                        "name": "keyword",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页大小",
+                        "name": "pageSize",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "name": "status",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "流程任务列表",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/definitions/response.PageResult"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "list": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "$ref": "#/definitions/integration.HubTask"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ]
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/integration/kingdeeLingxing/config": {
             "put": {
                 "security": [
@@ -11890,6 +12243,385 @@ const docTemplate = `{
                 }
             }
         },
+        "hub.ActionResult": {
+            "type": "object",
+            "properties": {
+                "done": {
+                    "type": "integer"
+                },
+                "skipped": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/hub.SkippedTask"
+                    }
+                }
+            }
+        },
+        "hub.Alert": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "hub.FlowView": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "integer"
+                },
+                "alerts": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/hub.Alert"
+                    }
+                },
+                "counts": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "integer"
+                    }
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "cursorTime": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "failedPolls": {
+                    "type": "integer"
+                },
+                "flow": {
+                    "type": "string"
+                },
+                "holdReason": {
+                    "type": "string"
+                },
+                "holdUntil": {
+                    "type": "string"
+                },
+                "intervalMinutes": {
+                    "type": "integer"
+                },
+                "lastPollAt": {
+                    "type": "string"
+                },
+                "lastPollMessage": {
+                    "type": "string"
+                },
+                "lastPollStatus": {
+                    "type": "string"
+                },
+                "nextPollAt": {
+                    "type": "string"
+                },
+                "pollOkAt": {
+                    "description": "PollOKAt is reset when the flow is enabled, so a flow that was off for a\nwhile is not reported as overdue.",
+                    "type": "string"
+                },
+                "polls": {
+                    "type": "boolean"
+                },
+                "steps": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/hub.StepView"
+                    }
+                },
+                "title": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                },
+                "updatedBy": {
+                    "type": "integer"
+                }
+            }
+        },
+        "hub.Overview": {
+            "type": "object",
+            "properties": {
+                "flows": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/hub.FlowView"
+                    }
+                },
+                "intervals": {
+                    "description": "polling intervals to choose from, in minutes",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "usage": {
+                    "description": "nil without a default Kingdee connection",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/hub.UsageView"
+                        }
+                    ]
+                }
+            }
+        },
+        "hub.SkippedTask": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "hub.StepView": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "hub.TaskDetail": {
+            "type": "object",
+            "properties": {
+                "links": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/integration.HubDocLink"
+                    }
+                },
+                "logs": {
+                    "description": "newest first",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/integration.HubTaskLog"
+                    }
+                },
+                "operators": {
+                    "description": "Operators names the people in Logs by user ID.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                },
+                "steps": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/hub.StepView"
+                    }
+                },
+                "task": {
+                    "$ref": "#/definitions/integration.HubTask"
+                }
+            }
+        },
+        "hub.UsageView": {
+            "type": "object",
+            "properties": {
+                "calls": {
+                    "type": "integer"
+                },
+                "limit": {
+                    "type": "integer"
+                },
+                "warning": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "integration.HubDocLink": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "integer"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "flow": {
+                    "type": "string"
+                },
+                "sourceNo": {
+                    "type": "string"
+                },
+                "sourceVersion": {
+                    "type": "integer"
+                },
+                "targetId": {
+                    "type": "string"
+                },
+                "targetNo": {
+                    "type": "string"
+                },
+                "targetSystem": {
+                    "type": "string"
+                },
+                "targetType": {
+                    "type": "string"
+                },
+                "taskId": {
+                    "type": "integer"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "integration.HubFlow": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "integer"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "cursorTime": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "failedPolls": {
+                    "type": "integer"
+                },
+                "flow": {
+                    "type": "string"
+                },
+                "holdReason": {
+                    "type": "string"
+                },
+                "holdUntil": {
+                    "type": "string"
+                },
+                "intervalMinutes": {
+                    "type": "integer"
+                },
+                "lastPollAt": {
+                    "type": "string"
+                },
+                "lastPollMessage": {
+                    "type": "string"
+                },
+                "lastPollStatus": {
+                    "type": "string"
+                },
+                "nextPollAt": {
+                    "type": "string"
+                },
+                "pollOkAt": {
+                    "description": "PollOKAt is reset when the flow is enabled, so a flow that was off for a\nwhile is not reported as overdue.",
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                },
+                "updatedBy": {
+                    "type": "integer"
+                }
+            }
+        },
+        "integration.HubTask": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "integer"
+                },
+                "attempts": {
+                    "type": "integer"
+                },
+                "bizKey": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "dirty": {
+                    "type": "boolean"
+                },
+                "flow": {
+                    "type": "string"
+                },
+                "lastErrorCode": {
+                    "type": "string"
+                },
+                "lastErrorMessage": {
+                    "type": "string"
+                },
+                "leaseUntil": {
+                    "type": "string"
+                },
+                "manualSince": {
+                    "type": "string"
+                },
+                "nextRunAt": {
+                    "type": "string"
+                },
+                "sourceVersion": {
+                    "type": "integer"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "step": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "integration.HubTaskLog": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "integer"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "durationMs": {
+                    "type": "integer"
+                },
+                "errorCode": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "operatorId": {
+                    "type": "integer"
+                },
+                "result": {
+                    "type": "string"
+                },
+                "sourceVersion": {
+                    "type": "integer"
+                },
+                "step": {
+                    "type": "string"
+                },
+                "taskId": {
+                    "type": "integer"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
         "integration.KingdeeLingxingRecord": {
             "type": "object",
             "properties": {
@@ -12494,6 +13226,55 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "username": {
+                    "type": "string"
+                }
+            }
+        },
+        "request.HubActionReq": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "description": "retry, restart or ignore",
+                    "type": "string"
+                },
+                "ids": {
+                    "description": "1 to 100 tasks",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "reason": {
+                    "description": "required to ignore",
+                    "type": "string"
+                }
+            }
+        },
+        "request.HubFlowReq": {
+            "type": "object",
+            "required": [
+                "enabled",
+                "flow"
+            ],
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "flow": {
+                    "type": "string"
+                },
+                "intervalMinutes": {
+                    "type": "integer"
+                }
+            }
+        },
+        "request.HubRunReq": {
+            "type": "object",
+            "required": [
+                "flow"
+            ],
+            "properties": {
+                "flow": {
                     "type": "string"
                 }
             }
