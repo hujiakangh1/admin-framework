@@ -59,11 +59,12 @@ The backend never returns raw `appSecret`, `username`, or `password`. Configurat
 
 Runtime save/test operations require `INTEGRATION_SECRET_KEY` (16/24/32 bytes). There is no built-in key fallback. Listing uses `****` for populated encrypted credentials without decrypting them. AppKey remains masked. Empty fields or returned masks preserve existing credentials during edits; changing `systemType` requires a new record. Configuration save audit records omit request/response bodies.
 
-Connection URLs must be absolute HTTP(S) URLs without userinfo, query or fragment. `extraConfigJson` accepts Kingdee `authMode` (`app`/`password`), `lcid`, `externalOrderNoField` (`^F[A-Za-z0-9_]{1,63}$`), `salesOrderBillType` (default `XSDD01_SYS`), `salerNumber`, `saleDeptNumber`, `taxRate` (0–100), `useOrgNumber`, `dailyCallLimit` and `beisenIdField` (same pattern as `externalOrderNoField`); Lingxing accepts only `initialLookbackHours` (1–720, default 24); Beisen accepts `rootOrgId` (required, positive number) and `employTypes` (different numbers of 0 or more, default `[0,2]`). Unknown or cross-system fields are rejected. Old unsafe URLs or unsupported options are not echoed by listing. Authentication requests time out after at most 30 seconds, honor cancellation and do not follow redirects. Detailed setup and old-ciphertext migration: `docs/integration-connections.md`.
+Connection URLs must be absolute HTTP(S) URLs without userinfo, query or fragment. `extraConfigJson` accepts Kingdee `authMode` (`app`/`password`), `lcid`, `externalOrderNoField` (`^F[A-Za-z0-9_]{1,63}$`), `salesOrderBillType` (default `XSDD01_SYS`), `salerNumber`, `saleDeptNumber`, `taxRate` (0–100), `useOrgNumber`, `dailyCallLimit` and `beisenIdField` (same pattern as `externalOrderNoField`); Lingxing accepts only `initialLookbackHours` (1–720, default 24); Beisen accepts `rootOrgId` (required, positive number) and `employTypes` (different numbers of 0 or more, default `[0,2]`); Feishu accepts none. Unknown or cross-system fields are rejected. Old unsafe URLs or unsupported options are not echoed by listing. Authentication requests time out after at most 30 seconds, honor cancellation and do not follow redirects. Detailed setup and old-ciphertext migration: `docs/integration-connections.md`.
 
 ## Configuration rules
 
-- `systemType` is `kingdee`, `lingxing` or `beisen`. No sync uses a Beisen connection yet; only `cmd/hr-check` does.
+- `systemType` is `kingdee`, `lingxing`, `beisen` or `feishu`. For Feishu, `appKey` is the App ID and `testConnection` proves only the App ID and App Secret, not the permissions of the app.
+- The sync jobs of this contract use only Kingdee and Lingxing. Beisen connections are used by the `hr_*` hub flows and `cmd/hr-check`; nothing uses a Feishu connection yet.
 - Multiple saved configurations are supported.
 - Synchronization jobs use one active default configuration per system type in this milestone.
 

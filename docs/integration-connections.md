@@ -45,7 +45,7 @@ go run ./cmd/integration-provision --provision --authority=888 --apply
 
 ## 页面使用
 
-1. **连接配置**：分别为金蝶、领星、北森新建连接，填写后“测试连接”，再“设为默认”。同步只使用启用且默认的连接。编辑时默认保留已保存凭据；修改接口地址后必须重新填写全部凭据。
+1. **连接配置**：分别为金蝶、领星、北森、飞书新建连接，填写后“测试连接”，再“设为默认”。同步只使用启用且默认的连接。编辑时默认保留已保存凭据；修改接口地址后必须重新填写全部凭据。
 2. **基础资料映射**：维护客户、币别、组织、物料、仓库、计量单位、物料分类等编码对应关系。缺少必需映射的单据会以“缺少映射”失败。不再使用的映射关闭“启用”即可。
 3. **同步中心**：点击“立即同步”执行一次（销售订单可选时间范围，仓库/物料可选全量）。同一类同步正在运行时再次触发会被拒绝。下方“同步记录”可按状态、类型、来源单号查询，点“详情”看错误原因与请求摘要；失败记录可单条重试，“运行日志”可重试整批失败，也可以一键重试所有已到期的失败记录。重试不会清零重试次数。
 
@@ -134,6 +134,44 @@ go run ./cmd/integration-provision --provision --authority=888 --apply
 - 服务器要能访问 `openapi.italent.cn`。
 - “测试连接”会取一次令牌，再读取根组织。提示 `beisen organization … does not exist` 时，检查根组织 ID 和接口账号的权限。
 - **保存北森连接不会触发同步。** “流程任务”页面的“北森部门同步”和“北森岗位同步”默认关闭，它们用的金蝶字段还没有在测试账套核对，完成 `docs/integration-joint-test.md` 第 9 步之前不要开启。开启条件见 `aiDoc/modules/beisen-hr-sync.md`。
+
+## 飞书
+
+```json
+{
+  "name": "飞书正式",
+  "systemType": "feishu",
+  "baseUrl": "https://open.feishu.cn",
+  "appKey": "<App ID>",
+  "appSecret": "<App Secret>",
+  "extraConfigJson": "{}",
+  "isActive": true,
+  "isDefault": true
+}
+```
+
+**在飞书开放平台准备：**
+
+1. 新建“企业自建应用”，在“凭证与基础信息”取得 App ID 和 App Secret。App Secret 只填在连接配置里，不要发在聊天或文档中。
+2. 开通下面的应用身份权限：
+
+   | 权限 | 用途 |
+   |---|---|
+   | `approval:approval:readonly` | 读取审批内容和表单栏位 |
+   | `approval:approval.list:readonly` | 查询已通过的审批 |
+   | `contact:contact.base:readonly`、`contact:user.employee_number:read` | 读取员工工号 |
+   | `contact:department.base:readonly` | 读取部门名称，表单有部门栏位时才需要 |
+
+3. 应用的通讯录权限范围要包含所有会发起审批的员工。
+4. 发布应用版本，并由企业管理员审核通过。权限改动后也要重新发布。
+
+**填写和测试：**
+
+- 接口地址只填域名，不带 `/open-apis`。服务器要能访问 `open.feishu.cn`。
+- 飞书没有扩展配置，`extraConfigJson` 只能为空或 `{}`。
+- **“测试连接”只检查 App ID 和 App Secret**，不检查权限。
+- 提示 `feishu rejected the app` 时，检查 App ID、App Secret、应用是否已启用，以及是否开启了 IP 白名单。括号里的 `code` 可以在飞书的[通用错误码](https://open.feishu.cn/document/ukTMukTMukTM/ugjM14COyUjL4ITN)中查到。
+- **保存飞书连接不会生成任何金蝶单据。** 审批生成金蝶单据的功能还没有开发，进度见 `aiDoc/modules/feishu-approval.md`。
 
 ## 业务参数与同步说明
 
