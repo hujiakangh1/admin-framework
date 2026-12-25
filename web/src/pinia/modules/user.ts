@@ -2,15 +2,22 @@ import { login, getUserInfo } from '@/api/user'
 import { jsonInBlacklist } from '@/api/jwt'
 import router from '@/router/index'
 import axios from 'axios'
-import { ElLoading, ElMessage } from 'element-plus'
+import { ElLoading } from 'element-plus'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { useCookies } from '@vueuse/integrations/useCookies'
 import { useStorage } from '@vueuse/core'
 import { useRouterStore } from './router'
 import { useAppStore } from '@/pinia'
+import i18n from '@/i18n'
 import type { ApiResponse } from '@/types/api'
-import type { LoginOutcome, LoginPayload, UserInfo } from '@/types/user'
+import type {
+  LoginOutcome,
+  LoginPayload,
+  LoginRejectedResult,
+  LoginResult,
+  UserInfo
+} from '@/types/user'
 
 const initialUserInfo: UserInfo = {
   uuid: '',
@@ -47,6 +54,8 @@ export const useUserStore = defineStore('user', () => {
   const ClearStorage = async () => {
     token.value = ''
     xToken.remove('x-token')
+    // 反向代理保留域名时，服务端写入的是带 Domain 的同名 Cookie，要单独清除。
+    xToken.remove('x-token', { path: '/', domain: window.location.hostname })
     sessionStorage.clear()
     localStorage.removeItem('originSetting')
     localStorage.removeItem('token')
@@ -86,51 +95,78 @@ export const useUserStore = defineStore('user', () => {
     return { ok: false, reason: 'unknown' }
   }
 
+  // 菜单加载与首次跳转。登录页会展示失败原因，因此菜单接口不再弹全局提示。
+  const enterConsole = async (): Promise<LoginOutcome> => {
+    const routerStore = useRouterStore()
+    await routerStore.SetAsyncRouter({ silentError: true })
+    routerStore.asyncRouters.forEach((asyncRouter) => {
+      router.addRoute(asyncRouter)
+    })
+
+    // /admin 只负责转到角色首页，所以同样要求首页可用。
+    const redirect = router.currentRoute.value.query.redirect
+    if (
+      typeof redirect === 'string' &&
+      !router.resolve(redirect).meta.adminEntry
+    ) {
+      await router.replace(redirect)
+      return { ok: true }
+    }
+
+    const defaultRouter = userInfo.value.authority.defaultRouter
+    if (!defaultRouter || !router.hasRoute(defaultRouter)) {
+      return { ok: false, reason: 'no-home' }
+    }
+    await router.replace({ name: defaultRouter })
+
+    const isWindows = /windows/i.test(navigator.userAgent)
+    window.localStorage.setItem('osType', isWindows ? 'WIN' : 'MAC')
+
+    return { ok: true }
+  }
+
   const LoginIn = async (loginInfo: LoginPayload): Promise<LoginOutcome> => {
+    let result: LoginResult
     try {
       const response = await login(loginInfo)
       if (response.code !== 0) {
-        return { ok: false, reason: 'rejected', message: response.msg }
+        const { reason } = (response.data ?? {}) as LoginRejectedResult
+        return {
+          ok: false,
+          reason: 'rejected',
+          rejection: reason,
+          message: response.msg
+        }
       }
-
-      // 凭证校验阶段由登录按钮展示加载态；校验通过后再用遮罩覆盖路由加载与跳转。
-      loadingInstance.value = ElLoading.service({
-        fullscreen: true,
-        text: 'Login in progress...'
-      })
-
-      setUserInfo(response.data.user)
-      setToken(response.data.token)
-
-      const routerStore = useRouterStore()
-      await routerStore.SetAsyncRouter()
-      routerStore.asyncRouters.forEach((asyncRouter) => {
-        router.addRoute(asyncRouter)
-      })
-
-      const redirect = router.currentRoute.value.query.redirect
-      if (typeof redirect === 'string') {
-        await router.replace(redirect)
-        return { ok: true }
-      }
-
-      const defaultRouter = userInfo.value.authority.defaultRouter
-      if (!defaultRouter || !router.hasRoute(defaultRouter)) {
-        ElMessage.error('不存在可登录的首页，请联系管理员配置')
-      } else {
-        await router.replace({ name: defaultRouter })
-      }
-
-      const isWindows = /windows/i.test(navigator.userAgent)
-      window.localStorage.setItem('osType', isWindows ? 'WIN' : 'MAC')
-
-      return { ok: true }
+      result = response.data
     } catch (error) {
       console.error('LoginIn error:', error)
       return describeLoginError(error)
+    }
+
+    // 凭证校验阶段由登录按钮展示加载态；校验通过后再用遮罩覆盖路由加载与跳转。
+    loadingInstance.value = ElLoading.service({
+      fullscreen: true,
+      text: i18n.global.t('login.signingIn')
+    })
+    let outcome: LoginOutcome
+    try {
+      setUserInfo(result.user)
+      setToken(result.token)
+      outcome = await enterConsole()
+    } catch (error) {
+      console.error('Enter console error:', error)
+      outcome = { ok: false, reason: 'entry' }
     } finally {
       loadingInstance.value?.close()
     }
+
+    // 留着 token 会让 /login 一直跳去 404，用户无法重试或更换账号。
+    if (!outcome.ok) {
+      await ClearStorage()
+      userInfo.value = { ...initialUserInfo }
+    }
+    return outcome
   }
 
   const LoginOut = async () => {
