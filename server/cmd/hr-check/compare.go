@@ -28,6 +28,7 @@ var results = []string{conflict, suggested, onlyBeisen, onlyKingdee, matched}
 // row is one line of a report.
 type row struct {
 	Result, SourceID, SourceCode, SourceName, SourceParent string
+	SourceCompany, KingdeeOrg                              string // departments only
 	KingdeeID, KingdeeNumber, KingdeeName, KingdeeParent   string
 	Note                                                   string
 }
@@ -36,9 +37,10 @@ type row struct {
 type entry struct {
 	id, number, name string
 	parents          []string // names from the top down
+	organization     string   // departments only: Beisen company or Kingdee organization
 	disabled         bool
 	sourceID         string // Kingdee only: the Beisen ID it already has
-	note             string // Kingdee only: why it cannot be matched
+	note             string // Kingdee only
 	done             bool
 }
 
@@ -62,6 +64,10 @@ func normalize(name string) string {
 // fold matches numbers the way Kingdee's database may: ignoring case.
 func fold(number string) string { return strings.ToLower(strings.TrimSpace(number)) }
 
+// unknownParent stands for a parent that was not returned, so that the path
+// neither looks complete nor matches.
+func unknownParent(id string) string { return "?" + id }
+
 // wording names the compared fields in notes.
 type wording struct{ number, name string }
 
@@ -76,7 +82,7 @@ func compareEmployees(source []beisen.Employee, target []kingdeeItem) []row {
 	rows := match(left, right, wording{"工号", "姓名"}, false)
 	for i := range rows {
 		if rows[i].Result == onlyKingdee && rows[i].Note == "" {
-			rows[i].Note = "北森在职名单里没有，可能已离职"
+			rows[i].Note = "北森在职名单里没有：可能已离职，也可能雇佣类型不在连接配置里"
 		}
 	}
 	return rows
@@ -90,17 +96,23 @@ func compareDepartments(source []beisen.Organization, target []kingdeeItem, comp
 	for _, o := range source {
 		byID[o.OID] = o
 	}
-	var left, right []*entry
+	var left []*entry
 	for _, o := range source {
 		if isCompany(o) || o.Virtual {
 			continue
 		}
 		var parents []string
+		var companyName string
 		seen := map[int64]bool{o.OID: true}
-		for id := o.ParentOID; !seen[id]; {
+		for id := o.ParentOID; id != 0 && !seen[id]; {
 			seen[id] = true
 			parent, ok := byID[id]
-			if !ok || isCompany(parent) {
+			if !ok {
+				parents = append(parents, unknownParent(strconv.FormatInt(id, 10)))
+				break
+			}
+			if isCompany(parent) {
+				companyName = parent.Name
 				break
 			}
 			if !parent.Virtual {
@@ -109,31 +121,10 @@ func compareDepartments(source []beisen.Organization, target []kingdeeItem, comp
 			id = parent.ParentOID
 		}
 		slices.Reverse(parents)
-		left = append(left, &entry{id: strconv.FormatInt(o.OID, 10), number: o.Code, name: o.Name, parents: parents, disabled: !o.Active})
+		left = append(left, &entry{id: strconv.FormatInt(o.OID, 10), number: o.Code, name: o.Name, parents: parents, organization: companyName, disabled: !o.Active})
 	}
 
-	items, notes := mergeOrganizations(target)
-	byNumber := map[string]kingdeeItem{}
-	for _, item := range items {
-		byNumber[fold(item.Number)] = item
-	}
-	for _, item := range items {
-		var parents []string
-		seen := map[string]bool{fold(item.Number): true}
-		for number := item.ParentNumber; number != "" && !seen[fold(number)]; {
-			seen[fold(number)] = true
-			parent, ok := byNumber[fold(number)]
-			if !ok {
-				parents = append(parents, "?"+number)
-				break
-			}
-			parents = append(parents, parent.Name)
-			number = parent.ParentNumber
-		}
-		slices.Reverse(parents)
-		right = append(right, &entry{id: item.ID, number: item.Number, name: item.Name, parents: parents, disabled: item.Disabled, sourceID: item.SourceID, note: notes[fold(item.Number)]})
-	}
-	return match(left, right, wording{"编码", "名称"}, true)
+	return match(left, departmentEntries(target), wording{"编码", "名称"}, true)
 }
 
 // match pairs Beisen with Kingdee entries: by Beisen ID, then by number, then
@@ -145,6 +136,7 @@ func match(left, right []*entry, words wording, byPath bool) []row {
 		if l != nil {
 			l.done = true
 			line.SourceID, line.SourceCode, line.SourceName, line.SourceParent = l.id, l.number, l.name, strings.Join(l.parents, "/")
+			line.SourceCompany = l.organization
 			if l.disabled {
 				notes = append(notes, "北森已停用")
 			}
@@ -152,6 +144,7 @@ func match(left, right []*entry, words wording, byPath bool) []row {
 		if r != nil {
 			r.done = true
 			line.KingdeeID, line.KingdeeNumber, line.KingdeeName, line.KingdeeParent = r.id, r.number, r.name, strings.Join(r.parents, "/")
+			line.KingdeeOrg = r.organization
 			if r.disabled {
 				notes = append(notes, "金蝶已禁用")
 			}
@@ -228,7 +221,7 @@ func match(left, right []*entry, words wording, byPath bool) []row {
 		if byPath && l.parentKey() != r.parentKey() {
 			problems = append(problems, "上级不同")
 		}
-		if len(problems) > 0 || r.note != "" {
+		if len(problems) > 0 {
 			emit(conflict, l, r, problems...)
 		} else {
 			emit(suggested, l, r)
@@ -242,8 +235,8 @@ func match(left, right []*entry, words wording, byPath bool) []row {
 			if l.done || l.disabled || len(same) != 1 || len(found) != 1 {
 				continue
 			}
-			if r := found[0]; !r.done && r.sourceID == "" && r.note == "" {
-				emit(suggested, l, r, words.number+"不同，上级和名称相同")
+			if r := found[0]; !r.done && r.sourceID == "" {
+				emit(suggested, l, r, words.number+"不同，上级和名称相同，请核对机构和组织")
 			}
 		}
 	}
@@ -336,7 +329,7 @@ func compare(ctx context.Context, out io.Writer, source hrSource, target kingdee
 		header []string
 		rows   [][]string
 	}{
-		{departmentReport, []string{"结果", "北森 ID", "北森编码", "北森名称", "北森上级", "金蝶内码", "金蝶编码", "金蝶名称", "金蝶上级", "备注"}, departmentLines(departmentRows)},
+		{departmentReport, []string{"结果", "北森 ID", "北森编码", "北森名称", "北森上级", "北森机构", "金蝶内码", "金蝶编码", "金蝶名称", "金蝶上级", "金蝶组织", "备注"}, departmentLines(departmentRows)},
 		{employeeReport, []string{"结果", "北森 ID", "北森工号", "北森姓名", "金蝶内码", "金蝶工号", "金蝶姓名", "备注"}, employeeLines(employeeRows)},
 		{organizationReport, []string{"北森 ID", "机构编码", "机构名称", "上级机构", "状态"}, companies},
 	} {
@@ -345,8 +338,28 @@ func compare(ctx context.Context, out io.Writer, source hrSource, target kingdee
 		}
 	}
 	fmt.Fprintf(out, "部门：%s\n员工：%s\n机构：%d 个\n", summary(departmentRows), summary(employeeRows), len(companies))
+	virtual, closed := leftOut(organizations, departmentRows, fields.CompanyTypes)
+	fmt.Fprintf(out, "未列入：虚拟部门 %d 个、北森已停用且金蝶没有的部门 %d 个\n", virtual, closed)
 	fmt.Fprintf(out, "结果已写入 %s\n文件含姓名和工号：不要放进代码仓库，不要外发，用完删除。\n", dir)
 	return nil
+}
+
+// leftOut counts the departments compareDepartments did not report.
+func leftOut(organizations []beisen.Organization, rows []row, companyTypes []string) (virtual, closed int) {
+	reported := map[string]bool{}
+	for _, r := range rows {
+		reported[r.SourceID] = true
+	}
+	for _, o := range organizations {
+		switch {
+		case slices.Contains(companyTypes, o.BroadType):
+		case o.Virtual:
+			virtual++
+		case !reported[strconv.FormatInt(o.OID, 10)]:
+			closed++
+		}
+	}
+	return virtual, closed
 }
 
 func summary(rows []row) string {
@@ -363,7 +376,7 @@ func summary(rows []row) string {
 
 func departmentLines(rows []row) (lines [][]string) {
 	for _, r := range rows {
-		lines = append(lines, []string{r.Result, r.SourceID, r.SourceCode, r.SourceName, r.SourceParent, r.KingdeeID, r.KingdeeNumber, r.KingdeeName, r.KingdeeParent, r.Note})
+		lines = append(lines, []string{r.Result, r.SourceID, r.SourceCode, r.SourceName, r.SourceParent, r.SourceCompany, r.KingdeeID, r.KingdeeNumber, r.KingdeeName, r.KingdeeParent, r.KingdeeOrg, r.Note})
 	}
 	return lines
 }

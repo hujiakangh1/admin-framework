@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,6 +22,7 @@ type hrSource interface {
 	TestConnection(ctx context.Context) error
 	Organizations(ctx context.Context, day time.Time) ([]beisen.Organization, error)
 	Employees(ctx context.Context, day time.Time, latest bool) ([]beisen.Employee, error)
+	AllEmployees(ctx context.Context, day time.Time) ([]beisen.Employee, error)
 	Employments(ctx context.Context, userIDs []int64, latestOnly bool) ([]beisen.Employment, error)
 	Positions(ctx context.Context, oids []string) ([]beisen.Position, error)
 }
@@ -64,8 +66,8 @@ func codeText(code, text string) string {
 }
 
 // probe answers what the Beisen documents leave open. It prints counts and
-// codes, never names or job numbers.
-func probe(ctx context.Context, out io.Writer, source hrSource, userID int64, now time.Time) error {
+// codes, never names or job numbers. employTypes are those of the connection.
+func probe(ctx context.Context, out io.Writer, source hrSource, employTypes []int, userID int64, now time.Time) error {
 	step := func(name string, check func() ([]string, error)) error {
 		lines, err := check()
 		if err != nil {
@@ -79,20 +81,28 @@ func probe(ctx context.Context, out io.Writer, source hrSource, userID int64, no
 		return nil
 	}
 
-	var current []beisen.Employee
+	var everybody, current []beisen.Employee
 	for _, s := range []struct {
 		name  string
 		check func() ([]string, error)
 	}{
 		{"1 连接", func() ([]string, error) { return []string{"令牌和根组织正常"}, source.TestConnection(ctx) }},
 		{"2 组织", func() ([]string, error) { return probeOrganizations(ctx, source, now) }},
-		{"3 在职员工", func() (lines []string, err error) {
-			current, err = source.Employees(ctx, now, false)
-			return describeEmployees(current), err
+		{"3 雇佣类型", func() (lines []string, err error) {
+			everybody, lines = probeEmployTypes(ctx, source, employTypes, now)
+			return lines, nil // the other steps work without it
 		}},
-		{"4 任职类型", func() ([]string, error) { return probeServiceTypes(ctx, source, current) }},
-		{"5 职位", func() ([]string, error) { return probePositions(ctx, source, current) }},
-		{"6 生效日", func() ([]string, error) { return probeTransfers(ctx, source, current, now) }},
+		{"4 在职员工", func() (lines []string, err error) {
+			current, err = source.Employees(ctx, now, false)
+			lines = describeEmployees(current)
+			if everybody != nil && isMissingSome(everybody, current) {
+				lines = append(lines, "上一步的雇佣类型不完整：不限类型时，北森少返回了一部分人。请向北森核对全部类型")
+			}
+			return lines, err
+		}},
+		{"5 任职类型", func() ([]string, error) { return probeServiceTypes(ctx, source, current) }},
+		{"6 职位", func() ([]string, error) { return probePositions(ctx, source, current) }},
+		{"7 生效日", func() ([]string, error) { return probeTransfers(ctx, source, current, now) }},
 	} {
 		if err := step(s.name, s.check); err != nil {
 			return err
@@ -101,7 +111,7 @@ func probe(ctx context.Context, out io.Writer, source hrSource, userID int64, no
 	if userID == 0 {
 		return nil
 	}
-	return step("7 指定人员", func() ([]string, error) { return probeUser(ctx, source, current, userID) })
+	return step("8 指定人员", func() ([]string, error) { return probeUser(ctx, source, current, userID) })
 }
 
 func classText(err error) string {
@@ -136,6 +146,47 @@ func probeOrganizations(ctx context.Context, source hrSource, now time.Time) ([]
 		fmt.Sprintf("组织 %d 个，其中停用 %d 个、虚拟 %d 个", len(organizations), disabled, virtual),
 		"组织大类：" + types.print("个"),
 	}, nil
+}
+
+// probeEmployTypes asks for people of every employment type, because the
+// connection's own list hides the types it leaves out. It returns nobody when
+// Beisen refuses that.
+func probeEmployTypes(ctx context.Context, source hrSource, configured []int, now time.Time) ([]beisen.Employee, []string) {
+	included := map[string]bool{}
+	var names []string
+	for _, code := range configured {
+		included[strconv.Itoa(code)] = true
+		names = append(names, strconv.Itoa(code))
+	}
+	lines := []string{"连接配置的雇佣类型：" + strings.Join(names, "、")}
+	everybody, err := source.AllEmployees(ctx, now)
+	if err != nil {
+		return nil, append(lines, fmt.Sprintf("看不到连接配置以外的雇佣类型，请向北森核对全部类型。不限类型查询失败：%s：%v", classText(err), err))
+	}
+	var types coded
+	for _, e := range everybody {
+		types.add(e.EmployType, e.EmployTypeText)
+	}
+	lines = append(lines, "不限雇佣类型时："+types.print("人"))
+	var missing []string
+	for _, code := range types.order {
+		if !included[code] {
+			missing = append(missing, cmp.Or(code, "空"))
+		}
+	}
+	if len(missing) > 0 {
+		lines = append(lines, fmt.Sprintf("没有包含的类型：%s。需要同步就加到连接配置里", strings.Join(missing, "、")))
+	}
+	return everybody, lines
+}
+
+// isMissingSome reports whether anybody in people is not in all.
+func isMissingSome(all, people []beisen.Employee) bool {
+	known := map[int64]bool{}
+	for _, e := range all {
+		known[e.UserID] = true
+	}
+	return slices.ContainsFunc(people, func(e beisen.Employee) bool { return !known[e.UserID] })
 }
 
 func describeEmployees(employees []beisen.Employee) []string {

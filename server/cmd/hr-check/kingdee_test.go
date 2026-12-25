@@ -89,6 +89,7 @@ func TestFieldsFile(t *testing.T) {
 	} {
 		require.Error(t, read(old, new), old)
 	}
+	require.NoError(t, read("{\n", "\uFEFF{\n")) // Notepad adds a byte order mark
 	_, err = readFields(filepath.Join(t.TempDir(), "none.json"))
 	require.Error(t, err)
 }
@@ -112,7 +113,7 @@ func TestCompareNeverWrites(t *testing.T) {
 		case "token":
 			fmt.Fprint(w, `{"access_token":"t"}`)
 		case "GetSubOrganizationTrees":
-			fmt.Fprint(w, `{"code":"200","data":{"5":[{"oId":5,"code":"ROOT","name":"示例集团","broadType":"1","status":1},{"oId":6,"code":"D6","name":"研发部","pOIdOrgAdmin":5,"broadType":"2","status":1}]}}`)
+			fmt.Fprint(w, `{"code":"200","data":{"5":[{"oId":5,"code":"ROOT","name":"示例集团","broadType":"1","status":1},{"oId":6,"code":"D6","name":"研发部","pOIdOrgAdmin":5,"broadType":"2","status":1},{"oId":7,"name":"虚拟组","pOIdOrgAdmin":5,"broadType":"2","status":1,"isVirtualOrg":true},{"oId":8,"code":"D8","name":"旧部门","pOIdOrgAdmin":5,"broadType":"2","status":0}]}}`)
 		default:
 			fmt.Fprint(w, `{"code":"200","isLastData":true,"total":1,"data":[{"employeeInfo":{"userID":1,"name":"=测试甲"},"recordInfo":{"jobNumber":"E1"}}]}`)
 		}
@@ -128,8 +129,9 @@ func TestCompareNeverWrites(t *testing.T) {
 	require.Equal(t, []string{"LoginByAppSecret", "ExecuteBillQuery", "ExecuteBillQuery"}, kingdeeCalls)
 	require.NotContains(t, output.String(), "测试甲")
 	require.Contains(t, output.String(), "员工：冲突 0、建议对应 0、仅北森 1、仅金蝶 0、已对应 0")
+	require.Contains(t, output.String(), "未列入：虚拟部门 1 个、北森已停用且金蝶没有的部门 1 个")
 	require.Contains(t, output.String(), "不要放进代码仓库，不要外发，用完删除")
-	for name, want := range map[string]string{"employees.csv": "'=测试甲", "departments.csv": "研发部", "organizations.csv": "示例集团"} {
+	for name, want := range map[string]string{"employees.csv": `"=""=测试甲"""`, "departments.csv": "研发部", "organizations.csv": "示例集团"} {
 		content, err := os.ReadFile(filepath.Join(dir, name))
 		require.NoError(t, err)
 		require.Contains(t, string(content), want)

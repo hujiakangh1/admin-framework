@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // checkReportDir refuses a folder inside a Git repository, because the reports
@@ -47,7 +49,7 @@ func checkReportDir(dir string, files ...string) error {
 }
 
 // writeReport creates a CSV file that Excel opens with readable Chinese and
-// without running formulas. It never overwrites a file.
+// without running formulas or changing numbers. It never overwrites a file.
 func writeReport(dir, name string, header []string, rows [][]string) (err error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -68,10 +70,7 @@ func writeReport(dir, name string, header []string, rows [][]string) (err error)
 	for _, cells := range rows {
 		safe := make([]string, len(cells))
 		for i, cell := range cells {
-			if cell != "" && strings.ContainsRune("=+-@\t\r", rune(cell[0])) {
-				cell = "'" + cell
-			}
-			safe[i] = cell
+			safe[i] = excelCell(cell)
 		}
 		if err := writer.Write(safe); err != nil {
 			return err
@@ -79,4 +78,39 @@ func writeReport(dir, name string, header []string, rows [][]string) (err error)
 	}
 	writer.Flush()
 	return writer.Error()
+}
+
+// maxFormulaText is the longest text Excel accepts inside a formula.
+const maxFormulaText = 255
+
+// excelCell writes text that Excel would run as a formula, or turn into a
+// number or date, as ="text". Whoever reads the file has to undo that.
+func excelCell(value string) string {
+	if value == "" {
+		return value
+	}
+	formula := strings.ContainsRune("=+-@\t\r", rune(value[0]))
+	if !formula && !excelRewrites(value) {
+		return value
+	}
+	if utf8.RuneCountInString(value) > maxFormulaText {
+		return "'" + value
+	}
+	return `="` + strings.ReplaceAll(value, `"`, `""`) + `"`
+}
+
+// maxNumberDigits is the longest whole number Excel keeps exactly.
+const maxNumberDigits = 15
+
+// excelRewrites reports text such as 00123, 1E5, 1-2, MAR1 or true.
+func excelRewrites(value string) bool {
+	if strings.EqualFold(value, "true") || strings.EqualFold(value, "false") {
+		return true
+	}
+	if strings.Trim(value, "0123456789") == "" {
+		return len(value) > maxNumberDigits || value[0] == '0' && value != "0"
+	}
+	first, _ := utf8.DecodeRuneInString(value)
+	ascii := !strings.ContainsFunc(value, func(r rune) bool { return r > unicode.MaxASCII })
+	return unicode.IsDigit(first) || ascii && strings.ContainsAny(value, "0123456789")
 }

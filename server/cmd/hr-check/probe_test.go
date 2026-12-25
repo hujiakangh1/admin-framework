@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -18,6 +19,7 @@ var testNow = time.Date(2026, 12, 25, 10, 0, 0, 0, transport.ChinaTime)
 type fakeSource struct {
 	organizations   []beisen.Organization
 	current, latest []beisen.Employee
+	everybody       []beisen.Employee   // of every employment type, nil: like current
 	employments     []beisen.Employment // all records of everybody
 	newest          []beisen.Employment // the newest main record of everybody
 	positions       []beisen.Position
@@ -42,6 +44,12 @@ func (f *fakeSource) Employees(_ context.Context, _ time.Time, latest bool) ([]b
 		return f.latest, f.called("latest")
 	}
 	return f.current, f.called("employees")
+}
+func (f *fakeSource) AllEmployees(context.Context, time.Time) ([]beisen.Employee, error) {
+	if f.everybody == nil {
+		return f.current, f.called("everybody")
+	}
+	return f.everybody, f.called("everybody")
 }
 func (f *fakeSource) Employments(_ context.Context, ids []int64, latestOnly bool) ([]beisen.Employment, error) {
 	records := f.employments
@@ -88,7 +96,7 @@ func testSource() *fakeSource {
 func runProbe(t *testing.T, source *fakeSource, user int64) (string, error) {
 	t.Helper()
 	var output bytes.Buffer
-	err := probe(context.Background(), &output, source, user, testNow)
+	err := probe(context.Background(), &output, source, []int{0, 2}, user, testNow)
 	require.NotContains(t, output.String(), "测试甲")
 	require.NotContains(t, output.String(), "PRIV-")
 	return output.String(), err
@@ -143,5 +151,37 @@ func TestProbeStopsAtTheFirstFailure(t *testing.T) {
 	require.ErrorIs(t, err, errStepFailed)
 	require.Contains(t, output, "暂时性错误，可以稍后重试")
 	require.Contains(t, output, "network_error: employees failed")
-	require.Equal(t, []string{"connection", "organizations", "employees"}, source.calls)
+	require.Equal(t, []string{"connection", "organizations", "everybody", "employees"}, source.calls)
+}
+
+func TestProbeShowsEmploymentTypesLeftOut(t *testing.T) {
+	source := testSource()
+	external := staff(5, "测试戊", "PRIV-5", 11, "p-1")
+	external.EmployType, external.EmployTypeText = "1", "外部人员"
+	source.everybody = append(slices.Clone(source.current), external)
+	output, err := runProbe(t, source, 0)
+	require.NoError(t, err)
+	require.Contains(t, output, "连接配置的雇佣类型：0、2")
+	require.Contains(t, output, "不限雇佣类型时：0 内部员工 2 人；1 外部人员 1 人；2 实习生 1 人")
+	require.Contains(t, output, "没有包含的类型：1。需要同步就加到连接配置里")
+	require.Contains(t, output, "在职 3 人")
+
+	output, err = runProbe(t, testSource(), 0)
+	require.NoError(t, err)
+	require.NotContains(t, output, "没有包含的类型")
+}
+
+func TestProbeWithoutAnUnfilteredList(t *testing.T) {
+	source := testSource()
+	source.fail = "everybody"
+	output, err := runProbe(t, source, 0)
+	require.NoError(t, err) // not needed for the other steps
+	require.Contains(t, output, "看不到连接配置以外的雇佣类型")
+	require.Contains(t, output, "在职 3 人")
+
+	source = testSource()
+	source.everybody = source.current[:2] // Beisen applied a default filter
+	output, err = runProbe(t, source, 0)
+	require.NoError(t, err)
+	require.Contains(t, output, "上一步的雇佣类型不完整")
 }

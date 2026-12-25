@@ -16,6 +16,7 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	"github.com/flipped-aurora/gin-vue-admin/server/initialize"
 	integration "github.com/flipped-aurora/gin-vue-admin/server/service/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
 	"go.uber.org/zap"
 	"gorm.io/gorm/logger"
 )
@@ -116,7 +117,7 @@ func execute(o options) (err error) {
 		return err
 	}
 	defer sqlDB.Close()
-	source, _, err := integration.NewBeisenClient(global.GVA_DB, o.beisen)
+	source, config, err := integration.NewBeisenClient(global.GVA_DB, o.beisen)
 	if err != nil {
 		return publicError{err}
 	}
@@ -125,7 +126,11 @@ func execute(o options) (err error) {
 	ctx, cancel := context.WithTimeout(ctx, runTimeout)
 	defer cancel()
 	if o.probe {
-		return probe(ctx, os.Stdout, source, o.user, time.Now())
+		connection, err := transport.ParseOptions(config.SystemType, config.ExtraConfigJSON)
+		if err != nil {
+			return publicError{err}
+		}
+		return probe(ctx, os.Stdout, source, connection.EmployTypes, o.user, time.Now())
 	}
 	target, _, err := integration.NewKingdeeClient(global.GVA_DB, o.kingdee)
 	if err != nil {

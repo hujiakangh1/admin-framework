@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -14,15 +16,28 @@ import (
 
 func TestReportOpensSafelyInExcel(t *testing.T) {
 	dir := t.TempDir()
-	values := []string{"=1+1", "+1", "-1", "@x", "\t=1", "正常, \"引号\"", "", "a=b"}
-	require.NoError(t, writeReport(dir, "x.csv", []string{"a", "b", "c", "d", "e", "f", "g", "h"}, [][]string{values}))
+	want := map[string]string{
+		// formulas
+		"=1+1": `="=1+1"`, "+1": `="+1"`, "-1": `="-1"`, "@x": `="@x"`, "\t=1": "=\"\t=1\"", `=A("b")`: `="=A(""b"")"`, "=测试": `="=测试"`,
+		// numbers and dates Excel would rewrite
+		"00123": `="00123"`, "1E5": `="1E5"`, "1-2": `="1-2"`, "MAR1": `="MAR1"`, "1234567890123456": `="1234567890123456"`, "true": `="true"`, "0.10": `="0.10"`,
+		// unchanged
+		"123": "123", "0": "0", "": "", "测试甲, \"引号\"": "测试甲, \"引号\"", "7、8": `="7、8"`, "3月1日": `="3月1日"`, "研发1部": "研发1部", "Alice": "Alice",
+	}
+	var values, expected []string
+	for value, cell := range want {
+		values, expected = append(values, value), append(expected, cell)
+	}
+	before := slices.Clone(values)
+	require.NoError(t, writeReport(dir, "x.csv", make([]string, len(values)), [][]string{values}))
 	content, err := os.ReadFile(filepath.Join(dir, "x.csv"))
 	require.NoError(t, err)
 	require.Equal(t, []byte{0xEF, 0xBB, 0xBF}, content[:3])
 	records, err := csv.NewReader(bytes.NewReader(content[3:])).ReadAll()
 	require.NoError(t, err)
-	require.Equal(t, []string{"'=1+1", "'+1", "'-1", "'@x", "'\t=1", "正常, \"引号\"", "", "a=b"}, records[1])
-	require.Equal(t, "=1+1", values[0]) // the caller's data is unchanged
+	require.Equal(t, expected, records[1])
+	require.Equal(t, before, values)                                                         // the caller's data is unchanged
+	require.Equal(t, "'="+strings.Repeat("x", 300), excelCell("="+strings.Repeat("x", 300))) // too long for a text formula
 	if runtime.GOOS != "windows" {
 		info, err := os.Stat(filepath.Join(dir, "x.csv"))
 		require.NoError(t, err)

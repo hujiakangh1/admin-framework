@@ -48,7 +48,7 @@ func TestCompareEmployees(t *testing.T) {
 			[][3]string{{conflict, "1", ""}, {conflict, "", "100"}, {conflict, "", "101"}}, "重复"},
 		"only Beisen":            {one(1, "甲", "E1"), nil, [][3]string{{onlyBeisen, "1", ""}}, ""},
 		"only Beisen, no number": {one(1, "甲", ""), nil, [][3]string{{onlyBeisen, "1", ""}}, "缺工号"},
-		"only Kingdee":           {nil, []kingdeeItem{{ID: "100", Number: "E1", Name: "甲"}}, [][3]string{{onlyKingdee, "", "100"}}, "在职名单里没有"},
+		"only Kingdee":           {nil, []kingdeeItem{{ID: "100", Number: "E1", Name: "甲"}}, [][3]string{{onlyKingdee, "", "100"}}, "雇佣类型不在连接配置里"},
 		"only Kingdee, disabled": {nil, []kingdeeItem{{ID: "100", Number: "E1", Name: "甲", Disabled: true}}, [][3]string{{onlyKingdee, "", "100"}}, "已禁用"},
 		"suggested, disabled": {one(1, "甲", "E1"), []kingdeeItem{{ID: "100", Number: "E1", Name: "甲", Disabled: true}},
 			[][3]string{{suggested, "1", "100"}}, "已禁用"},
@@ -111,10 +111,21 @@ func TestCompareDepartments(t *testing.T) {
 			[][3]string{{onlyBeisen, "11", ""}, {onlyBeisen, "12", ""}, {onlyKingdee, "", "7"}}, ""},
 		"virtual parent is skipped": {[]beisen.Organization{virtual(department(10, 1, "V", "虚拟中心")), department(11, 10, "D1", "研发部")}, []kingdeeItem{{ID: "7", Number: "D1", Name: "研发部"}},
 			[][3]string{{suggested, "11", "7"}}, ""},
-		"rows of several organizations": {[]beisen.Organization{department(11, 1, "D1", "研发部")}, []kingdeeItem{{ID: "7", Number: "D1", Name: "研发部", Org: "100"}, {ID: "8", Number: "D1", Name: "研发部", Org: "200", Disabled: true}},
-			[][3]string{{suggested, "11", "7"}}, ""},
-		"organizations disagree": {[]beisen.Organization{department(11, 1, "D1", "研发部")}, []kingdeeItem{{ID: "7", Number: "D1", Name: "研发部", Org: "100"}, {ID: "8", Number: "D1", Name: "市场部", Org: "200"}},
-			[][3]string{{conflict, "11", "7"}}, "不同组织"},
+		"rows of several organizations": {[]beisen.Organization{department(11, 1, "D1", "研发部")}, []kingdeeItem{{ID: "7", Number: "D1", Name: "研发部", Org: "100"}, {ID: "8", Number: "D1", Name: "研发部", Org: "200"}},
+			[][3]string{{suggested, "11", "7、8"}}, "金蝶 2 个组织各有一条，请确认是同一个部门"},
+		"disabled copy comes first": {[]beisen.Organization{department(11, 1, "D1", "研发部")}, []kingdeeItem{{ID: "7", Number: "D1", Name: "研发部", Org: "100", Disabled: true}, {ID: "8", Number: "D1", Name: "研发部", Org: "200"}},
+			[][3]string{{suggested, "11", "8"}}, "另有已禁用的 7（组织 100）"},
+		"same code, other departments": {[]beisen.Organization{department(11, 1, "D1", "财务部"), department(12, 1, "D2", "人事部")}, []kingdeeItem{{ID: "7", Number: "01", Name: "财务部", Org: "100"}, {ID: "8", Number: "01", Name: "人事部", Org: "200"}},
+			[][3]string{{suggested, "11", "7"}, {suggested, "12", "8"}}, "请核对机构"},
+		"code of two other departments": {[]beisen.Organization{department(11, 1, "01", "财务部")}, []kingdeeItem{{ID: "7", Number: "01", Name: "财务部", Org: "100"}, {ID: "8", Number: "01", Name: "人事部", Org: "200"}},
+			[][3]string{{conflict, "11", ""}, {conflict, "", "7"}, {conflict, "", "8"}}, "编码重复：北森 1 个、金蝶 2 个"},
+		"copies with other Beisen IDs": {[]beisen.Organization{department(11, 1, "D1", "研发部")}, []kingdeeItem{{ID: "7", Number: "D1", Name: "研发部", Org: "100", SourceID: "11"}, {ID: "8", Number: "D1", Name: "研发部", Org: "200", SourceID: "12"}},
+			[][3]string{{onlyKingdee, "", "8"}, {matched, "11", "7"}}, "编码重复"},
+		"parent of the same organization": {[]beisen.Organization{department(10, 1, "A", "研发中心"), department(11, 10, "D1", "测试组")},
+			[]kingdeeItem{{ID: "1", Number: "A", Name: "市场中心", Org: "100"}, {ID: "2", Number: "A", Name: "研发中心", Org: "200"}, {ID: "7", Number: "D1", Name: "测试组", ParentNumber: "A", Org: "200"}},
+			[][3]string{{conflict, "10", ""}, {conflict, "", "1"}, {conflict, "", "2"}, {suggested, "11", "7"}}, "重复"},
+		"parent missing in Beisen": {[]beisen.Organization{department(11, 99, "D1", "研发部")}, []kingdeeItem{{ID: "7", Number: "D1", Name: "研发部"}},
+			[][3]string{{conflict, "11", "7"}}, "上级不同"},
 		"disabled and unknown to Kingdee": {[]beisen.Organization{disabled(department(11, 1, "D1", "旧部门"))}, nil, [][3]string{}, ""},
 		"disabled but in Kingdee": {[]beisen.Organization{disabled(department(11, 1, "D1", "旧部门"))}, []kingdeeItem{{ID: "7", Number: "D1", Name: "旧部门"}},
 			[][3]string{{suggested, "11", "7"}}, "北森已停用"},
@@ -149,4 +160,13 @@ func TestDepartmentPathsAreShown(t *testing.T) {
 			require.Contains(t, r.KingdeeParent, "硬件部")
 		}
 	}
+}
+
+func TestDepartmentRowsShowTheirOrganization(t *testing.T) {
+	source := []beisen.Organization{company(1, 0, "ROOT"), company(2, 1, "SH"), department(11, 2, "SH-CW", "财务部")}
+	rows := compareDepartments(source, []kingdeeItem{{ID: "7", Number: "BM01", Name: "财务部", Org: "SZ"}}, []string{"1"})
+	require.Len(t, rows, 1)
+	require.Equal(t, "公司SH", rows[0].SourceCompany)
+	require.Equal(t, "SZ", rows[0].KingdeeOrg)
+	require.Equal(t, "编码不同，上级和名称相同，请核对机构和组织", rows[0].Note)
 }
