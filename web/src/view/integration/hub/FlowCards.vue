@@ -1,10 +1,20 @@
 <script setup lang="ts">
   import { onBeforeUnmount, onMounted, ref } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
-  import { getHubFlows, runHubFlow, updateHubFlow } from '@/api/integrationHub'
+  import {
+    approveHubFlow,
+    getHubFlows,
+    runHubFlow,
+    updateHubFlow
+  } from '@/api/integrationHub'
   import type { HubFlow, HubOverview } from '@/types/integrationHub'
   import { formatDateTime, intervalLabel, runStatusTag } from '../labels'
-  import { hubStatusTag, usageText } from './hubView'
+  import {
+    approvalText,
+    heldItemsText,
+    hubStatusTag,
+    usageText
+  } from './hubView'
   import { createRefresher } from './refresher'
 
   defineOptions({ name: 'HubFlowCards' })
@@ -101,6 +111,29 @@
 
   const pollNow = (flow: HubFlow) =>
     change(flow, () => runHubFlow(flow.flow), '已安排，1 分钟内开始拉取')
+
+  async function approve(flow: HubFlow) {
+    // Automatic refreshing may change the card while the question is open.
+    const count = flow.pendingRemovals
+    try {
+      await ElMessageBox.confirm(
+        `${approvalText(flow)}请先在北森核对这些变化。`,
+        '确认处理',
+        {
+          type: 'warning',
+          confirmButtonText: '确认处理',
+          cancelButtonText: '取消'
+        }
+      )
+    } catch {
+      return
+    }
+    await change(
+      flow,
+      () => approveHubFlow(flow.flow, count),
+      '已确认，1 分钟内开始处理'
+    )
+  }
 
   onMounted(refresh)
   onBeforeUnmount(stop)
@@ -201,6 +234,22 @@
             {{ alert.message }}
           </li>
         </ul>
+        <div
+          v-if="flow.enabled && flow.pendingItems.length"
+          class="integration-muted hub-card__last"
+        >
+          {{ heldItemsText(flow) }}
+        </div>
+        <el-button
+          v-if="flow.enabled && flow.pendingRemovals > 0"
+          type="warning"
+          size="small"
+          class="hub-card__approve"
+          :disabled="saving === flow.flow"
+          @click="approve(flow)"
+        >
+          确认处理
+        </el-button>
       </article>
     </div>
   </section>
@@ -257,6 +306,10 @@
     .el-button {
       margin: 0;
     }
+  }
+
+  .hub-card__approve {
+    align-self: flex-start;
   }
 
   .hub-card__alerts {

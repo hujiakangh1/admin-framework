@@ -337,3 +337,23 @@ func TestRejectedRequestsAreExplained(t *testing.T) {
 		require.EqualError(t, err, want)
 	}
 }
+
+func TestOverviewWarnsAboutLongWaits(t *testing.T) {
+	f := newAdminFixture(t)
+	_, err := ensureFlow(f.db, f.flow)
+	require.NoError(t, err)
+	now := f.clock.Now()
+	for _, key := range []string{"E1", "E2"} {
+		f.enqueue(key, 1, "a")
+		f.set(key, map[string]any{"status": integrationModel.HubStatusRetrying, "last_error_code": "waiting", "waiting_since": now.Add(-23 * time.Hour)})
+	}
+	enable := func(on bool) {
+		require.NoError(t, f.db.Model(&integrationModel.HubFlow{}).Where("flow = ?", "f").Updates(map[string]any{"enabled": on, "poll_ok_at": now}).Error)
+	}
+	enable(true)
+	require.Empty(t, f.overview().Flows[0].Alerts)
+	f.set("E1", map[string]any{"waiting_since": now.Add(-25 * time.Hour)})
+	require.Equal(t, []Alert{{AlertWaitingLong, "1 个任务等待超过 24 小时"}}, f.overview().Flows[0].Alerts)
+	enable(false)
+	require.Empty(t, f.overview().Flows[0].Alerts)
+}

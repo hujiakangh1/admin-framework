@@ -15,6 +15,13 @@ type HubRunReq struct {
 	Flow string `json:"flow" binding:"required"`
 }
 
+// HubApproveReq repeats the number the page showed, so that nobody approves
+// more than they have seen.
+type HubApproveReq struct {
+	Flow  string `json:"flow" binding:"required"`
+	Count int    `json:"count" binding:"required,min=1"`
+}
+
 type HubTaskListReq struct {
 	Flow      string `json:"flow" form:"flow"`
 	Status    string `json:"status" form:"status"`

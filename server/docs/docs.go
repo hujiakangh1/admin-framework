@@ -4769,6 +4769,57 @@ const docTemplate = `{
                 }
             }
         },
+        "/integration/hub/flow/approve": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "一次拉取中停用和缺失过多时，整批数据等待确认（flowList 的 pendingRemovals）。count 必须等于当前的待确认数量，否则拒绝。确认后 1 分钟内重新拉取，1 小时内有效，只放行一次，并且只放行当前待确认的这些对象；出现别的停用或缺失时重新等待确认。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "IntegrationHub"
+                ],
+                "summary": "确认批量停用",
+                "parameters": [
+                    {
+                        "description": "流程和页面上的待确认数量",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.HubApproveReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "已确认",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/integration/hub/flow/run": {
             "post": {
                 "security": [
@@ -12322,6 +12373,17 @@ const docTemplate = `{
                 "nextPollAt": {
                     "type": "string"
                 },
+                "pendingItems": {
+                    "description": "PendingItems lists the first objects of PendingRemovals.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/hub.HeldItem"
+                    }
+                },
+                "pendingRemovals": {
+                    "description": "PendingRemovals is how many removals of the last snapshot wait for a\nperson. An approval covers these objects in the next snapshot only.",
+                    "type": "integer"
+                },
                 "pollOkAt": {
                     "description": "PollOKAt is reset when the flow is enabled, so a flow that was off for a\nwhile is not reported as overdue.",
                     "type": "string"
@@ -12343,6 +12405,17 @@ const docTemplate = `{
                 },
                 "updatedBy": {
                     "type": "integer"
+                }
+            }
+        },
+        "hub.HeldItem": {
+            "type": "object",
+            "properties": {
+                "bizKey": {
+                    "type": "string"
+                },
+                "state": {
+                    "$ref": "#/definitions/hub.SourceState"
                 }
             }
         },
@@ -12382,6 +12455,23 @@ const docTemplate = `{
                     "type": "string"
                 }
             }
+        },
+        "hub.SourceState": {
+            "type": "string",
+            "enum": [
+                "active",
+                "inactive",
+                "missing"
+            ],
+            "x-enum-comments": {
+                "SourceInactive": "switched off in the source",
+                "SourceMissing": "no longer returned by the source"
+            },
+            "x-enum-varnames": [
+                "SourceActive",
+                "SourceInactive",
+                "SourceMissing"
+            ]
         },
         "hub.StepView": {
             "type": "object",
@@ -12522,6 +12612,10 @@ const docTemplate = `{
                 "nextPollAt": {
                     "type": "string"
                 },
+                "pendingRemovals": {
+                    "description": "PendingRemovals is how many removals of the last snapshot wait for a\nperson. An approval covers these objects in the next snapshot only.",
+                    "type": "integer"
+                },
                 "pollOkAt": {
                     "description": "PollOKAt is reset when the flow is enabled, so a flow that was off for a\nwhile is not reported as overdue.",
                     "type": "string"
@@ -12580,6 +12674,9 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "updatedAt": {
+                    "type": "string"
+                },
+                "waitingSince": {
                     "type": "string"
                 }
             }
@@ -13246,6 +13343,22 @@ const docTemplate = `{
                 },
                 "reason": {
                     "description": "required to ignore",
+                    "type": "string"
+                }
+            }
+        },
+        "request.HubApproveReq": {
+            "type": "object",
+            "required": [
+                "count",
+                "flow"
+            ],
+            "properties": {
+                "count": {
+                    "type": "integer",
+                    "minimum": 1
+                },
+                "flow": {
                     "type": "string"
                 }
             }

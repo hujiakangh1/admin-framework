@@ -102,3 +102,19 @@ func TestParseOptionsBeisen(t *testing.T) {
 		require.Error(t, err, system)
 	}
 }
+
+func TestParseOptionsBeisenIDField(t *testing.T) {
+	options, err := ParseOptions("kingdee", `{"beisenIdField":"F_ABC_BeisenId"}`)
+	require.NoError(t, err)
+	require.Equal(t, "F_ABC_BeisenId", options.BeisenIDField)
+	for _, bad := range []string{"abc", "F;", "F_X.FNumber"} {
+		_, err := ParseOptions("kingdee", `{"beisenIdField":"`+bad+`"}`)
+		require.EqualError(t, err, "beisenIdField must start with F and contain only letters, digits and underscores", bad)
+	}
+	for _, system := range []string{"lingxing", "beisen"} {
+		_, err := ParseOptions(system, `{"rootOrgId":1,"beisenIdField":"F_ABC"}`)
+		require.Error(t, err, system)
+	}
+	_, err = ParseOptions("lingxing", `{"beisenIdField":"F_ABC"}`)
+	require.Error(t, err)
+}

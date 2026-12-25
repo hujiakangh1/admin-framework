@@ -175,6 +175,17 @@
             留空则查询全部组织，同一编码取最近修改的一条。
           </div>
         </el-form-item>
+        <el-divider content-position="left">北森同步</el-divider>
+        <el-form-item label="北森 ID 字段">
+          <el-input
+            v-model="form.beisenIdField"
+            placeholder="如 F_ABC_BeisenId"
+          />
+          <div class="integration-hint">
+            金蝶部门、岗位、员工、任岗表单上保存北森 ID
+            的自定义字段标识，四个表单须相同。不同步北森时留空。
+          </div>
+        </el-form-item>
         <el-divider content-position="left">接口调用</el-divider>
         <el-form-item label="每日调用上限">
           <el-input-number

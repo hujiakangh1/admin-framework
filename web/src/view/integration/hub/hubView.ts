@@ -22,6 +22,7 @@ const results: Record<string, string> = {
   success: '成功',
   retry: '将重试',
   manual: '转人工',
+  waiting: '等待',
   held: '连接暂停',
   released: '已中断',
   restart: '来源有变化',
@@ -36,7 +37,8 @@ const errors: Record<string, string> = {
   internal_error: '内部错误',
   mapping_missing: '缺少映射',
   payload_invalid: '来源数据无效',
-  payload_unreadable: '来源数据无法读取'
+  payload_unreadable: '来源数据无法读取',
+  waiting: '等待前置数据'
 }
 
 export const hubStatusTag = (code: string): StatusTag =>
@@ -63,6 +65,25 @@ export const usageText = (usage: HubOverview['usage']) =>
   usage
     ? `今日金蝶调用 ${usage.calls.toLocaleString('en-US')} / ${usage.limit.toLocaleString('en-US')}`
     : ''
+
+export function heldItemsText({ pendingItems, pendingRemovals }: HubFlow) {
+  const keys = (state: string) =>
+    pendingItems
+      .filter((item) => item.state === state)
+      .map((item) => item.bizKey)
+      .join('、')
+  const groups = [
+    ['停用', keys('inactive')],
+    ['查不到', keys('missing')]
+  ].filter(([, list]) => list)
+  const text = groups.map((group) => group.join('：')).join('；')
+  return pendingItems.length < pendingRemovals && text
+    ? `${text}（只列出前 ${pendingItems.length} 个，共 ${pendingRemovals} 个）`
+    : text
+}
+
+export const approvalText = (flow: HubFlow) =>
+  `“${flow.title}”有 ${flow.pendingRemovals} 个停用或缺失。确认后会在金蝶停用北森已停用的资料；北森查不到的不会停用，会转人工处理。`
 
 type StepStatus = 'success' | 'process' | 'error' | 'wait'
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -221,6 +222,11 @@ func UpdateFlow(db *gorm.DB, flows []Flow, in FlowSettings, now time.Time) (inte
 			return fmt.Errorf("%w：流程“%s”的开关刚被修改过，请核对后重试", ErrInvalidFlow, flow.Title)
 		}
 		updates := map[string]any{"enabled": in.Enabled, "interval_minutes": in.IntervalMinutes, "updated_by": in.OperatorID}
+		if in.Enabled != row.Enabled {
+			// Switching off takes a confirmation back, and an old number means
+			// nothing when the flow comes back.
+			maps.Copy(updates, removalUpdates(nil))
+		}
 		if in.Enabled && !row.Enabled {
 			updates["next_poll_at"] = now
 			updates["poll_ok_at"] = now
@@ -254,10 +260,14 @@ func RequestPoll(db *gorm.DB, flows []Flow, name string, now time.Time) error {
 		return err
 	}
 	if !found || !row.Enabled {
-		return fmt.Errorf("%w：流程“%s”已关闭，请先开启", ErrInvalidFlow, name)
+		return flowIsOff(flow)
 	}
 	return db.Model(&integrationModel.HubFlow{}).Where("id = ?", row.ID).
 		Updates(map[string]any{"next_poll_at": storedTime(now), "hold_until": nil, "hold_reason": ""}).Error
+}
+
+func flowIsOff(flow Flow) error {
+	return fmt.Errorf("%w：流程“%s”已关闭，请先开启", ErrInvalidFlow, flow.Name)
 }
 
 func flowByName(flows []Flow, name string) (Flow, error) {

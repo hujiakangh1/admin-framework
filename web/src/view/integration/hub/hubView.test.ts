@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { HubFlow, HubTask, HubTaskDetail } from '@/types/integrationHub'
 import {
+  approvalText,
+  heldItemsText,
   hubErrorLabel,
   hubResultLabel,
   hubStatusOptions,
@@ -34,6 +36,7 @@ const task = (over: Partial<HubTask> = {}): HubTask => ({
   lastErrorCode: '',
   lastErrorMessage: '',
   manualSince: null,
+  waitingSince: null,
   ...over
 })
 
@@ -48,6 +51,8 @@ const flow = (over: Partial<HubFlow> = {}): HubFlow => ({
   lastPollAt: null,
   lastPollStatus: '',
   lastPollMessage: '',
+  pendingRemovals: 0,
+  pendingItems: [],
   polls: true,
   steps,
   counts: {},
@@ -80,11 +85,13 @@ describe('hub labels', () => {
   })
 
   it('translates log results', () => {
-    const codes = 'success retry manual held released restart operator later'
+    const codes =
+      'success retry manual waiting held released restart operator later'
     expect(codes.split(' ').map(hubResultLabel)).toEqual([
       '成功',
       '将重试',
       '转人工',
+      '等待',
       '连接暂停',
       '已中断',
       '来源有变化',
@@ -95,7 +102,7 @@ describe('hub labels', () => {
 
   it('translates error codes and keeps the number', () => {
     const codes =
-      'transient unknown rejected connection internal_error mapping_missing payload_invalid other'
+      'transient unknown rejected connection internal_error mapping_missing payload_invalid waiting other'
     expect(codes.split(' ').map(hubErrorLabel)).toEqual([
       '暂时失败',
       '结果不明',
@@ -104,6 +111,7 @@ describe('hub labels', () => {
       '内部错误',
       '缺少映射',
       '来源数据无效',
+      '等待前置数据',
       'other'
     ])
     expect(hubErrorLabel('rejected:11')).toBe('对方拒绝（11）')
@@ -222,5 +230,30 @@ describe('results of an action', () => {
       'E1：任务不是待人工状态',
       '任务 #9：任务不存在'
     ])
+  })
+})
+
+describe('held removals', () => {
+  it('lists the objects', () => {
+    const pendingItems = [
+      { bizKey: '101', state: 'inactive' },
+      { bizKey: '102', state: 'inactive' },
+      { bizKey: '103', state: 'missing' }
+    ]
+    expect(heldItemsText(flow({ pendingRemovals: 3, pendingItems }))).toBe(
+      '停用：101、102；查不到：103'
+    )
+    expect(heldItemsText(flow({ pendingRemovals: 9, pendingItems }))).toBe(
+      '停用：101、102；查不到：103（只列出前 3 个，共 9 个）'
+    )
+    expect(heldItemsText(flow())).toBe('')
+  })
+
+  it('says what a confirmation does', () => {
+    expect(
+      approvalText(flow({ title: '北森部门同步', pendingRemovals: 7 }))
+    ).toBe(
+      '“北森部门同步”有 7 个停用或缺失。确认后会在金蝶停用北森已停用的资料；北森查不到的不会停用，会转人工处理。'
+    )
   })
 })

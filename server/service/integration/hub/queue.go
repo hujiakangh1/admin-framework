@@ -67,26 +67,45 @@ type preparedChange struct {
 // nothing at all. A zero cursor leaves the progress as it is. It returns how
 // many changes were new.
 func (q *Queue) Enqueue(flow Flow, changes []Change, cursor time.Time) (int, error) {
+	prepared, err := q.prepare(flow, changes)
+	if err != nil {
+		return 0, err
+	}
+	accepted := 0
+	err = retrySave(func() error {
+		accepted, err = q.save(flow, prepared, cursor)
+		return err
+	})
+	return accepted, err
+}
+
+// prepare checks and encrypts changes before a transaction is opened.
+func (q *Queue) prepare(flow Flow, changes []Change) ([]preparedChange, error) {
 	prepared := make([]preparedChange, len(changes))
 	for i, change := range changes {
 		if change.BizKey == "" || utf8.RuneCountInString(change.BizKey) > maxBizKeyLength {
-			return 0, fmt.Errorf("flow %s: a business key must have 1 to %d characters", flow.Name, maxBizKeyLength)
+			return nil, fmt.Errorf("flow %s: a business key must have 1 to %d characters", flow.Name, maxBizKeyLength)
 		}
 		payload, err := json.Marshal(change.Payload)
 		if err != nil {
-			return 0, fmt.Errorf("flow %s: payload cannot be encoded as JSON", flow.Name)
+			return nil, fmt.Errorf("flow %s: payload cannot be encoded as JSON", flow.Name)
 		}
 		encrypted, err := q.codec.Encrypt(string(payload))
 		if err != nil {
-			return 0, fmt.Errorf("flow %s: payload cannot be encrypted", flow.Name)
+			return nil, fmt.Errorf("flow %s: payload cannot be encrypted", flow.Name)
 		}
 		sum := sha256.Sum256(payload)
 		prepared[i] = preparedChange{Change: change, hash: hex.EncodeToString(sum[:]), encrypted: encrypted}
 	}
+	return prepared, nil
+}
+
+// retrySave repeats a transaction that failed, e.g. by a deadlock.
+func retrySave(save func() error) error {
 	for attempt := 1; ; attempt++ {
-		accepted, err := q.save(flow, prepared, cursor)
+		err := save()
 		if err == nil || attempt == enqueueAttempts {
-			return accepted, err
+			return err
 		}
 		time.Sleep(time.Duration(attempt) * enqueueRetryDelay)
 	}
@@ -177,6 +196,7 @@ func restartUpdates(flow Flow, now time.Time) map[string]any {
 		"last_error_code":    "",
 		"last_error_message": "",
 		"manual_since":       nil,
+		"waiting_since":      nil,
 	}
 }
 
@@ -228,9 +248,9 @@ func (q *Queue) claimTask(flow Flow, id uint, due []any, now time.Time) (*claim,
 		if !c.task.Dirty && flow.stepIndex(c.task.Step) >= 0 {
 			return nil
 		}
-		c.task.Dirty, c.task.Step, c.task.Attempts = false, flow.Steps[0].Name, 0
+		c.task.Dirty, c.task.Step, c.task.Attempts, c.task.WaitingSince = false, flow.Steps[0].Name, 0, nil
 		return tx.Model(&integrationModel.HubTask{}).Where("id = ?", id).
-			Updates(map[string]any{"dirty": false, "step": c.task.Step, "attempts": 0}).Error
+			Updates(map[string]any{"dirty": false, "step": c.task.Step, "attempts": 0, "waiting_since": nil}).Error
 	})
 	if err != nil || !won {
 		return nil, err
@@ -274,7 +294,7 @@ type logEntry struct {
 func (q *Queue) advance(c *claim, next string, entry logEntry) error {
 	err := q.db.Transaction(func(tx *gorm.DB) error {
 		result := c.owned(tx).Updates(map[string]any{
-			"step": next, "attempts": 0, "last_error_code": "", "last_error_message": "", "lease_until": q.now().Add(leaseTime),
+			"step": next, "attempts": 0, "last_error_code": "", "last_error_message": "", "waiting_since": nil, "lease_until": q.now().Add(leaseTime),
 		})
 		if result.Error != nil {
 			return result.Error
@@ -286,7 +306,7 @@ func (q *Queue) advance(c *claim, next string, entry logEntry) error {
 	})
 	if err == nil {
 		c.task.Step, c.task.Attempts = next, 0
-		c.task.LastErrorCode, c.task.LastErrorMessage = "", ""
+		c.task.LastErrorCode, c.task.LastErrorMessage, c.task.WaitingSince = "", "", nil
 	}
 	return err
 }
@@ -313,6 +333,7 @@ func (q *Queue) finish(c *claim, end outcome, entry logEntry) error {
 			"last_error_code":    limitText(end.code, integrationModel.HubErrorCodeLimit),
 			"last_error_message": limitMessage(end.message),
 			"manual_since":       nil,
+			"waiting_since":      c.waitingSince(end, now),
 		}
 		if !end.nextRunAt.IsZero() {
 			updates["next_run_at"] = storedTime(end.nextRunAt)
@@ -336,6 +357,9 @@ func (q *Queue) finish(c *claim, end outcome, entry logEntry) error {
 				return errLeaseLost
 			}
 			entry.result = integrationModel.HubResultRestart
+		}
+		if c.sameWait(entry) {
+			return nil
 		}
 		return saveLog(tx, c.task, entry, 0)
 	})

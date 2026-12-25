@@ -15,6 +15,7 @@ func (r *HubRouter) InitHubRouter(Router *gin.RouterGroup) {
 	{
 		private.PUT("flow", api.UpdateHubFlow)
 		private.POST("flow/run", api.RunHubFlow)
+		private.POST("flow/approve", api.ApproveHubFlow)
 		private.POST("task/action", api.RunHubAction)
 	}
 	{
