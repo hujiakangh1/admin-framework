@@ -9,6 +9,12 @@ const path = require('node:path')
 const { Buffer } = require('node:buffer')
 
 const root = path.resolve(__dirname, '../dist')
+// The server fills in this part on article and case pages, so the build must
+// keep it, with a full address for the share image.
+assert.match(
+  fs.readFileSync(path.join(root, 'index.html'), 'utf8'),
+  /<!-- page-meta:start -->[^]*<title>[^]*content="https?:\/\/[^"%]+\/share-cover\.png"[^]*<!-- page-meta:end -->/
+)
 const now = '2026-10-21T12:00:00Z'
 const article = {
   id: 1,

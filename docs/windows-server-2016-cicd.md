@@ -195,7 +195,11 @@ Start-Service gva-server
 2. `HTTP-to-HTTPS` — 301 跳转
 3. `Api-Proxy` — `/api/(.*)` → `http://127.0.0.1:8888/{R:1}`，并注入
    `X-Forwarded-Host`、`X-Forwarded-Proto`（`X-Forwarded-For` 由 ARR 自动添加）
-4. `SPA-Fallback` — 非文件、非目录、非 `/api` 请求回退到 `/index.html`
+4. `Blog-Pages` — GET `/articles/<slug>`、`/cases/<slug>` 转给后端，返回带本篇标题、描述和图片的页面
+5. `Blog-Sitemap` — GET `/sitemap.xml` 转给后端
+6. `SPA-Fallback` — 非文件、非目录、非 `/api` 请求回退到 `/index.html`
+
+首页不经过后端：健康检查会逐字比对 `GET /` 与发布目录中的 `index.html`。
 
 出站规则：`/assets/*` 设置 `Cache-Control: public, max-age=31536000, immutable`；
 HTML 入口设置 `no-cache, no-store, must-revalidate`。

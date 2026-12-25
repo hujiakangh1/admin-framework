@@ -1,5 +1,6 @@
 import { effectScope, nextTick, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import config from '@/core/config'
 import { usePageDescription } from './usePageDescription'
 
 const current = () =>
@@ -7,7 +8,8 @@ const current = () =>
 
 describe('Page description', () => {
   beforeEach(() => {
-    document.head.innerHTML = '<meta name="description" content="站点描述">'
+    // The server fills in the article's text when it is opened directly.
+    document.head.innerHTML = '<meta name="description" content="打开的文章">'
   })
   afterEach(() => {
     document.head.innerHTML = ''
@@ -17,17 +19,17 @@ describe('Page description', () => {
     const text = ref<string | undefined>()
     const scope = effectScope()
     scope.run(() => usePageDescription(() => text.value))
-    expect(current()).toBe('站点描述')
+    expect(current()).toBe('打开的文章')
     text.value = '文章描述'
     await nextTick()
     expect(current()).toBe('文章描述')
     text.value = undefined
     await nextTick()
-    expect(current()).toBe('站点描述')
+    expect(current()).toBe(config.blogDescription)
     text.value = '另一篇'
     await nextTick()
     scope.stop()
-    expect(current()).toBe('站点描述')
+    expect(current()).toBe(config.blogDescription)
   })
 
   it('keeps the site description when one article replaces another', async () => {
@@ -39,6 +41,6 @@ describe('Page description', () => {
     first.stop()
     expect(current()).toBe('第二篇')
     second.stop()
-    expect(current()).toBe('站点描述')
+    expect(current()).toBe(config.blogDescription)
   })
 })

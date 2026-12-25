@@ -260,6 +260,11 @@
   letter-spacing: 0.17em;
   color: var(--public-muted);
 }
+.brand-logo {
+  height: 40px;
+  max-width: 140px;
+  object-fit: contain;
+}
 .brand-symbol {
   display: flex;
   align-items: center;
@@ -620,9 +625,6 @@
   color: var(--public-muted);
   font-size: 10px;
 }
-.public-footer a {
-  margin-left: 20px;
-}
 .public-page {
   padding: 55px 0 75px;
 }
@@ -959,9 +961,6 @@
   .public-footer {
     flex-direction: column;
     gap: 8px;
-  }
-  .public-footer a {
-    margin-left: 15px;
   }
   .article-layout {
     grid-template-columns: minmax(0, 1fr);

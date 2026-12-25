@@ -10,6 +10,8 @@ export interface AdminConfig {
   appName: string
   /** 个人品牌站名称：仅用于公开博客页面标题 */
   blogName: string
+  /** 个人品牌站描述：与 index.html 中的站点描述一致，离开文章后恢复 */
+  blogDescription: string
   showViteLogo: boolean
   keepAliveTabs: boolean
   logs: IconLogEntry[]
@@ -20,6 +22,8 @@ const greenText = (text: string) => `[32m${text}[0m`
 export const config: AdminConfig = {
   appName: '管理后台',
   blogName: 'ERP工程手记',
+  blogDescription:
+    '金蝶云星空 ERP 工程师的技术笔记与项目实践，记录 BOS 二次开发、系统集成与流程优化。',
   showViteLogo: true,
   keepAliveTabs: false,
   logs: []
