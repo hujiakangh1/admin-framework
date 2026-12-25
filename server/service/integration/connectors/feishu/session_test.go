@@ -83,6 +83,12 @@ func TestResponseCodes(t *testing.T) {
 		{reply: ok},
 		{`HTTP 429 {"code":99991400,"msg":"limit"}`, transport.ClassTransient, 99991400, "remote_error: feishu test failed (code 99991400)"},
 		{`HTTP 400 {"code":99991400,"msg":"limit"}`, transport.ClassTransient, 99991400, "remote_error: feishu test failed (code 99991400)"},
+		{`HTTP 429 {"code":1,"msg":"x"}`, transport.ClassTransient, 1, "remote_error: feishu test failed (code 1)"},
+		{`HTTP 408 {"code":1,"msg":"x"}`, transport.ClassTransient, 1, "remote_error: feishu test failed (code 1)"},
+		{`HTTP 400 {"code":1000004,"msg":"method rate limited"}`, transport.ClassTransient, 1000004, "remote_error: feishu test failed (code 1000004)"},
+		{`HTTP 400 {"code":1000005,"msg":"app rate limited"}`, transport.ClassTransient, 1000005, "remote_error: feishu test failed (code 1000005)"},
+		{`HTTP 400 {"code":2200,"msg":"internal error"}`, transport.ClassTransient, 2200, "remote_error: feishu test failed (code 2200)"},
+		{`HTTP 400 {"code":5000,"msg":"internal error"}`, transport.ClassTransient, 5000, "remote_error: feishu test failed (code 5000)"},
 		{`HTTP 400 {"code":1395001,"msg":"x"}`, transport.ClassTransient, 1395001, "remote_error: feishu test failed (code 1395001)"},
 		{`HTTP 400 {"code":40003,"msg":"x"}`, transport.ClassTransient, 40003, "remote_error: feishu test failed (code 40003)"},
 		{`HTTP 403 {"code":99991672,"msg":"Access denied. [approval:approval:readonly] https://open.feishu.cn/app/cli_test_app/auth?q=x cli_test_app"}`, transport.ClassConnection, 99991672, "remote_error: feishu test denied (code 99991672): Access denied. [approval:approval:readonly] ****"},
@@ -129,7 +135,7 @@ func TestRefusedCredentials(t *testing.T) {
 		require.Equal(t, err, fake.client().TestConnection(context.Background()))
 		require.Empty(t, fake.calls)
 	}
-	for _, reply := range []string{`HTTP 503 private-secret`, `HTTP 400 {"code":99991400,"msg":"private-secret"}`, `<html>private</html>`} {
+	for _, reply := range []string{`HTTP 503 private-secret`, `HTTP 400 {"code":99991400,"msg":"private-secret"}`, `HTTP 429 {"code":1,"msg":"private-secret"}`, `HTTP 400 {"code":1000004,"msg":"private-secret"}`, `<html>private</html>`} {
 		fake := newFake(t)
 		fake.tokenReply = reply
 		fake.reply(testEndpoint, ok)
@@ -141,11 +147,13 @@ func TestRefusedCredentials(t *testing.T) {
 }
 
 func TestWrongAddress(t *testing.T) {
-	fake := newFake(t)
-	fake.tokenReply = "HTTP 404 private"
-	err := fake.client().TestConnection(context.Background())
-	require.EqualError(t, err, "remote_error: feishu token endpoint returned HTTP 404")
-	require.Equal(t, transport.ClassConnection, transport.ClassOf(err))
+	for _, reply := range []string{"HTTP 404 private", `HTTP 404 {"code":404,"msg":"private"}`} {
+		fake := newFake(t)
+		fake.tokenReply = reply
+		err := fake.client().TestConnection(context.Background())
+		require.EqualError(t, err, "remote_error: feishu token endpoint returned HTTP 404")
+		require.Equal(t, transport.ClassConnection, transport.ClassOf(err))
+	}
 }
 
 func TestMissingCredentials(t *testing.T) {

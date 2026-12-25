@@ -109,12 +109,12 @@ func TestApprovedInstancesRefusesAnEndlessList(t *testing.T) {
 
 func TestApprovedInstancesKeepsOnlyApproved(t *testing.T) {
 	fake := newFake(t)
-	fake.reply(queryEndpoint, page("", row("I1", "approved"), row("I2", "APPROVED")))
+	fake.reply(queryEndpoint, page("", row("I1", "approved"), row("I3", "deleted"), row("I2", "APPROVED")))
 	approvals, err := approvedOnDay(fake)
 	require.NoError(t, err)
 	require.Equal(t, []string{"I1", "I2"}, codes(approvals))
 
-	for _, bad := range []string{row("I3", "rejected"), row("", ""), `{}`, `{"instance":{"code":"I3","status":"approved","end_time":"soon"}}`} {
+	for _, bad := range []string{row("", ""), `{}`, `{"instance":{"code":"I3","status":"approved","end_time":"soon"}}`} {
 		fake = newFake(t)
 		fake.reply(queryEndpoint, page("", row("I1", ""), bad))
 		approvals, err = approvedOnDay(fake)
@@ -258,6 +258,26 @@ func TestDefinition(t *testing.T) {
 	require.EqualError(t, err, "invalid_response: feishu approval definition returned an unexpected response")
 }
 
+// Feishu documents the columns of a detail table under value, and shows them
+// under children where a table is inside another widget.
+func TestDefinitionReadsBothTableFormats(t *testing.T) {
+	const columns = `[{"id":"w5","name":"金额","type":"amount","required":true}]`
+	for _, table := range []string{
+		`{"id":"w4","name":"明细","type":"fieldList","value":` + columns + `}`,
+		`{"id":"w4","name":"明细","type":"fieldList","children":` + columns + `}`,
+		`{"id":"w4","name":"明细","type":"fieldList","value":"x","children":` + columns + `}`,
+	} {
+		fields, ok := parseForm[Field]("[" + table + `,{"id":"w6","name":"日期","type":"date","value":"YYYY-MM-DD"}]`)
+		require.True(t, ok, table)
+		require.Equal(t, []Field{
+			{ID: "w4", Name: "明细", Type: "fieldList", Children: []Field{{ID: "w5", Name: "金额", Type: "amount", Required: true}}},
+			{ID: "w6", Name: "日期", Type: "date"},
+		}, fields)
+	}
+	_, ok := parseForm[Field](`[{"id":"w4","type":"fieldList","value":"x"}]`)
+	require.False(t, ok)
+}
+
 func TestEmployeeNumber(t *testing.T) {
 	fake := newFake(t)
 	fake.reply("GET contact/v3/users/ou_1",
@@ -278,12 +298,15 @@ func TestEmployeeNumber(t *testing.T) {
 
 func TestDepartmentName(t *testing.T) {
 	fake := newFake(t)
-	fake.reply("GET contact/v3/departments/od-1", `{"code":0,"data":{"department":{"name":" 财务部 "}}}`, `{"code":0,"data":{"department":{"name":""}}}`)
+	fake.reply("GET contact/v3/departments/od-1", `{"code":0,"data":{"department":{"name":" 财务部 "}}}`, `{"code":0,"data":{"department":{"open_department_id":"od-1"}}}`, `{"code":0,"data":{}}`)
 	client := fake.client()
 	name, err := client.DepartmentName(context.Background(), "od-1")
 	require.NoError(t, err)
 	require.Equal(t, "财务部", name)
 	require.Equal(t, "open_department_id", fake.calls[0].query.Get("department_id_type"))
+	_, err = client.DepartmentName(context.Background(), "od-1")
+	require.EqualError(t, err, "configuration_error: feishu returned no department name; the app needs the permission contact:department.base:readonly")
+	require.Equal(t, transport.ClassConnection, transport.ClassOf(err))
 	_, err = client.DepartmentName(context.Background(), "od-1")
 	require.EqualError(t, err, "invalid_response: feishu department returned an unexpected response")
 }

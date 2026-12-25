@@ -162,7 +162,7 @@ go run ./cmd/integration-provision --provision --authority=888 --apply
    | `contact:contact.base:readonly`、`contact:user.employee_number:read` | 读取员工工号 |
    | `contact:department.base:readonly` | 读取部门名称，表单有部门栏位时才需要 |
 
-3. 应用的通讯录权限范围要包含所有会发起审批的员工。
+3. 应用的通讯录权限范围要包含所有会发起审批的员工，以及表单的部门栏位可能选到的部门。
 4. 发布应用版本，并由企业管理员审核通过。权限改动后也要重新发布。
 
 **填写和测试：**

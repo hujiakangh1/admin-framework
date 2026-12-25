@@ -84,10 +84,11 @@ func (c *HTTPClient) approvedWithin(ctx context.Context, approvalCode string, fr
 		idle++
 		for _, item := range page.List {
 			instance := item.Instance
-			if instance.Code == "" || !strings.EqualFold(instance.Status, approvedStatus) {
+			if instance.Code == "" {
 				return nil, unexpectedResponse(operation)
 			}
-			if !seen[instance.Code] {
+			// The query may lag behind a change of the status.
+			if strings.EqualFold(instance.Status, approvedStatus) && !seen[instance.Code] {
 				seen[instance.Code], idle = true, 0
 				approvals = append(approvals, Approval{InstanceCode: instance.Code, SerialNumber: instance.SerialID, EndedAt: time.Time(instance.EndTime)})
 			}
@@ -171,20 +172,23 @@ func (c *HTTPClient) EmployeeNumber(ctx context.Context, openID string) (string,
 }
 
 // DepartmentName returns the name of the department with this
-// open_department_id.
+// open_department_id. Feishu leaves the name out when the app may not read it.
 func (c *HTTPClient) DepartmentName(ctx context.Context, departmentID string) (string, error) {
 	const operation = "feishu department"
 	var data struct {
-		Department struct {
+		Department *struct {
 			Name string `json:"name"`
 		} `json:"department"`
 	}
 	if err := c.read(ctx, "contact/v3/departments/", departmentID, operation, url.Values{"department_id_type": {"open_department_id"}}, &data); err != nil {
 		return "", err
 	}
+	if data.Department == nil {
+		return "", unexpectedResponse(operation)
+	}
 	name := strings.TrimSpace(data.Department.Name)
 	if name == "" {
-		return "", unexpectedResponse(operation)
+		return "", connectionError("configuration_error: feishu returned no department name; the app needs the permission contact:department.base:readonly")
 	}
 	return name, nil
 }

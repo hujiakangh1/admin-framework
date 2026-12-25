@@ -50,6 +50,26 @@ type Field struct {
 	Children []Field `json:"children"` // fieldList only
 }
 
+const detailTable = "fieldList"
+
+// UnmarshalJSON reads the columns of a detail table from children or, as
+// Feishu documents them, from value.
+func (f *Field) UnmarshalJSON(raw []byte) error {
+	type plain Field
+	var field struct {
+		plain
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(raw, &field); err != nil {
+		return err
+	}
+	*f = Field(field.plain)
+	if f.Type == detailTable && len(f.Children) == 0 && len(field.Value) > 0 {
+		return json.Unmarshal(field.Value, &f.Children)
+	}
+	return nil
+}
+
 // millis is a time in milliseconds that Feishu sends as a string. Empty and 0
 // are the zero time.
 type millis time.Time

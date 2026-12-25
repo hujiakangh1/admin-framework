@@ -31,14 +31,14 @@ const (
 
 // Feishu error codes. The whole 99991xxx range is about the app or its access.
 const (
-	codeRateLimited   = 99991400
 	platformCodeStart = 99991000
 	platformCodeEnd   = 99992000
 )
 
 var (
 	invalidTokenCodes = []int{99991663, 99991665}
-	transientCodes    = []int{codeRateLimited, 1395001, 40003}
+	// Rate limits first, then internal errors that Feishu asks to retry.
+	transientCodes = []int{99991400, 1000004, 1000005, 2200, 5000, 1395001, 40003}
 
 	linkPattern = regexp.MustCompile(`https?://\S+`)
 )
@@ -189,7 +189,7 @@ func parseReply(body []byte, err error) (reply, bool) {
 func (c *HTTPClient) replyError(r reply, status int, operation string) error {
 	class, verb := transport.ClassRejected, "rejected"
 	switch {
-	case slices.Contains(transientCodes, r.code):
+	case status == http.StatusTooManyRequests, status == http.StatusRequestTimeout, slices.Contains(transientCodes, r.code):
 		return &transport.Error{Class: transport.ClassTransient, Code: r.code, Status: status, Err: fmt.Errorf("remote_error: %s failed (code %d)", operation, r.code)}
 	case status == http.StatusUnauthorized, r.code >= platformCodeStart && r.code < platformCodeEnd:
 		class, verb = transport.ClassConnection, "denied"
@@ -225,11 +225,11 @@ func (c *HTTPClient) renewToken(ctx context.Context) error {
 	})
 	r, ok := parseReply(resp.Body, err)
 	switch {
+	case err != nil && !refusesApp(transport.StatusOf(err)):
+		return err // a wrong address must not read as a wrong secret
 	case !ok && err == nil:
 		return unexpectedResponse(operation)
-	case !ok && !refusesApp(transport.StatusOf(err)):
-		return err
-	case r.code == codeRateLimited:
+	case slices.Contains(transientCodes, r.code):
 		return c.replyError(r, transport.StatusOf(err), operation)
 	case r.code != 0:
 		return refusedApp(fmt.Sprintf(" (code %d)", r.code))
