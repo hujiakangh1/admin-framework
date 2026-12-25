@@ -112,7 +112,7 @@ func NewDefaultRuntime(db *gorm.DB) (*KingdeeLingxingRuntime, error) {
 		if err != nil {
 			return nil, nil, err
 		}
-		return kingdee.NewHTTPClient(kd, nil, kdCredentials), lingxing.NewHTTPClient(lx, nil, lxCredentials), nil
+		return kingdee.NewHTTPClient(kd, CountingHTTPClient(db, kd.ID), kdCredentials), lingxing.NewHTTPClient(lx, nil, lxCredentials), nil
 	}), nil
 }
 

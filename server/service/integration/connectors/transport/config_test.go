@@ -65,3 +65,16 @@ func TestParseOptionsRejectsCrossSystemFields(t *testing.T) {
 	_, err = ParseOptions("lingxing", `{"authMode":"app"}`)
 	require.Error(t, err)
 }
+
+func TestDailyCallLimitOption(t *testing.T) {
+	options, err := ParseOptions("kingdee", `{}`)
+	require.NoError(t, err)
+	require.Equal(t, 100000, options.EffectiveDailyCallLimit())
+	options, err = ParseOptions("kingdee", `{"dailyCallLimit":500}`)
+	require.NoError(t, err)
+	require.Equal(t, 500, options.EffectiveDailyCallLimit())
+	_, err = ParseOptions("kingdee", `{"dailyCallLimit":-1}`)
+	require.EqualError(t, err, "dailyCallLimit must not be negative")
+	_, err = ParseOptions("lingxing", `{"dailyCallLimit":500}`)
+	require.Error(t, err)
+}
