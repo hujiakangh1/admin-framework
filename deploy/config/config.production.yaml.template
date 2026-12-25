@@ -23,6 +23,9 @@ system:
   # Additive-only startup upgrade (create missing tables, add missing columns/indexes,
   # register module access). Never alters or drops. Set true to turn it off.
   disable-auto-upgrade: false
+  # Reverse proxies on OTHER machines (IP or CIDR) whose X-Forwarded-For is believed.
+  # IIS on this machine is always trusted, so this stays empty here.
+  trusted-proxies: []
   enable-swagger: false
   enable-cors: false
   # Redis is intentionally NOT installed in this environment.

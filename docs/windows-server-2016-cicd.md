@@ -211,6 +211,12 @@ HTML 入口设置 `no-cache, no-store, must-revalidate`。
 以保证既有站点行为零变化。原始 Host 与协议改为通过 `X-Forwarded-Host` /
 `X-Forwarded-Proto` 传递给后端。
 
+后端只采信本机 IIS 转发的 `X-Forwarded-For`，并去掉 ARR 可能附带的端口，所以登录日志、操作日志
+记录的是访问者 IP，ARR 的 “Include TCP port from client IP” 开或关都可以。
+
+如果以后在 IIS 前面加 CDN、WAF 或负载均衡，日志会变成那一层的地址，需要把它们的 IP 或网段填到
+`config.production.yaml` 的 `system.trusted-proxies`，再重启 `gva-server`。
+
 ---
 
 ## 7. Go 服务

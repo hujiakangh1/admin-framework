@@ -9,4 +9,5 @@
 - 自动聚焦：等输入框就绪后再聚焦，打开页面即显示聚焦外圈。
 - 中英文：后端返回 `data.reason`，前端按类型取译文；切换语言不再刷新页面，已填内容保留。契约见 `aiDoc/frontend-backend/login-contract.md`。
 - 测试：`web/vitest.config.ts` 支持挂载 Vue 组件；浏览器验收为 `web/tests/login-browser.cjs`（先构建，再运行 `node web/tests/login-browser.cjs`，不连接后端）。
-- 未处理：占位文字对比度与输入框字号；登录日志来源 IP 在 IIS 反代后可能不准；没有按账号锁定，IP 限流代码未启用。
+- 未处理：占位文字对比度与输入框字号；没有按账号锁定，IP 限流代码未启用。
+- 登录日志来源 IP 已另行修复，见 `2026-12-25-client-ip-behind-proxy.md`。

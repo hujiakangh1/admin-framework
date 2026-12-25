@@ -16,4 +16,7 @@ type System struct {
 	UseStrictAuth      bool   `mapstructure:"use-strict-auth" json:"use-strict-auth" yaml:"use-strict-auth"`                // 使用树形角色分配模式
 	DisableAutoMigrate bool   `mapstructure:"disable-auto-migrate" json:"disable-auto-migrate" yaml:"disable-auto-migrate"` // 自动迁移数据库表结构，生产环境建议设为false，手动迁移
 	DisableAutoUpgrade bool   `mapstructure:"disable-auto-upgrade" json:"disable-auto-upgrade" yaml:"disable-auto-upgrade"` // 关闭启动时的只增不减自动升级（建缺表、补字段索引、登记模块权限），默认开启
+
+	// 本机以外的反向代理地址（IP 或 CIDR）。只采信本机和这些代理转发的来源 IP
+	TrustedProxies []string `mapstructure:"trusted-proxies" json:"trusted-proxies" yaml:"trusted-proxies"`
 }
