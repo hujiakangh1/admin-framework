@@ -18,6 +18,7 @@ const (
 	AlertPollFailing   = "poll_failing"
 	AlertPollStale     = "poll_stale"
 	AlertHeld          = "held"
+	AlertWaitingLong   = "waiting_long"
 )
 
 const (
@@ -65,7 +66,8 @@ func flowAlerts(db *gorm.DB, view FlowView, now time.Time) ([]Alert, error) {
 	if onHold(view.HubFlow, now) {
 		alerts = append(alerts, Alert{AlertHeld, fmt.Sprintf("连接有问题，暂停到 %s：%s", chinaMinute(*view.HoldUntil), view.HoldReason)})
 	}
-	return alerts, nil
+	waiting, err := waitingAlert(db, view.Flow, now)
+	return append(alerts, waiting...), err
 }
 
 func chinaMinute(t time.Time) string { return t.In(transport.ChinaTime).Format("01-02 15:04") }

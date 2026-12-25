@@ -22,6 +22,7 @@ const results: Record<string, string> = {
   success: '成功',
   retry: '将重试',
   manual: '转人工',
+  waiting: '等待',
   held: '连接暂停',
   released: '已中断',
   restart: '来源有变化',
@@ -36,7 +37,8 @@ const errors: Record<string, string> = {
   internal_error: '内部错误',
   mapping_missing: '缺少映射',
   payload_invalid: '来源数据无效',
-  payload_unreadable: '来源数据无法读取'
+  payload_unreadable: '来源数据无法读取',
+  waiting: '等待前置数据'
 }
 
 export const hubStatusTag = (code: string): StatusTag =>

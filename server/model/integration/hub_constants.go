@@ -25,6 +25,7 @@ const (
 	HubResultSuccess  = "success"  // one step finished
 	HubResultRetry    = "retry"    // failed, will be tried again
 	HubResultManual   = "manual"   // handed to a person
+	HubResultWaiting  = "waiting"  // something else has to happen first
 	HubResultHeld     = "held"     // connection problem, the flow is on hold
 	HubResultReleased = "released" // interrupted by a shutdown or a disabled flow
 	HubResultRestart  = "restart"  // the source changed during the run

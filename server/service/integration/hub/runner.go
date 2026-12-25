@@ -258,13 +258,16 @@ func (r *Runner) release(queue *Queue, c *claim, took time.Duration) error {
 func (r *Runner) fail(queue *Queue, c *claim, f failure, took time.Duration) error {
 	end := outcome{step: c.task.Step, attempts: c.task.Attempts, code: f.code, message: f.message}
 	entry := logEntry{step: c.task.Step, code: f.code, message: f.message, took: took}
-	if f.kind != failureConnection {
+	if f.kind != failureConnection && f.kind != failureWait {
 		end.attempts++
 	}
 	switch {
 	case f.kind == failureConnection:
 		end.status, entry.result = integrationModel.HubStatusPending, integrationModel.HubResultHeld
 		r.holdFlow(c.flow, c.task.ID, f.code, f.message)
+	case f.kind == failureWait:
+		end.status, entry.result = integrationModel.HubStatusRetrying, integrationModel.HubResultWaiting
+		end.nextRunAt = r.now().Add(waitDelay)
 	case f.kind == failureManual || end.attempts >= maxAttempts:
 		end.status, entry.result = integrationModel.HubStatusManual, integrationModel.HubResultManual
 		r.logger.Warn("流程任务需要人工处理", zap.String("flow", c.flow.Name), zap.Uint("taskId", c.task.ID), zap.String("code", f.code))

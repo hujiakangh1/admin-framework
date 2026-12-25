@@ -57,6 +57,7 @@ export interface HubTask {
   lastErrorCode: string
   lastErrorMessage: string
   manualSince: string | null
+  waitingSince: string | null
 }
 
 export interface HubTaskLog {

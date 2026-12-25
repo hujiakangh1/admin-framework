@@ -34,6 +34,7 @@ const task = (over: Partial<HubTask> = {}): HubTask => ({
   lastErrorCode: '',
   lastErrorMessage: '',
   manualSince: null,
+  waitingSince: null,
   ...over
 })
 
@@ -80,11 +81,13 @@ describe('hub labels', () => {
   })
 
   it('translates log results', () => {
-    const codes = 'success retry manual held released restart operator later'
+    const codes = 
+      'success retry manual waiting held released restart operator later'
     expect(codes.split(' ').map(hubResultLabel)).toEqual([
       '成功',
       '将重试',
       '转人工',
+      '等待',
       '连接暂停',
       '已中断',
       '来源有变化',
@@ -95,7 +98,7 @@ describe('hub labels', () => {
 
   it('translates error codes and keeps the number', () => {
     const codes =
-      'transient unknown rejected connection internal_error mapping_missing payload_invalid other'
+      'transient unknown rejected connection internal_error mapping_missing payload_invalid waiting other'
     expect(codes.split(' ').map(hubErrorLabel)).toEqual([
       '暂时失败',
       '结果不明',
@@ -104,6 +107,7 @@ describe('hub labels', () => {
       '内部错误',
       '缺少映射',
       '来源数据无效',
+      '等待前置数据',
       'other'
     ])
     expect(hubErrorLabel('rejected:11')).toBe('对方拒绝（11）')

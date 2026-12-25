@@ -177,6 +177,7 @@ func restartUpdates(flow Flow, now time.Time) map[string]any {
 		"last_error_code":    "",
 		"last_error_message": "",
 		"manual_since":       nil,
+		"waiting_since":      nil,
 	}
 }
 
@@ -228,9 +229,9 @@ func (q *Queue) claimTask(flow Flow, id uint, due []any, now time.Time) (*claim,
 		if !c.task.Dirty && flow.stepIndex(c.task.Step) >= 0 {
 			return nil
 		}
-		c.task.Dirty, c.task.Step, c.task.Attempts = false, flow.Steps[0].Name, 0
+		c.task.Dirty, c.task.Step, c.task.Attempts, c.task.WaitingSince = false, flow.Steps[0].Name, 0, nil
 		return tx.Model(&integrationModel.HubTask{}).Where("id = ?", id).
-			Updates(map[string]any{"dirty": false, "step": c.task.Step, "attempts": 0}).Error
+			Updates(map[string]any{"dirty": false, "step": c.task.Step, "attempts": 0, "waiting_since": nil}).Error
 	})
 	if err != nil || !won {
 		return nil, err
@@ -274,7 +275,7 @@ type logEntry struct {
 func (q *Queue) advance(c *claim, next string, entry logEntry) error {
 	err := q.db.Transaction(func(tx *gorm.DB) error {
 		result := c.owned(tx).Updates(map[string]any{
-			"step": next, "attempts": 0, "last_error_code": "", "last_error_message": "", "lease_until": q.now().Add(leaseTime),
+			"step": next, "attempts": 0, "last_error_code": "", "last_error_message": "", "waiting_since": nil, "lease_until": q.now().Add(leaseTime),
 		})
 		if result.Error != nil {
 			return result.Error
@@ -286,7 +287,7 @@ func (q *Queue) advance(c *claim, next string, entry logEntry) error {
 	})
 	if err == nil {
 		c.task.Step, c.task.Attempts = next, 0
-		c.task.LastErrorCode, c.task.LastErrorMessage = "", ""
+		c.task.LastErrorCode, c.task.LastErrorMessage, c.task.WaitingSince = "", "", nil
 	}
 	return err
 }
@@ -313,6 +314,7 @@ func (q *Queue) finish(c *claim, end outcome, entry logEntry) error {
 			"last_error_code":    limitText(end.code, integrationModel.HubErrorCodeLimit),
 			"last_error_message": limitMessage(end.message),
 			"manual_since":       nil,
+			"waiting_since":      c.waitingSince(end.code, now),
 		}
 		if !end.nextRunAt.IsZero() {
 			updates["next_run_at"] = storedTime(end.nextRunAt)
@@ -336,6 +338,9 @@ func (q *Queue) finish(c *claim, end outcome, entry logEntry) error {
 				return errLeaseLost
 			}
 			entry.result = integrationModel.HubResultRestart
+		}
+		if c.sameWait(entry) {
+			return nil
 		}
 		return saveLog(tx, c.task, entry, 0)
 	})

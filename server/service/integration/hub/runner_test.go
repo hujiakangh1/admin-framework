@@ -482,3 +482,118 @@ func TestKingdeeClientIsReused(t *testing.T) {
 	run("E2")
 	require.NotSame(t, clients[0], clients[2])
 }
+
+func TestWaitDoesNotCountAsFailure(t *testing.T) {
+	flow := flowOf("f", func(context.Context, *Exec) error { return Wait("上级部门 D1 还没有同步") })
+	f := newRunnerFixture(t, flow)
+	f.enqueue(flow, "E1", 1, "a")
+	for range 7 {
+		f.runner.runTasks(flow)
+		task := loadTask(t, f.db, "E1")
+		require.Equal(t, integrationModel.HubStatusRetrying, task.Status)
+		require.Zero(t, task.Attempts)
+		require.Equal(t, "waiting", task.LastErrorCode)
+		require.Equal(t, "上级部门 D1 还没有同步", task.LastErrorMessage)
+		require.Equal(t, f.clock.Now().Add(10*time.Minute), task.NextRunAt.UTC())
+		require.Equal(t, testStart, task.WaitingSince.UTC())
+		require.Equal(t, []string{"s1:waiting"}, logResults(loadLogs(t, f.db, task.ID)))
+		f.clock.Advance(10 * time.Minute)
+	}
+}
+
+func TestWaitLogsANewReason(t *testing.T) {
+	reasons, i := []string{"A", "A", "B"}, 0
+	flow := flowOf("f", func(context.Context, *Exec) error { i++; return Wait(reasons[i-1]) })
+	f := newRunnerFixture(t, flow)
+	f.enqueue(flow, "E1", 1, "a")
+	for range reasons {
+		f.runner.runTasks(flow)
+		f.clock.Advance(10 * time.Minute)
+	}
+	task := loadTask(t, f.db, "E1")
+	require.Equal(t, testStart, task.WaitingSince.UTC())
+	logs := loadLogs(t, f.db, task.ID)
+	require.Len(t, logs, 2)
+	require.Equal(t, []string{"A", "B"}, []string{logs[0].Message, logs[1].Message})
+}
+
+func TestWaitEnds(t *testing.T) {
+	i := 0
+	flow := flowOf("f", func(context.Context, *Exec) error {
+		if i++; i == 1 {
+			return fmt.Errorf("step: %w", Wait("A"))
+		}
+		return nil
+	}, okStep)
+	f := newRunnerFixture(t, flow)
+	f.enqueue(flow, "E1", 1, "a")
+	f.runner.runTasks(flow)
+	f.clock.Advance(10 * time.Minute)
+	f.runner.runTasks(flow)
+	task := loadTask(t, f.db, "E1")
+	require.Equal(t, integrationModel.HubStatusSuccess, task.Status)
+	require.Nil(t, task.WaitingSince)
+	require.Empty(t, task.LastErrorCode)
+	require.Equal(t, []string{"s1:waiting", "s1:success", "s2:success"}, logResults(loadLogs(t, f.db, task.ID)))
+}
+
+// Each step has its own wait: the time of the first step must not count for
+// the second.
+func TestWaitStartsAgainInTheNextStep(t *testing.T) {
+	i := 0
+	flow := flowOf("f", func(context.Context, *Exec) error {
+		if i++; i == 1 {
+			return Wait("A")
+		}
+		return nil
+	}, func(context.Context, *Exec) error { return Wait("A") })
+	f := newRunnerFixture(t, flow)
+	f.enqueue(flow, "E1", 1, "a")
+	f.runner.runTasks(flow)
+	f.clock.Advance(10 * time.Minute)
+	f.runner.runTasks(flow)
+	task := loadTask(t, f.db, "E1")
+	require.Equal(t, testStart.Add(10*time.Minute), task.WaitingSince.UTC())
+	require.Equal(t, []string{"s1:waiting", "s1:success", "s2:waiting"}, logResults(loadLogs(t, f.db, task.ID)))
+}
+
+func TestWaitAfterFailuresKeepsAttempts(t *testing.T) {
+	i := 0
+	flow := flowOf("f", func(context.Context, *Exec) error {
+		if i++; i == 3 {
+			return Wait("A")
+		}
+		return classified(transport.ClassTransient, 0, "network_error: x")
+	})
+	f := newRunnerFixture(t, flow)
+	f.enqueue(flow, "E1", 1, "a")
+	for range 4 {
+		f.runner.runTasks(flow)
+		f.clock.Advance(time.Hour)
+	}
+	task := loadTask(t, f.db, "E1")
+	require.Equal(t, 4, i)
+	require.Equal(t, 3, task.Attempts)
+	require.Nil(t, task.WaitingSince)
+	require.Equal(t, "transient", task.LastErrorCode)
+}
+
+func TestWaitSurvivesAnInterruption(t *testing.T) {
+	i := 0
+	var f *runnerFixture
+	flow := flowOf("f", func(ctx context.Context, _ *Exec) error {
+		if i++; i == 1 {
+			return Wait("A")
+		}
+		f.runner.Stop()
+		return ctx.Err()
+	})
+	f = newRunnerFixture(t, flow)
+	f.enqueue(flow, "E1", 1, "a")
+	f.runner.runTasks(flow)
+	f.clock.Advance(10 * time.Minute)
+	f.runner.runTasks(flow)
+	task := loadTask(t, f.db, "E1")
+	require.Equal(t, integrationModel.HubStatusPending, task.Status)
+	require.Equal(t, testStart, task.WaitingSince.UTC())
+}
