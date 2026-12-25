@@ -2256,7 +2256,7 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "返回包括用户信息,token,过期时间",
+                        "description": "返回包括用户信息,token,过期时间；被拒绝时 code=7，data 为 { reason }，取值 captcha_invalid / invalid_credentials / user_disabled",
                         "schema": {
                             "allOf": [
                                 {
