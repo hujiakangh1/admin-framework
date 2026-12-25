@@ -36,11 +36,6 @@ type Step struct {
 // PollFunc reads changes from the source and hands them to p.Emit.
 type PollFunc func(ctx context.Context, p *PollRun) error
 
-// PollRun is one poll of a source.
-type PollRun struct {
-	Since time.Time
-}
-
 // Flows lists every flow of this deployment.
 func Flows() []Flow { return nil }
 

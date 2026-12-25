@@ -22,6 +22,7 @@ const stepErrorMessage = "步骤执行出错，详情请查看服务日志"
 type runnerLimits struct {
 	// step must stay below leaseTime, or a slow step would lose its task.
 	step time.Duration
+	poll time.Duration
 	// batch is how long one round may keep starting tasks of a flow.
 	batch time.Duration
 	// hold is how long a flow pauses after a connection problem.
@@ -38,28 +39,44 @@ type Runner struct {
 	limits      runnerLimits
 	connections *connections
 
+	// invalid is set when the flow list is wrong; then nothing runs.
+	invalid bool
+
 	ctx    context.Context
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
+	// mu also makes sure that no round starts after Stop.
+	mu   sync.Mutex
+	busy map[string]bool
 }
 
 func NewRunner(db *gorm.DB, flows []Flow, logger *zap.Logger) *Runner {
 	ctx, cancel := context.WithCancel(context.Background())
+	err := validateFlows(flows)
+	if err != nil {
+		logger.Error("流程清单不正确，流程不会运行", zap.Error(err))
+	}
 	return &Runner{
 		db:          db,
 		flows:       flows,
 		logger:      logger,
 		now:         time.Now,
 		codec:       integration.NewRuntimeCodec,
-		limits:      runnerLimits{step: 5 * time.Minute, batch: 10 * time.Minute, hold: 5 * time.Minute},
+		limits:      runnerLimits{step: 5 * time.Minute, poll: 10 * time.Minute, batch: 10 * time.Minute, hold: 5 * time.Minute},
 		connections: &connections{db: db},
+		invalid:     err != nil,
 		ctx:         ctx,
 		cancel:      cancel,
+		busy:        map[string]bool{},
 	}
 }
 
 // Stop interrupts everything that is running, without waiting for it.
-func (r *Runner) Stop() { r.cancel() }
+func (r *Runner) Stop() {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.cancel()
+}
 
 // Wait returns when nothing is running any more.
 func (r *Runner) Wait() { r.wg.Wait() }
@@ -188,7 +205,7 @@ func (r *Runner) runTask(queue *Queue, c *claim) error {
 		}
 		step := c.flow.Steps[i]
 		started := time.Now()
-		err = r.runStep(step, exec)
+		err = r.guard(c.flow.Name, r.limits.step, func(ctx context.Context) error { return step.Run(ctx, exec) })
 		took := time.Since(started)
 		if err != nil {
 			if r.ctx.Err() != nil {
@@ -210,16 +227,18 @@ func (r *Runner) runTask(queue *Queue, c *claim) error {
 	}
 }
 
-func (r *Runner) runStep(step Step, exec *Exec) (err error) {
-	ctx, cancel := context.WithTimeout(r.ctx, r.limits.step)
+// guard runs a flow's own code with a time limit and turns a panic into an
+// error.
+func (r *Runner) guard(flow string, limit time.Duration, run func(context.Context) error) (err error) {
+	ctx, cancel := context.WithTimeout(r.ctx, limit)
 	defer cancel()
 	defer func() {
 		if v := recover(); v != nil {
 			err = fmt.Errorf("panic: %v", v)
-			r.logger.Error("流程步骤异常退出", zap.String("step", step.Name), zap.Stack("stack"))
+			r.logger.Error("流程代码异常退出", zap.String("flow", flow), zap.Stack("stack"))
 		}
 	}()
-	return step.Run(ctx, exec)
+	return run(ctx)
 }
 
 // release gives back an interrupted task; it continues with the same step and
