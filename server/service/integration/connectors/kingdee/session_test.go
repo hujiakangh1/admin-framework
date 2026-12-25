@@ -184,3 +184,20 @@ func TestClientSerializesCalls(t *testing.T) {
 	require.Equal(t, int32(1), f.logins.Load())
 	require.Equal(t, int32(10), f.count("ExecuteBillQuery").Load())
 }
+
+func TestLoginCountIncludesReLogins(t *testing.T) {
+	f := newFakeKingdee(t)
+	f.handlers["ExecuteBillQuery"] = func(r *http.Request, body map[string]any) string {
+		if sessionCookie(r) == "s1" {
+			return `[[{"Result":{"ResponseStatus":{"IsSuccess":false,"MsgCode":1}}}]]`
+		}
+		return `[]`
+	}
+	c := f.client("")
+	require.Zero(t, c.LoginCount())
+	require.NoError(t, c.TestConnection(context.Background()))
+	require.Equal(t, 1, c.LoginCount())
+	_, err := c.invoke(context.Background(), queryService, "kingdee test", map[string]any{})
+	require.NoError(t, err)
+	require.Equal(t, 2, c.LoginCount())
+}

@@ -21,6 +21,7 @@ type HTTPClient struct {
 	// Session state lives as long as the client.
 	cookies  []*http.Cookie
 	loggedIn bool
+	logins   int
 }
 
 func NewHTTPClient(config integrationModel.KingdeeLingxingConfig, httpClient *http.Client, credentials ...transport.Credentials) *HTTPClient {
@@ -38,4 +39,12 @@ func (c *HTTPClient) TestConnection(ctx context.Context) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.login(ctx)
+}
+
+// LoginCount returns how often the client has logged in. More than once means
+// Kingdee ended its session in between.
+func (c *HTTPClient) LoginCount() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.logins
 }

@@ -62,8 +62,9 @@ func (f Form) normalize() (Form, error) {
 	return f, nil
 }
 
-// FindByExternalNo returns nil when no document carries exactly this external
-// number, and a rejected error when several do.
+// FindByExternalNo returns nil only when it is certain that no document carries
+// exactly this external number, because Create then saves one. It returns a
+// rejected error when several do.
 func (c *HTTPClient) FindByExternalNo(ctx context.Context, form Form, field, value string) (*Ref, error) {
 	form, err := form.normalize()
 	if err != nil {
@@ -78,8 +79,15 @@ func (c *HTTPClient) FindByExternalNo(ctx context.Context, form Form, field, val
 	if err != nil {
 		return nil, err
 	}
+	unreadable := transport.WithClass(lostReply(false), fmt.Errorf("invalid_response: kingdee %s lookup returned an unexpected response", form.ID))
+	if rows == nil { // a JSON null, not an empty list
+		return nil, unreadable
+	}
 	var found *Ref
 	for _, row := range rows {
+		if len(row) != 3 {
+			return nil, unreadable
+		}
 		if rawString(row, 2) != value {
 			continue
 		}
@@ -88,6 +96,9 @@ func (c *HTTPClient) FindByExternalNo(ctx context.Context, form Form, field, val
 			return nil, transport.WithClass(transport.ClassRejected, fmt.Errorf("remote_error: kingdee %s has several documents with external number %s: %s, %s", form.ID, value, found.Number, ref.Number))
 		}
 		found = &ref
+	}
+	if found == nil && len(rows) >= externalNoLookupLimit {
+		return nil, transport.WithClass(transport.ClassRejected, fmt.Errorf("remote_error: kingdee %s has too many external numbers similar to %s to tell whether it exists", form.ID, value))
 	}
 	return found, nil
 }
@@ -146,7 +157,7 @@ func (c *HTTPClient) Create(ctx context.Context, req CreateRequest) (ref Ref, cr
 
 // Update changes only req.Fields. It refuses an empty or zero ID, which
 // Kingdee would save as a new document, and the number field, which Kingdee
-// would renumber.
+// would renumber. A reply naming another document is an error.
 func (c *HTTPClient) Update(ctx context.Context, req UpdateRequest) (Ref, error) {
 	form, err := req.Form.normalize()
 	if err != nil {
@@ -181,6 +192,9 @@ func (c *HTTPClient) Update(ctx context.Context, req UpdateRequest) (Ref, error)
 	ref, err := c.save(ctx, form.ID, data, "kingdee "+form.ID+" update")
 	if err != nil {
 		return Ref{}, err
+	}
+	if strings.Trim(ref.ID, "0") != "" && ref.ID != id {
+		return Ref{}, transport.WithClass(transport.ClassRejected, fmt.Errorf("remote_error: kingdee %s update of ID %s changed or created ID %s (%s) instead; check the form's key field", form.ID, id, ref.ID, ref.Number))
 	}
 	ref.ID = id
 	return ref, nil

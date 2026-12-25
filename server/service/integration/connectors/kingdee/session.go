@@ -90,6 +90,7 @@ func (c *HTTPClient) login(ctx context.Context) error {
 		c.cookies = append(c.cookies, &http.Cookie{Name: sessionCookieName, Value: result.KDSVCSessionId})
 	}
 	c.loggedIn = true
+	c.logins++
 	return nil
 }
 
@@ -163,23 +164,25 @@ type responseStatus struct {
 type statusError struct{ Message string }
 
 // UnmarshalJSON also accepts quoted IsSuccess and MsgCode values, which some
-// Kingdee replies use.
+// Kingdee replies use. An unreadable MsgCode or Errors is dropped instead of
+// failing, so that a failure is never mistaken for a missing status.
 func (s *responseStatus) UnmarshalJSON(data []byte) error {
 	var raw struct {
 		IsSuccess any
 		MsgCode   any
-		Errors    []statusError
+		Errors    json.RawMessage
 	}
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
-	*s = responseStatus{IsSuccess: strings.EqualFold(fmt.Sprint(raw.IsSuccess), "true"), Errors: raw.Errors}
-	if raw.MsgCode == nil || raw.MsgCode == "" {
-		return nil
+	*s = responseStatus{IsSuccess: strings.EqualFold(fmt.Sprint(raw.IsSuccess), "true")}
+	if code, err := strconv.Atoi(strings.TrimSpace(fmt.Sprint(raw.MsgCode))); err == nil {
+		s.MsgCode = code
 	}
-	code, err := strconv.Atoi(strings.TrimSpace(fmt.Sprint(raw.MsgCode)))
-	s.MsgCode = code
-	return err
+	if json.Unmarshal(raw.Errors, &s.Errors) != nil {
+		s.Errors = nil
+	}
+	return nil
 }
 
 // rejection turns an unsuccessful status into a classified error. For a write,

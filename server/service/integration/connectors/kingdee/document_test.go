@@ -254,3 +254,43 @@ func TestUpdateSucceedsWithoutReturnedNumber(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, Ref{ID: "9"}, ref)
 }
+
+// A lookup that cannot be read must never count as "not found": Create would
+// save a second document.
+func TestCreateDoesNotSaveAfterUnreadableLookup(t *testing.T) {
+	status := func(s string) string { return `[[{"Result":{"ResponseStatus":` + s + `}}]]` }
+	nearMatches := make([][]any, externalNoLookupLimit)
+	for i := range nearMatches {
+		nearMatches[i] = []any{i + 1, "X", "e-1"}
+	}
+	for name, tc := range map[string]struct {
+		reply string
+		class transport.Class
+	}{
+		"text code":         {status(`{"IsSuccess":false,"MsgCode":"E01"}`), transport.ClassRejected},
+		"blank code":        {status(`{"IsSuccess":false,"MsgCode":" "}`), transport.ClassRejected},
+		"errors not a list": {status(`{"IsSuccess":false,"MsgCode":4,"Errors":"boom"}`), transport.ClassTransient},
+		"null status":       {status(`null`), transport.ClassTransient},
+		"text row":          {`[["boom"]]`, transport.ClassTransient},
+		"null":              {`null`, transport.ClassTransient},
+		"only near matches": {rows(nearMatches...), transport.ClassRejected},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFakeKingdee(t)
+			f.handlers["ExecuteBillQuery"] = saved(tc.reply)
+			f.handlers["Save"] = saved(savedReply)
+			_, _, err := f.client("").Create(context.Background(), createRequest())
+			require.Equal(t, tc.class, transport.ClassOf(err))
+			require.Zero(t, f.count("Save").Load())
+		})
+	}
+}
+
+func TestUpdateReportsDifferentDocument(t *testing.T) {
+	f := newFakeKingdee(t)
+	f.handlers["Save"] = saved(`{"Result":{"ResponseStatus":{"IsSuccess":true},"Id":777,"Number":"X777"}}`)
+	_, err := f.client("").Update(context.Background(), updateRequest())
+	require.Equal(t, transport.ClassRejected, transport.ClassOf(err))
+	require.ErrorContains(t, err, "777")
+	require.ErrorContains(t, err, "9")
+}
