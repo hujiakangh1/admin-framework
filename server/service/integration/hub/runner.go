@@ -62,7 +62,7 @@ func NewRunner(db *gorm.DB, flows []Flow, logger *zap.Logger) *Runner {
 		logger:      logger,
 		now:         time.Now,
 		codec:       integration.NewRuntimeCodec,
-		limits:      runnerLimits{step: 5 * time.Minute, poll: 10 * time.Minute, batch: 10 * time.Minute, hold: 5 * time.Minute},
+		limits:      runnerLimits{step: 5 * time.Minute, poll: pollTimeout, batch: 10 * time.Minute, hold: 5 * time.Minute},
 		connections: &connections{db: db},
 		invalid:     err != nil,
 		ctx:         ctx,

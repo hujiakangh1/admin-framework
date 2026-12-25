@@ -17,7 +17,11 @@ import (
 const (
 	// pollOverlap reads the last minutes again, for changes that were saved
 	// late in the source. Known changes are dropped by the queue.
-	pollOverlap      = 5 * time.Minute
+	pollOverlap = 5 * time.Minute
+	pollTimeout = 10 * time.Minute
+	// pollReserve is when a poll is repeated whose process died. Until then it
+	// may still be running.
+	pollReserve      = pollTimeout + 2*time.Minute
 	pollErrorMessage = "拉取出错，详情请查看服务日志"
 )
 
@@ -112,6 +116,7 @@ func (r *Runner) poll(flow Flow, now time.Time) {
 	}
 	pollErr := r.guard(flow.Name, r.limits.poll, func(ctx context.Context) error { return flow.Poll(ctx, run) })
 	finished := storedTime(r.now())
+	next := storedTime(integration.NextRunAfter(now, row.IntervalMinutes))
 	updates := map[string]any{"last_poll_at": finished}
 	switch {
 	case pollErr == nil:
@@ -121,7 +126,7 @@ func (r *Runner) poll(flow Flow, now time.Time) {
 		updates["poll_ok_at"] = finished
 	case r.ctx.Err() != nil:
 		// Interrupted by a shutdown: poll again right after the restart.
-		updates = map[string]any{"next_poll_at": storedTime(now)}
+		updates, next = nil, storedTime(now)
 	default:
 		f := classify(pollErr, pollErrorMessage)
 		if f.hidden {
@@ -130,17 +135,36 @@ func (r *Runner) poll(flow Flow, now time.Time) {
 		updates["last_poll_status"] = integrationModel.HubPollFailed
 		updates["last_poll_message"] = limitMessage(f.message)
 		updates["failed_polls"] = gorm.Expr("failed_polls + 1")
+		retry := integration.NextRetryAt(finished, row.FailedPolls+1)
 		if f.kind == failureConnection {
 			r.holdFlow(flow, 0, f.code, f.message)
+			retry = finished.Add(r.limits.hold)
+		}
+		// A flow with a long interval must not wait that long after an outage.
+		if retry.Before(next) {
+			next = retry
 		}
 	}
-	if err := r.db.Model(&integrationModel.HubFlow{}).Where("flow = ?", flow.Name).Updates(updates).Error; err != nil {
+	if err := r.savePoll(row, updates, next); err != nil {
 		r.logger.Error("流程拉取结果保存失败", zap.String("flow", flow.Name), zap.Error(err))
 	}
 }
 
-// claimPoll moves the next poll of a due flow forward. Only the caller whose
-// update still sees the time it read may poll.
+// savePoll records the result and replaces the reserved time by the next one,
+// unless an operator has asked for another time during the poll.
+func (r *Runner) savePoll(row integrationModel.HubFlow, updates map[string]any, next time.Time) error {
+	if len(updates) > 0 {
+		if err := r.db.Model(&integrationModel.HubFlow{}).Where("id = ?", row.ID).Updates(updates).Error; err != nil {
+			return err
+		}
+	}
+	return r.db.Model(&integrationModel.HubFlow{}).Where("id = ? AND next_poll_at = ?", row.ID, row.NextPollAt).
+		Update("next_poll_at", next).Error
+}
+
+// claimPoll reserves a due flow by moving its next poll past the longest
+// possible one, and returns it with that time. Only the caller whose update
+// still sees the time it read may poll.
 func claimPoll(db *gorm.DB, name string, now time.Time) (integrationModel.HubFlow, bool, error) {
 	row, found, err := findFlow(db, name)
 	if err != nil || !found || !row.Enabled || (row.NextPollAt != nil && row.NextPollAt.After(now)) {
@@ -152,7 +176,9 @@ func claimPoll(db *gorm.DB, name string, now time.Time) (integrationModel.HubFlo
 	} else {
 		query = query.Where("next_poll_at = ?", row.NextPollAt.UTC())
 	}
-	result := query.Update("next_poll_at", integration.NextRunAfter(now, row.IntervalMinutes).UTC())
+	reserved := storedTime(now.Add(pollReserve))
+	result := query.Update("next_poll_at", reserved)
+	row.NextPollAt = &reserved
 	return row, result.RowsAffected == 1, result.Error
 }
 

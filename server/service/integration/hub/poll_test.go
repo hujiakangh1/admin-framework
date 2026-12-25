@@ -159,6 +159,88 @@ func TestPollErrorTextStaysPrivate(t *testing.T) {
 	}
 }
 
+func TestPollWrappedErrorStaysPrivate(t *testing.T) {
+	f := newRunnerFixture(t, polling("f", func(context.Context, *PollRun) error {
+		return errors.Join(errors.New("sql: secret-payload"), classified(transport.ClassConnection, 0, "auth_failed: x"))
+	}))
+	f.tick()
+	row := f.loadFlow("f")
+	require.Equal(t, []string{"auth_failed: x", "auth_failed: x"}, []string{row.LastPollMessage, row.HoldReason})
+	require.Equal(t, 1, f.logs.FilterMessage("流程拉取出错").Len())
+}
+
+func daily(poll PollFunc) Flow {
+	flow := polling("f", poll)
+	flow.Interval = 24 * time.Hour
+	return flow
+}
+
+// A short outage must not cost a daily flow a whole day.
+func TestFailedPollIsRepeatedSoon(t *testing.T) {
+	for class, waits := range map[transport.Class][]int{
+		transport.ClassTransient:  {5, 15, 30, 60},
+		transport.ClassConnection: {5, 5, 5},
+	} {
+		t.Run(string(class), func(t *testing.T) {
+			var err error
+			f := newRunnerFixture(t, daily(func(context.Context, *PollRun) error { return err }))
+			err = classified(class, 0, "x")
+			for i, minutes := range waits {
+				f.tick()
+				row := f.loadFlow("f")
+				require.Equal(t, i+1, row.FailedPolls)
+				require.Equal(t, f.clock.Now().Add(time.Duration(minutes)*time.Minute), row.NextPollAt.UTC())
+				f.clock.Advance(time.Duration(minutes) * time.Minute)
+			}
+			err = nil
+			f.tick()
+			row := f.loadFlow("f")
+			require.Zero(t, row.FailedPolls)
+			require.Equal(t, f.clock.Now().Add(24*time.Hour), row.NextPollAt.UTC())
+		})
+	}
+}
+
+func TestFailedPollKeepsShortInterval(t *testing.T) {
+	f := newRunnerFixture(t, polling("f", func(context.Context, *PollRun) error { return classified(transport.ClassTransient, 0, "x") }))
+	for range 3 {
+		f.tick()
+		require.Equal(t, f.clock.Now().Add(5*time.Minute), f.loadFlow("f").NextPollAt.UTC())
+		f.clock.Advance(5 * time.Minute)
+	}
+}
+
+func TestKilledPollIsRepeatedSoon(t *testing.T) {
+	polls := 0
+	f := newRunnerFixture(t, daily(func(context.Context, *PollRun) error { polls++; return nil }))
+	_, claimed, err := claimPoll(f.db, "f", f.clock.Now()) // the process dies here
+	require.NoError(t, err)
+	require.True(t, claimed)
+	f.clock.Advance(f.runner.limits.poll)
+	f.tick()
+	require.Zero(t, polls, "it could still be running")
+	f.clock.Advance(5 * time.Minute)
+	f.tick()
+	require.Equal(t, 1, polls)
+}
+
+func TestRequestDuringPollIsKept(t *testing.T) {
+	var f *runnerFixture
+	var flow Flow
+	polls := 0
+	flow = daily(func(context.Context, *PollRun) error {
+		if polls++; polls == 1 {
+			f.clock.Advance(time.Minute)
+			return RequestPoll(f.db, []Flow{flow}, "f", f.clock.Now())
+		}
+		return nil
+	})
+	f = newRunnerFixture(t, flow)
+	f.tick()
+	f.tick()
+	require.Equal(t, 2, polls)
+}
+
 func TestMissingKeyHoldsFlow(t *testing.T) {
 	flow := polling("f", func(context.Context, *PollRun) error { t.Error("polled"); return nil })
 	f := newRunnerFixture(t, flow)
