@@ -4,8 +4,8 @@
   import { getHubFlows, runHubFlow, updateHubFlow } from '@/api/integrationHub'
   import type { HubFlow, HubOverview } from '@/types/integrationHub'
   import { formatDateTime, intervalLabel, runStatusTag } from '../labels'
-  import { startAutoRefresh } from '../sync/autoSync'
   import { hubStatusTag, usageText } from './hubView'
+  import { createRefresher } from './refresher'
 
   defineOptions({ name: 'HubFlowCards' })
 
@@ -22,38 +22,28 @@
   const failed = ref(false)
   // The flow with a request in progress.
   const saving = ref<string>()
-  let stopRefresh: (() => void) | undefined
-  let unmounted = false
 
-  // Resolves false when the flows could not be loaded.
-  async function load() {
+  async function fetchOverview() {
     loading.value = !overview.value
-    try {
-      const response = await getHubFlows()
-      if (response.code !== 0) throw new Error(response.msg)
-      overview.value = response.data
-      failed.value = false
-      emit('loaded', response.data)
-      return true
-    } catch {
-      failed.value = true
-      return false
-    } finally {
+    const response = await getHubFlows()
+    if (response.code !== 0) throw new Error(response.msg)
+    return response.data
+  }
+
+  const { refresh, stop } = createRefresher(
+    fetchOverview,
+    (result) => {
       loading.value = false
-    }
-  }
+      failed.value = !result
+      if (!result) return
+      overview.value = result
+      emit('loaded', result)
+    },
+    REFRESH_MS
+  )
 
-  // Refreshing starts after a successful load and stops at a failed one, so a
-  // missing permission shows one error instead of one every minute.
-  async function start() {
-    stopRefresh?.()
-    stopRefresh = undefined
-    if ((await load()) && !unmounted) {
-      stopRefresh = startAutoRefresh(load, REFRESH_MS)
-    }
-  }
-
-  // Runs one change and reloads. The request layer shows a rejected request.
+  // Runs one change and reloads, also when it is refused: someone else may
+  // have changed the flow. The request layer shows a rejected request.
   async function change(
     flow: HubFlow,
     send: () => Promise<{ code: number }>,
@@ -61,10 +51,10 @@
   ) {
     saving.value = flow.flow
     try {
-      if ((await send()).code !== 0) return false
-      ElMessage.success(message)
-      await load()
-      return true
+      const done = (await send()).code === 0
+      if (done) ElMessage.success(message)
+      await refresh()
+      return done
     } catch {
       return false
     } finally {
@@ -75,7 +65,13 @@
   const save = (flow: HubFlow, enabled: boolean, intervalMinutes: number) =>
     change(
       flow,
-      () => updateHubFlow({ flow: flow.flow, enabled, intervalMinutes }),
+      () =>
+        updateHubFlow({
+          flow: flow.flow,
+          enabled,
+          intervalMinutes,
+          wasEnabled: flow.enabled
+        }),
       enabled === flow.enabled
         ? '频率已保存'
         : enabled
@@ -106,13 +102,10 @@
   const pollNow = (flow: HubFlow) =>
     change(flow, () => runHubFlow(flow.flow), '已安排，1 分钟内开始拉取')
 
-  onMounted(start)
-  onBeforeUnmount(() => {
-    unmounted = true
-    stopRefresh?.()
-  })
+  onMounted(refresh)
+  onBeforeUnmount(stop)
 
-  defineExpose({ load })
+  defineExpose({ load: refresh })
 </script>
 
 <template>
@@ -131,7 +124,7 @@
       class="integration-alert"
     >
       流程加载失败，已停止自动刷新。
-      <el-button link type="primary" @click="start">重试</el-button>
+      <el-button link type="primary" @click="refresh">重试</el-button>
     </el-alert>
     <el-empty
       v-if="overview && overview.flows.length === 0"
@@ -197,9 +190,7 @@
             v-for="status in shownCounts"
             :key="status"
             link
-            :type="
-              flow.counts[status] ? hubStatusTag(status).type : 'default'
-            "
+            :type="flow.counts[status] ? hubStatusTag(status).type : 'default'"
             @click="emit('filter', flow.flow, status)"
           >
             {{ hubStatusTag(status).label }} {{ flow.counts[status] ?? 0 }}

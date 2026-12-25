@@ -68,11 +68,11 @@ func (a *HubApi) GetHubFlowList(c *gin.Context) {
 // UpdateHubFlow
 // @Tags      IntegrationHub
 // @Summary   修改集成流程开关和频率
-// @Description enabled 必填。频率只能是 5、10、30、60、1440 分钟；不拉取的流程忽略频率。开启后 1 分钟内拉取一次。
+// @Description enabled 和 wasEnabled 必填；wasEnabled 是页面上显示的开关状态，和当前不一致时拒绝修改。频率只能是 5、10、30、60、1440 分钟；不拉取的流程忽略频率。开启后 1 分钟内拉取一次。
 // @Security  ApiKeyAuth
 // @accept    application/json
 // @Produce   application/json
-// @Param     data  body      integrationReq.HubFlowReq true "流程、是否开启、频率（分钟）"
+// @Param     data  body      integrationReq.HubFlowReq true "流程、是否开启、频率（分钟）、页面上的开关状态"
 // @Success   200   {object}  commonRes.Response{data=integrationModel.HubFlow,msg=string} "修改后的流程"
 // @Router    /integration/hub/flow [put]
 func (a *HubApi) UpdateHubFlow(c *gin.Context) {
@@ -89,6 +89,7 @@ func (a *HubApi) UpdateHubFlow(c *gin.Context) {
 		Flow:            req.Flow,
 		Enabled:         *req.Enabled,
 		IntervalMinutes: req.IntervalMinutes,
+		WasEnabled:      req.WasEnabled,
 		OperatorID:      utils.GetUserID(c),
 	}, time.Now())
 	if err != nil {

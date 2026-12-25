@@ -4722,7 +4722,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "enabled 必填。频率只能是 5、10、30、60、1440 分钟；不拉取的流程忽略频率。开启后 1 分钟内拉取一次。",
+                "description": "enabled 和 wasEnabled 必填；wasEnabled 是页面上显示的开关状态，和当前不一致时拒绝修改。频率只能是 5、10、30、60、1440 分钟；不拉取的流程忽略频率。开启后 1 分钟内拉取一次。",
                 "consumes": [
                     "application/json"
                 ],
@@ -4735,7 +4735,7 @@ const docTemplate = `{
                 "summary": "修改集成流程开关和频率",
                 "parameters": [
                     {
-                        "description": "流程、是否开启、频率（分钟）",
+                        "description": "流程、是否开启、频率（分钟）、页面上的开关状态",
                         "name": "data",
                         "in": "body",
                         "required": true,
@@ -13254,7 +13254,8 @@ const docTemplate = `{
             "type": "object",
             "required": [
                 "enabled",
-                "flow"
+                "flow",
+                "wasEnabled"
             ],
             "properties": {
                 "enabled": {
@@ -13265,6 +13266,9 @@ const docTemplate = `{
                 },
                 "intervalMinutes": {
                     "type": "integer"
+                },
+                "wasEnabled": {
+                    "type": "boolean"
                 }
             }
         },

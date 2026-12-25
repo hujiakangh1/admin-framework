@@ -113,21 +113,36 @@ func TestHubFlowListWithoutFlows(t *testing.T) {
 func TestHubUpdateFlow(t *testing.T) {
 	a := newHubAPI(t, hubTestFlows()...)
 	var row integrationModel.HubFlow
-	a.call(http.MethodPut, "/flow", `{"flow":"f","enabled":true,"intervalMinutes":30}`).decode(t, &row)
+	a.call(http.MethodPut, "/flow", `{"flow":"f","enabled":true,"intervalMinutes":30,"wasEnabled":false}`).decode(t, &row)
 	require.True(t, row.Enabled)
 	stored := a.flow("f")
 	require.Equal(t, []any{true, 30, uint(scheduleOperatorID)}, []any{stored.Enabled, stored.IntervalMinutes, stored.UpdatedBy})
-	reply := a.call(http.MethodPut, "/flow", `{"flow":"f","enabled":true,"intervalMinutes":7}`)
+	reply := a.call(http.MethodPut, "/flow", `{"flow":"f","enabled":true,"intervalMinutes":7,"wasEnabled":true}`)
 	require.Equal(t, []any{7, "流程参数错误：频率只能是 5、10、30、60、1440 分钟"}, []any{reply.Code, reply.Msg})
 }
 
 // Leaving out the switch must not turn the flow off.
 func TestHubUpdateFlowNeedsEnabled(t *testing.T) {
 	a := newHubAPI(t, hubTestFlows()...)
-	require.Zero(t, a.call(http.MethodPut, "/flow", `{"flow":"f","enabled":true,"intervalMinutes":30}`).Code)
-	reply := a.call(http.MethodPut, "/flow", `{"flow":"f","intervalMinutes":30}`)
+	require.Zero(t, a.call(http.MethodPut, "/flow", `{"flow":"f","enabled":true,"intervalMinutes":30,"wasEnabled":false}`).Code)
+	reply := a.call(http.MethodPut, "/flow", `{"flow":"f","intervalMinutes":30,"wasEnabled":false}`)
 	require.Equal(t, []any{7, "流程参数格式错误"}, []any{reply.Code, reply.Msg})
 	require.True(t, a.flow("f").Enabled)
+}
+
+// A page that still shows a flow as on must not turn it back on, or off, by
+// changing the interval.
+func TestHubUpdateFlowFromOldPage(t *testing.T) {
+	a := newHubAPI(t, hubTestFlows()...)
+	require.Zero(t, a.call(http.MethodPut, "/flow", `{"flow":"f","enabled":true,"intervalMinutes":30,"wasEnabled":false}`).Code)
+	require.Zero(t, a.call(http.MethodPut, "/flow", `{"flow":"f","enabled":false,"intervalMinutes":30,"wasEnabled":true}`).Code)
+	reply := a.call(http.MethodPut, "/flow", `{"flow":"f","enabled":true,"intervalMinutes":60,"wasEnabled":true}`)
+	require.Equal(t, []any{7, "流程参数错误：流程“流程甲”的开关刚被修改过，请核对后重试"}, []any{reply.Code, reply.Msg})
+	stored := a.flow("f")
+	require.Equal(t, []any{false, 30}, []any{stored.Enabled, stored.IntervalMinutes})
+	reply = a.call(http.MethodPut, "/flow", `{"flow":"f","enabled":true,"intervalMinutes":30}`)
+	require.Equal(t, []any{7, "流程参数格式错误"}, []any{reply.Code, reply.Msg})
+	require.False(t, a.flow("f").Enabled)
 }
 
 func TestHubRunFlow(t *testing.T) {
@@ -135,7 +150,7 @@ func TestHubRunFlow(t *testing.T) {
 	reply := a.call(http.MethodPost, "/flow/run", `{"flow":"f"}`)
 	require.Equal(t, 7, reply.Code)
 	require.Contains(t, reply.Msg, "已关闭，请先开启")
-	require.Zero(t, a.call(http.MethodPut, "/flow", `{"flow":"f","enabled":true,"intervalMinutes":30}`).Code)
+	require.Zero(t, a.call(http.MethodPut, "/flow", `{"flow":"f","enabled":true,"intervalMinutes":30,"wasEnabled":false}`).Code)
 	require.NoError(t, a.db.Model(&integrationModel.HubFlow{}).Where("flow = ?", "f").Update("next_poll_at", time.Now().Add(time.Hour)).Error)
 	require.Zero(t, a.call(http.MethodPost, "/flow/run", `{"flow":"f"}`).Code)
 	require.WithinDuration(t, time.Now(), *a.flow("f").NextPollAt, time.Minute)
@@ -216,7 +231,7 @@ func TestHubTaskAction(t *testing.T) {
 // everyHubCall uses all six endpoints on task 1, which waits for a person.
 func (a *hubAPI) everyHubCall() (raw []string) {
 	for _, call := range [][3]string{
-		{http.MethodPut, "/flow", `{"flow":"f","enabled":true,"intervalMinutes":30}`},
+		{http.MethodPut, "/flow", `{"flow":"f","enabled":true,"intervalMinutes":30,"wasEnabled":false}`},
 		{http.MethodPost, "/flow/run", `{"flow":"f"}`},
 		{http.MethodGet, "/flowList", ""},
 		{http.MethodGet, "/taskList", ""},
@@ -261,7 +276,7 @@ func TestHubHidesDatabaseErrors(t *testing.T) {
 		reply := a.call(http.MethodGet, path, "")
 		require.Equal(t, []any{7, "获取失败"}, []any{reply.Code, reply.Msg}, path)
 	}
-	reply := a.call(http.MethodPut, "/flow", `{"flow":"f","enabled":true,"intervalMinutes":30}`)
+	reply := a.call(http.MethodPut, "/flow", `{"flow":"f","enabled":true,"intervalMinutes":30,"wasEnabled":false}`)
 	require.Equal(t, []any{7, "保存失败"}, []any{reply.Code, reply.Msg})
 	require.Equal(t, "保存失败", a.call(http.MethodPost, "/flow/run", `{"flow":"f"}`).Msg)
 }

@@ -106,6 +106,8 @@ export interface HubFlowPayload {
   flow: string
   enabled: boolean
   intervalMinutes: number
+  // The switch as the page shows it; the server refuses an outdated one.
+  wasEnabled: boolean
 }
 
 export interface HubTaskParams extends PageParams {

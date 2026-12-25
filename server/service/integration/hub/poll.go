@@ -14,6 +14,7 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/kingdee"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 const (
@@ -190,6 +191,7 @@ type FlowSettings struct {
 	Enabled         bool
 	IntervalMinutes int
 	OperatorID      uint
+	WasEnabled      *bool // when set, refuse unless the switch is still like this
 }
 
 // UpdateFlow saves the switch and the polling interval. Switching a flow on
@@ -210,6 +212,13 @@ func UpdateFlow(db *gorm.DB, flows []Flow, in FlowSettings, now time.Time) (inte
 		row, err := ensureFlow(tx, flow)
 		if err != nil {
 			return err
+		}
+		// Locked, so that two operators cannot both pass the check below.
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&row, row.ID).Error; err != nil {
+			return err
+		}
+		if in.WasEnabled != nil && *in.WasEnabled != row.Enabled {
+			return fmt.Errorf("%w：流程“%s”的开关刚被修改过，请核对后重试", ErrInvalidFlow, flow.Title)
 		}
 		updates := map[string]any{"enabled": in.Enabled, "interval_minutes": in.IntervalMinutes, "updated_by": in.OperatorID}
 		if in.Enabled && !row.Enabled {
