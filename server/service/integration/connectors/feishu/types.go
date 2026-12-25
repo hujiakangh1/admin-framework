@@ -1,0 +1,71 @@
+package feishu
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"strconv"
+	"time"
+)
+
+// Approval is one approval request that was approved.
+type Approval struct {
+	InstanceCode, SerialNumber string
+	EndedAt                    time.Time // zero when Feishu gives no end time
+}
+
+// Instance is the content of one approval request.
+type Instance struct {
+	Code, ApprovalCode, ApprovalName, SerialNumber string
+	Status                                         string // as Feishu sends it, such as APPROVED
+	Reverted                                       bool
+	ApplicantOpenID, DepartmentID                  string
+	EndedAt                                        time.Time // zero while it is not finished
+	Widgets                                        []Widget
+}
+
+// Widget is one filled-in form field. Callers read Value by Type; the value of
+// a fieldList is a list of rows, each a list of widgets.
+type Widget struct {
+	ID      string          `json:"id"`
+	Name    string          `json:"name"`
+	Type    string          `json:"type"`
+	Value   json.RawMessage `json:"value"`
+	Ext     json.RawMessage `json:"ext"`
+	OpenIDs []string        `json:"open_ids"` // contact fields only
+}
+
+// Definition is the form that an approval uses now.
+type Definition struct {
+	Name   string
+	Active bool
+	Fields []Field
+}
+
+type Field struct {
+	ID       string  `json:"id"`
+	Name     string  `json:"name"`
+	Type     string  `json:"type"`
+	Required bool    `json:"required"`
+	Children []Field `json:"children"` // fieldList only
+}
+
+// millis is a time in milliseconds that Feishu sends as a string. Empty and 0
+// are the zero time.
+type millis time.Time
+
+func (m *millis) UnmarshalJSON(raw []byte) error {
+	*m = millis{}
+	text := string(bytes.Trim(bytes.TrimSpace(raw), `"`))
+	if text == "" || text == "null" {
+		return nil
+	}
+	value, err := strconv.ParseInt(text, 10, 64)
+	if err != nil {
+		return errors.New("invalid time value")
+	}
+	if value != 0 {
+		*m = millis(time.UnixMilli(value))
+	}
+	return nil
+}
