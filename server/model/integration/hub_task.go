@@ -11,7 +11,7 @@ type HubTask struct {
 	BizKey           string     `json:"bizKey" gorm:"size:128;not null;index;comment:业务键"`
 	SourceVersion    int64      `json:"sourceVersion" gorm:"not null;comment:来源版本"`
 	PayloadHash      string     `json:"-" gorm:"size:64;comment:来源数据摘要"`
-	PayloadEncrypted string     `json:"-" gorm:"comment:来源数据密文"`
+	PayloadEncrypted string     `json:"-" gorm:"size:16777215;comment:来源数据密文"`
 	Status           string     `json:"status" gorm:"size:32;not null;index:idx_hub_tasks_due,priority:2;comment:状态"`
 	Step             string     `json:"step" gorm:"size:64;comment:当前步骤"`
 	Attempts         int        `json:"attempts" gorm:"not null;default:0;comment:当前步骤已失败次数"`
