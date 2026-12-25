@@ -29,6 +29,9 @@ type Request struct {
 	Cookies     []*http.Cookie
 	MaxBytes    int64
 	Operation   string
+	// Write marks a request that may change remote data: once it is sent, a
+	// lost reply leaves its outcome unknown.
+	Write bool
 }
 
 type Response struct {
@@ -37,9 +40,14 @@ type Response struct {
 }
 
 // Do never returns remote bodies or URL-bearing transport errors as error text.
+// Every error carries a Class.
 func Do(ctx context.Context, client *http.Client, r Request) (Response, error) {
 	if err := ValidateBaseURL(r.BaseURL); err != nil {
-		return Response{}, err
+		return Response{}, WithClass(ClassConnection, err)
+	}
+	lost := ClassTransient
+	if r.Write {
+		lost = ClassUnknown
 	}
 	op := r.Operation
 	if op == "" {
@@ -61,7 +69,7 @@ func Do(ctx context.Context, client *http.Client, r Request) (Response, error) {
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, method, target, r.Body)
 	if err != nil {
-		return Response{}, fmt.Errorf("configuration_error: invalid %s request", op)
+		return Response{}, WithClass(ClassConnection, fmt.Errorf("configuration_error: invalid %s request", op))
 	}
 	if r.ContentType != "" {
 		req.Header.Set("Content-Type", r.ContentType)
@@ -79,25 +87,40 @@ func Do(ctx context.Context, client *http.Client, r Request) (Response, error) {
 	response, err := safeClient.Do(req)
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
-			return Response{}, fmt.Errorf("request_canceled: %s canceled", op)
+			return Response{}, WithClass(lost, fmt.Errorf("request_canceled: %s canceled", op))
 		}
 		if errors.Is(err, context.DeadlineExceeded) {
-			return Response{}, fmt.Errorf("network_timeout: %s timed out", op)
+			return Response{}, WithClass(lost, fmt.Errorf("network_timeout: %s timed out", op))
 		}
-		return Response{}, fmt.Errorf("network_error: %s request failed; check the address, network and TLS certificate", op)
+		return Response{}, WithClass(lost, fmt.Errorf("network_error: %s request failed; check the address, network and TLS certificate", op))
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return Response{}, fmt.Errorf("remote_error: %s endpoint returned HTTP %d", op, response.StatusCode)
+		return Response{}, WithClass(statusClass(response.StatusCode, lost), fmt.Errorf("remote_error: %s endpoint returned HTTP %d", op, response.StatusCode))
 	}
 	data, err := io.ReadAll(io.LimitReader(response.Body, maxBytes+1))
 	if err != nil {
-		return Response{}, fmt.Errorf("network_error: %s response could not be read", op)
+		return Response{}, WithClass(lost, fmt.Errorf("network_error: %s response could not be read", op))
 	}
 	if int64(len(data)) > maxBytes {
-		return Response{}, fmt.Errorf("invalid_response: %s response exceeds size limit", op)
+		return Response{}, WithClass(lost, fmt.Errorf("invalid_response: %s response exceeds size limit", op))
 	}
 	return Response{Body: data, Cookies: response.Cookies()}, nil
+}
+
+// statusClass classifies a non-2xx status; lost is the class of a reply that
+// says nothing about whether the request took effect.
+func statusClass(status int, lost Class) Class {
+	switch {
+	case status == http.StatusTooManyRequests:
+		return ClassTransient
+	case status == http.StatusRequestTimeout || status >= 500:
+		return lost
+	case status < 400, status == http.StatusUnauthorized, status == http.StatusForbidden, status == http.StatusNotFound:
+		return ClassConnection
+	default:
+		return ClassRejected
+	}
 }
 
 // Post is the authentication-check form of Do kept for existing callers.
@@ -115,16 +138,16 @@ func Login(ctx context.Context, client *http.Client, baseURL, endpoint, contentT
 	return resp, nil
 }
 
-// authWording keeps the long-standing authentication error texts.
+// authWording keeps the long-standing authentication error texts and the class.
 func authWording(err error) error {
 	msg := err.Error()
 	switch {
 	case strings.HasPrefix(msg, "request_canceled:"):
-		return errors.New("request_canceled: authentication check canceled")
+		return WithClass(ClassOf(err), errors.New("request_canceled: authentication check canceled"))
 	case strings.HasPrefix(msg, "network_timeout:"):
-		return errors.New("network_timeout: authentication check timed out")
+		return WithClass(ClassOf(err), errors.New("network_timeout: authentication check timed out"))
 	case strings.HasPrefix(msg, "configuration_error: invalid authentication"):
-		return errors.New("configuration_error: invalid authentication request")
+		return WithClass(ClassOf(err), errors.New("configuration_error: invalid authentication request"))
 	}
 	return err
 }
