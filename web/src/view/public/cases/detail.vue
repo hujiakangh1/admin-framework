@@ -1,6 +1,7 @@
 <script setup lang="ts">
   import { watch } from 'vue'
   import { getPublicCase } from '@/api/blog/public'
+  import { usePageDescription } from '@/composables/usePageDescription'
   import { usePublicDetail } from '@/composables/usePublicContent'
   import BackLink from '@/components/public/BackLink.vue'
   import ContentState from '@/components/public/ContentState.vue'
@@ -8,6 +9,7 @@
   import PublicNotFound from '@/view/public/not-found.vue'
   defineOptions({ name: 'PublicCaseDetail' })
   const { item, loading, error, missing, load } = usePublicDetail(getPublicCase)
+  usePageDescription(() => item.value?.resultSummary)
   watch(item, (value) => {
     if (value) document.title = `${value.title} · 项目案例`
   })

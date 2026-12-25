@@ -2,6 +2,7 @@
   import { computed, watch } from 'vue'
   import { useRouter } from 'vue-router'
   import { getPublicArticle } from '@/api/blog/public'
+  import { usePageDescription } from '@/composables/usePageDescription'
   import { usePublicDetail } from '@/composables/usePublicContent'
   import { renderBlogMarkdown } from '@/utils/blogMarkdown'
   import { jumpToAnchor } from '@/utils/publicNavigation'
@@ -16,6 +17,7 @@
   const toc = computed(() =>
     item.value ? renderBlogMarkdown(item.value.contentMarkdown).toc : []
   )
+  usePageDescription(() => item.value?.seoDescription)
   watch(item, (value) => {
     if (value) document.title = `${value.title} · 技术文章`
   })
