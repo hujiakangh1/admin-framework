@@ -12,6 +12,7 @@
     hubResultLabel,
     hubStatusTag,
     operatorName,
+    isWaiting,
     retryHint,
     stepStates
   } from './hubView'
@@ -134,20 +135,25 @@
           </el-descriptions-item>
         </el-descriptions>
 
-        <div v-if="detail.task.status === 'manual'" class="hub-detail__actions">
-          <el-button
-            type="primary"
-            :disabled="busy"
-            @click="emit('action', 'retry', detail.task)"
-          >
-            重试
-          </el-button>
-          <el-button
-            :disabled="busy"
-            @click="emit('action', 'restart', detail.task)"
-          >
-            从头重做
-          </el-button>
+        <div
+          v-if="detail.task.status === 'manual' || isWaiting(detail.task)"
+          class="hub-detail__actions"
+        >
+          <template v-if="detail.task.status === 'manual'">
+            <el-button
+              type="primary"
+              :disabled="busy"
+              @click="emit('action', 'retry', detail.task)"
+            >
+              重试
+            </el-button>
+            <el-button
+              :disabled="busy"
+              @click="emit('action', 'restart', detail.task)"
+            >
+              从头重做
+            </el-button>
+          </template>
           <el-button
             :disabled="busy"
             @click="emit('action', 'ignore', detail.task)"

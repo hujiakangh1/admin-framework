@@ -31,6 +31,8 @@ const sourceField = "F_BS_ID"
 // record is one Kingdee document, by field name as in queries.
 type record map[string]string
 
+var keyFields = map[string]string{"BD_Department": "FDEPTID", "HR_ORG_HRPOST": "FPOSTID"}
+
 // fakeKingdee keeps documents and answers the calls the flows make. It knows
 // only filters of the form A = 'x' AND B IN ('y',1).
 type fakeKingdee struct {
@@ -167,24 +169,28 @@ func flatten(model map[string]any) record {
 }
 
 func (f *fakeKingdee) save(form string, model map[string]any, fields []string) string {
+	key := keyFields[form]
 	values := flatten(model)
-	id := values["FDEPTID"]
+	id := values[key]
 	if f.refuseName != "" && values["FName"] == f.refuseName {
 		return refusal
 	}
 	if id == "0" || f.wrongKey {
 		f.nextID++
 		id = strconv.Itoa(f.nextID)
-		values["FDEPTID"], values["FDocumentStatus"], values["FForbidStatus"] = id, "A", "A"
+		values[key], values["FDocumentStatus"], values["FForbidStatus"] = id, "A", "A"
+		if values["FNumber"] == "" {
+			values["FNumber"] = "AUTO" + id
+		}
 		f.forms[form] = append(f.forms[form], values)
 		f.writes = append(f.writes, "Create "+id)
 		if f.dropCreates {
 			return ""
 		}
-		return f.saved(values)
+		return saved(form, values)
 	}
 	for _, rec := range f.forms[form] {
-		if rec["FDEPTID"] != id {
+		if rec[key] != id {
 			continue
 		}
 		inReview := rec["FDocumentStatus"] == "B"
@@ -195,7 +201,7 @@ func (f *fakeKingdee) save(form string, model map[string]any, fields []string) s
 		for key, value := range values {
 			rec[key] = value
 		}
-		return f.saved(rec)
+		return saved(form, rec)
 	}
 	return refusal
 }
@@ -220,8 +226,8 @@ func (f *fakeKingdee) below(form, number, upper string) bool {
 	return true
 }
 
-func (f *fakeKingdee) saved(rec record) string {
-	return fmt.Sprintf(`{"Result":{"ResponseStatus":{"IsSuccess":true},"Id":%s,"Number":%q}}`, rec["FDEPTID"], rec["FNumber"])
+func saved(form string, rec record) string {
+	return fmt.Sprintf(`{"Result":{"ResponseStatus":{"IsSuccess":true},"Id":%s,"Number":%q}}`, rec[keyFields[form]], rec["FNumber"])
 }
 
 func (f *fakeKingdee) operate(form, name string, ids []string) string {
@@ -245,14 +251,14 @@ func (f *fakeKingdee) operate(form, name string, ids []string) string {
 		return refusal
 	}
 	for _, rec := range f.forms[form] {
-		if !slices.Contains(ids, rec["FDEPTID"]) {
+		if !slices.Contains(ids, rec[keyFields[form]]) {
 			continue
 		}
 		if !strings.Contains(from, rec[field]) {
 			return refusal
 		}
 		rec[field] = to
-		f.writes = append(f.writes, name+" "+rec["FDEPTID"])
+		f.writes = append(f.writes, name+" "+rec[keyFields[form]])
 	}
 	if name == "UnAudit" && f.dropUnAudit {
 		f.dropUnAudit, f.offline = false, true
@@ -285,31 +291,53 @@ func (f *fakeKingdee) add(id, number, name, parent, org, sourceID string) record
 	return rec
 }
 
-// department returns the only department with this Beisen ID.
+// addPosition stores a position that Kingdee already has.
+func (f *fakeKingdee) addPosition(id, number, name, department, org, sourceID string) record {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	rec := record{"FPOSTID": id, "FNumber": number, "FName": name, "FDept.FNumber": department, "FUseOrgId.FNumber": org, "FCreateOrgId.FNumber": org, "FDocumentStatus": "C", "FForbidStatus": "A", sourceField: sourceID}
+	f.forms["HR_ORG_HRPOST"] = append(f.forms["HR_ORG_HRPOST"], rec)
+	return rec
+}
+
 func (f *fakeKingdee) department(oid int64) record {
+	f.t.Helper()
+	return f.document("BD_Department", strconv.FormatInt(oid, 10))
+}
+
+func (f *fakeKingdee) position(sourceID string) record {
+	f.t.Helper()
+	return f.document("HR_ORG_HRPOST", sourceID)
+}
+
+// document returns the only document with this Beisen ID.
+func (f *fakeKingdee) document(form, sourceID string) record {
 	f.t.Helper()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var found []record
-	for _, rec := range f.forms["BD_Department"] {
-		if rec[sourceField] == strconv.FormatInt(oid, 10) {
+	for _, rec := range f.forms[form] {
+		if rec[sourceField] == sourceID {
 			found = append(found, rec)
 		}
 	}
-	require.Len(f.t, found, 1, "department %d", oid)
+	require.Len(f.t, found, 1, "%s %s", form, sourceID)
 	return found[0]
 }
 
-// fixture runs the real flow against both fakes.
+// fixture runs the real flows against both fakes.
 type fixture struct {
 	t             *testing.T
 	db            *gorm.DB
 	runner        *hub.Runner
 	kingdee       *fakeKingdee
+	flows         []string // switched on
 	organizations []beisen.Organization
+	employees     []beisen.Employee
+	positions     []beisen.Position
 }
 
-func newFixture(t *testing.T, kingdeeOptions string) *fixture {
+func newFixture(t *testing.T, kingdeeOptions, flow string) *fixture {
 	t.Helper()
 	t.Setenv("INTEGRATION_SECRET_KEY", "0123456789abcdef0123456789abcdef")
 	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "hr.db")+"?_txlock=immediate&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
@@ -327,15 +355,41 @@ func newFixture(t *testing.T, kingdeeOptions string) *fixture {
 			fmt.Fprint(w, `{"access_token":"t"}`)
 			return
 		}
-		var rows []map[string]any
-		for _, o := range f.organizations {
-			status := 0
-			if o.Active {
-				status = 1
-			}
-			rows = append(rows, map[string]any{"oId": o.OID, "pOIdOrgAdmin": o.ParentOID, "code": o.Code, "name": o.Name, "broadType": o.BroadType, "status": status, "isVirtualOrg": o.Virtual})
+		var request struct {
+			PositionOIDs []any `json:"oIds"`
+			Latest       bool  `json:"isGetLatestRecord"` // could be a transfer planned for later
 		}
-		encoded, _ := json.Marshal(map[string]any{"code": "200", "data": map[string]any{"1": rows}})
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
+			t.Errorf("unreadable request: %v", err)
+		}
+		status := map[bool]int{true: 1}
+		reply := map[string]any{"code": "200"}
+		rows := []map[string]any{}
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/GetSubOrganizationTrees"):
+			for _, o := range f.organizations {
+				rows = append(rows, map[string]any{"oId": o.OID, "pOIdOrgAdmin": o.ParentOID, "code": o.Code, "name": o.Name, "broadType": o.BroadType, "status": status[o.Active], "isVirtualOrg": o.Virtual})
+			}
+			reply["data"] = map[string]any{"1": rows}
+		case strings.HasSuffix(r.URL.Path, "/GetEmployeeOfOrganization") && !request.Latest:
+			for _, e := range f.employees {
+				rows = append(rows, map[string]any{
+					"employeeInfo": map[string]any{"userID": e.UserID, "name": e.Name},
+					"recordInfo":   map[string]any{"userID": e.UserID, "jobNumber": e.JobNumber, "oIdDepartment": e.DepartmentOID, "oIdJobPosition": e.PositionOID},
+				})
+			}
+			reply["data"], reply["isLastData"], reply["total"] = rows, true, len(rows)
+		case strings.HasSuffix(r.URL.Path, "/GetByOIds"):
+			for _, p := range f.positions {
+				if slices.Contains(request.PositionOIDs, any(p.OID)) {
+					rows = append(rows, map[string]any{"oId": p.OID, "name": p.Name, "status": status[p.Active]})
+				}
+			}
+			reply["data"] = rows
+		default:
+			t.Errorf("unexpected Beisen call %s", r.URL.Path)
+		}
+		encoded, _ := json.Marshal(reply)
 		fmt.Fprint(w, string(encoded))
 	}))
 	t.Cleanup(beisenServer.Close)
@@ -350,16 +404,22 @@ func newFixture(t *testing.T, kingdeeOptions string) *fixture {
 		_, err := configs.SaveConfig(req)
 		require.NoError(t, err)
 	}
-	_, err = hub.UpdateFlow(db, Flows(), hub.FlowSettings{Flow: departmentFlow, Enabled: true, IntervalMinutes: 30}, time.Now())
-	require.NoError(t, err)
+	f.enable(flow)
 	f.runner = hub.NewRunner(db, Flows(), zap.NewNop())
 	return f
+}
+
+func (f *fixture) enable(flow string) {
+	f.t.Helper()
+	_, err := hub.UpdateFlow(f.db, Flows(), hub.FlowSettings{Flow: flow, Enabled: true, IntervalMinutes: 30}, time.Now())
+	require.NoError(f.t, err)
+	f.flows = append(f.flows, flow)
 }
 
 // newDepartments is a fixture with the root company mapped to organization 100.
 func newDepartments(t *testing.T, organizations ...beisen.Organization) *fixture {
 	t.Helper()
-	f := newFixture(t, `{"beisenIdField":"`+sourceField+`"}`)
+	f := newFixture(t, `{"beisenIdField":"`+sourceField+`"}`, departmentFlow)
 	f.organizations = append([]beisen.Organization{company(1, 0, "ROOT")}, organizations...)
 	f.mapCompany("ROOT", "100")
 	return f
@@ -387,31 +447,48 @@ func (f *fixture) round() {
 	past := time.Now().Add(-time.Minute).UTC()
 	require.NoError(f.t, f.db.Model(&integrationModel.HubFlow{}).Where("1 = 1").Updates(map[string]any{"next_poll_at": past, "hold_until": nil}).Error)
 	require.NoError(f.t, f.db.Model(&integrationModel.HubTask{}).Where("next_run_at IS NOT NULL").Update("next_run_at", past).Error)
-	require.Equal(f.t, 1, f.runner.Tick(time.Now()))
+	require.Equal(f.t, len(f.flows), f.runner.Tick(time.Now()))
 	f.runner.Wait()
-	var flow integrationModel.HubFlow
-	require.NoError(f.t, f.db.First(&flow).Error)
-	require.Equal(f.t, integrationModel.HubPollSuccess, flow.LastPollStatus, flow.LastPollMessage)
+	for _, name := range f.flows {
+		var flow integrationModel.HubFlow
+		require.NoError(f.t, f.db.Where("flow = ?", name).First(&flow).Error)
+		require.Equal(f.t, integrationModel.HubPollSuccess, flow.LastPollStatus, flow.LastPollMessage)
+	}
 }
 
 func (f *fixture) task(oid int64) integrationModel.HubTask {
 	f.t.Helper()
+	return f.taskOf(strconv.FormatInt(oid, 10))
+}
+
+func (f *fixture) taskOf(key string) integrationModel.HubTask {
+	f.t.Helper()
 	var task integrationModel.HubTask
-	require.NoError(f.t, f.db.Where("biz_key = ?", strconv.FormatInt(oid, 10)).First(&task).Error)
+	require.NoError(f.t, f.db.Where("biz_key = ?", key).First(&task).Error)
 	return task
 }
 
 // requireTask checks how a department's task ended; code is empty on success.
 func (f *fixture) requireTask(oid int64, status, code string) integrationModel.HubTask {
 	f.t.Helper()
-	task := f.task(oid)
-	require.Equal(f.t, []string{status, code}, []string{task.Status, task.LastErrorCode}, "department %d: %s", oid, task.LastErrorMessage)
+	return f.requireTaskOf(strconv.FormatInt(oid, 10), status, code)
+}
+
+func (f *fixture) requireTaskOf(key, status, code string) integrationModel.HubTask {
+	f.t.Helper()
+	task := f.taskOf(key)
+	require.Equal(f.t, []string{status, code}, []string{task.Status, task.LastErrorCode}, "%s: %s", key, task.LastErrorMessage)
 	return task
 }
 
 func (f *fixture) retry(oid int64) {
 	f.t.Helper()
-	result, err := hub.NewAdmin(f.db, Flows()).Act(hub.Action{Name: hub.ActionRetry, IDs: []uint{f.task(oid).ID}}, time.Now())
+	f.retryOf(strconv.FormatInt(oid, 10))
+}
+
+func (f *fixture) retryOf(key string) {
+	f.t.Helper()
+	result, err := hub.NewAdmin(f.db, Flows()).Act(hub.Action{Name: hub.ActionRetry, IDs: []uint{f.taskOf(key).ID}}, time.Now())
 	require.NoError(f.t, err)
 	require.Equal(f.t, 1, result.Done)
 }

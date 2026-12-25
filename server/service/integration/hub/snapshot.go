@@ -63,12 +63,15 @@ func (p *PollRun) Beisen() (*beisen.HTTPClient, error) {
 	return client, nil
 }
 
-// Known returns the business keys that were active in the last accepted
-// snapshot.
-func (p *PollRun) Known() ([]string, error) {
+// Known returns the business keys that had one of these states in the last
+// accepted snapshot, or were active when none is given.
+func (p *PollRun) Known(states ...SourceState) ([]string, error) {
+	if len(states) == 0 {
+		states = []SourceState{SourceActive}
+	}
 	var keys []string
 	err := p.queue.db.Model(&integrationModel.HubSourceItem{}).
-		Where("flow = ? AND state = ?", p.flow.Name, string(SourceActive)).Order("id").Pluck("biz_key", &keys).Error
+		Where("flow = ? AND state IN ?", p.flow.Name, states).Order("id").Pluck("biz_key", &keys).Error
 	return keys, err
 }
 
