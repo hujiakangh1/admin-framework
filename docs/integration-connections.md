@@ -127,7 +127,7 @@ go run ./cmd/integration-provision --provision --authority=888 --apply
 | `salerNumber`、`saleDeptNumber` | 销售员、销售部门编码 | 留空不传 |
 | `taxRate` | 分录税率（%） | 0 |
 | `useOrgNumber` | 查询仓库、物料时限定的使用组织 | 留空查全部组织，同编码取最近修改的一条 |
-| `dailyCallLimit` | 金蝶每天允许的调用次数，达到 70% 时每小时在服务日志中提醒一次，不会停止调用；集成平台有流程后才会提醒 | 默认 100000。“连接配置”页面暂时没有这一项，在页面保存连接会把它清掉，需要重新填写 |
+| `dailyCallLimit` | 金蝶每天允许的调用次数，达到 70% 时在“流程任务”页面提醒，并每小时写一次服务日志，不会停止调用；集成平台有流程后才会写日志 | 默认 100000 |
 
 领星：`initialLookbackHours`（1–720，默认 24），没有同步进度且未指定时间范围时第一次拉单往前看的小时数。
 
@@ -146,6 +146,10 @@ go run ./cmd/integration-provision --provision --authority=888 --apply
 - 领星签名的 URL 编码：当前对 `sign` 做一次 URL 编码；参考 SDK 可能编码两次。请用含 `+` 的签名实测，若出现“签名错误”则改为两次编码。
 - 重量单位：金蝶毛重单位是否为千克。
 - 领星出口 IP 白名单已包含部署服务器。
+
+## 流程任务页面的权限
+
+升级后，“流程任务”菜单和接口只会自动授权给超级管理员。其他角色需要在“角色管理”中勾选菜单和接口。页面用法见 `aiDoc/modules/integration-hub.md`。
 
 ## 自动同步
 
