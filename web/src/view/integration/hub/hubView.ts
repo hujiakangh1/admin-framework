@@ -42,7 +42,7 @@ const errors: Record<string, string> = {
   source_missing: '来源查不到',
   parent_missing: '缺少上级',
   source_invalid: '来源数据不完整',
-  target_exists: '金蝶可能已有该部门',
+  target_exists: '金蝶可能已有该资料',
   target_repeated: '金蝶重复对应',
   target_missing: '金蝶资料不存在',
   target_in_use: '金蝶资料已被使用',
