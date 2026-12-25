@@ -6436,6 +6436,62 @@
                 }
             }
         },
+        "/public/pages/articles/{slug}": {
+            "get": {
+                "produces": [
+                    "text/html"
+                ],
+                "tags": [
+                    "PublicBlog"
+                ],
+                "summary": "获取文章网页（页面头部含本篇标题、描述和分享图片）",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "文章标识",
+                        "name": "slug",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "HTML",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/public/pages/cases/{slug}": {
+            "get": {
+                "produces": [
+                    "text/html"
+                ],
+                "tags": [
+                    "PublicBlog"
+                ],
+                "summary": "获取案例网页（页面头部含本篇标题、描述和分享图片）",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "案例标识",
+                        "name": "slug",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "HTML",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                }
+            }
+        },
         "/public/projects": {
             "get": {
                 "produces": [
@@ -6528,6 +6584,25 @@
                                     }
                                 }
                             ]
+                        }
+                    }
+                }
+            }
+        },
+        "/public/sitemap.xml": {
+            "get": {
+                "produces": [
+                    "text/xml"
+                ],
+                "tags": [
+                    "PublicBlog"
+                ],
+                "summary": "获取站点地图",
+                "responses": {
+                    "200": {
+                        "description": "XML",
+                        "schema": {
+                            "type": "string"
                         }
                     }
                 }
@@ -11391,6 +11466,10 @@
                 },
                 "disable-auto-migrate": {
                     "description": "自动迁移数据库表结构，生产环境建议设为false，手动迁移",
+                    "type": "boolean"
+                },
+                "disable-auto-upgrade": {
+                    "description": "关闭启动时的只增不减自动升级（建缺表、补字段索引、登记模块权限），默认开启",
                     "type": "boolean"
                 },
                 "enable-cors": {

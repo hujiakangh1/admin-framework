@@ -2,7 +2,7 @@
   import { computed, ref, watch } from 'vue'
   import type { PublicCertification } from '@/types/blog'
   import { getUrl } from '@/utils/image'
-  import { safeBlogImage } from '@/utils/blogMarkdown'
+  import { safeBlogImage } from '@/utils/blogSafeUrl'
   import { isCertificationExpired } from '@/utils/certifications'
   const props = defineProps<{ item: PublicCertification }>()
   const emit = defineEmits<{ preview: [item: PublicCertification] }>()

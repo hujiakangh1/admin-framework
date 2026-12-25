@@ -1,0 +1,8 @@
+User-agent: *
+Disallow: /admin
+Disallow: /layout
+Disallow: /login
+Disallow: /init
+Disallow: /scanUpload
+
+Sitemap: https://go.antcycle.co/sitemap.xml

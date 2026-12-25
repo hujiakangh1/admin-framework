@@ -36,12 +36,15 @@ func TestBlogRouterRegistersOnlyPublicReadContracts(t *testing.T) {
 	(&blog.RouterGroup{}).InitBlogRouter(private, public)
 
 	expectedPublic := map[string]bool{
-		"GET /public/site-profile":   false,
-		"GET /public/articles":       false,
-		"GET /public/articles/:slug": false,
-		"GET /public/cases":          false,
-		"GET /public/cases/:slug":    false,
-		"GET /public/projects":       false,
+		"GET /public/site-profile":         false,
+		"GET /public/articles":             false,
+		"GET /public/articles/:slug":       false,
+		"GET /public/cases":                false,
+		"GET /public/cases/:slug":          false,
+		"GET /public/projects":             false,
+		"GET /public/pages/articles/:slug": false,
+		"GET /public/pages/cases/:slug":    false,
+		"GET /public/sitemap.xml":          false,
 	}
 	for _, route := range engine.Routes() {
 		if strings.HasPrefix(route.Path, "/public/") {

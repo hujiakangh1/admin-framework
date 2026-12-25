@@ -123,12 +123,15 @@ func TestPublicBlogRouteSurfaceContainsOnlyReadEndpoints(t *testing.T) {
 		}
 	}
 	expected := map[string]struct{}{
-		"GET /public/articles":       {},
-		"GET /public/articles/:slug": {},
-		"GET /public/cases":          {},
-		"GET /public/cases/:slug":    {},
-		"GET /public/site-profile":   {},
-		"GET /public/projects":       {},
+		"GET /public/articles":             {},
+		"GET /public/articles/:slug":       {},
+		"GET /public/cases":                {},
+		"GET /public/cases/:slug":          {},
+		"GET /public/site-profile":         {},
+		"GET /public/projects":             {},
+		"GET /public/pages/articles/:slug": {},
+		"GET /public/pages/cases/:slug":    {},
+		"GET /public/sitemap.xml":          {},
 	}
 	require.Equal(t, expected, actual)
 }

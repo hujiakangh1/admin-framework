@@ -24,6 +24,9 @@ var blogPublicGETPaths = []string{
 	"/public/cases/:slug",
 	"/public/site-profile",
 	"/public/projects",
+	"/public/pages/articles/:slug",
+	"/public/pages/cases/:slug",
+	"/public/sitemap.xml",
 }
 
 // PublicGETPaths returns the Blog public GET paths without exposing their backing storage.
