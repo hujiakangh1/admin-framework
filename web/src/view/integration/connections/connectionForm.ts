@@ -31,6 +31,8 @@ export interface ConnectionForm {
   saleDeptNumber: string
   taxRate?: number
   useOrgNumber: string
+  // Kingdee calls per day to warn about.
+  dailyCallLimit?: number
   // Lingxing first-pull window when no cursor exists.
   initialLookbackHours?: number
   isActive: boolean
@@ -68,6 +70,7 @@ export const emptyForm = (systemType: SystemType): ConnectionForm => ({
   saleDeptNumber: '',
   taxRate: undefined,
   useOrgNumber: '',
+  dailyCallLimit: undefined,
   initialLookbackHours: undefined,
   isActive: true,
   isDefault: false,
@@ -84,6 +87,7 @@ type StoredOptions = Pick<
   | 'saleDeptNumber'
   | 'taxRate'
   | 'useOrgNumber'
+  | 'dailyCallLimit'
   | 'initialLookbackHours'
 >
 
@@ -109,6 +113,7 @@ function parseOptions(raw: string): StoredOptions {
     saleDeptNumber: text(parsed.saleDeptNumber),
     taxRate: num(parsed.taxRate),
     useOrgNumber: text(parsed.useOrgNumber),
+    dailyCallLimit: num(parsed.dailyCallLimit),
     initialLookbackHours: num(parsed.initialLookbackHours)
   }
 }
@@ -155,6 +160,10 @@ function validateOptions(form: ConnectionForm): string | null {
     }
     if (form.taxRate != null && (form.taxRate < 0 || form.taxRate > 100)) {
       return '税率须在 0 到 100 之间'
+    }
+    const limit = form.dailyCallLimit
+    if (limit != null && (!Number.isInteger(limit) || limit < 1)) {
+      return '每日调用上限须为大于 0 的整数'
     }
     return null
   }
@@ -203,6 +212,7 @@ export function toPayload(form: ConnectionForm): SaveConfigPayload {
     if (form.taxRate != null) options.taxRate = form.taxRate
     if (form.useOrgNumber.trim())
       options.useOrgNumber = form.useOrgNumber.trim()
+    if (form.dailyCallLimit) options.dailyCallLimit = form.dailyCallLimit
   } else if (form.initialLookbackHours) {
     options.initialLookbackHours = form.initialLookbackHours
   }

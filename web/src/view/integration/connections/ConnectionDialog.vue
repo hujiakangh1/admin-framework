@@ -165,6 +165,19 @@
             留空则查询全部组织，同一编码取最近修改的一条。
           </div>
         </el-form-item>
+        <el-divider content-position="left">接口调用</el-divider>
+        <el-form-item label="每日调用上限">
+          <el-input-number
+            v-model="form.dailyCallLimit"
+            :min="1"
+            :precision="0"
+            :controls="false"
+            placeholder="默认 100000"
+          />
+          <div class="integration-hint">
+            达到 70% 时在“流程任务”页面提醒，不会停止调用。
+          </div>
+        </el-form-item>
       </template>
       <template v-else>
         <el-divider content-position="left">订单拉取</el-divider>

@@ -1,0 +1,127 @@
+// Display rules of the flow task page, kept out of the components so they can
+// be tested. Unknown codes show as they are.
+import type {
+  HubActionResult,
+  HubFlow,
+  HubOverview,
+  HubTask,
+  HubTaskDetail
+} from '@/types/integrationHub'
+import type { StatusTag } from '../labels'
+
+const statuses: Record<string, StatusTag> = {
+  pending: { label: '待处理', type: 'info' },
+  running: { label: '执行中', type: 'primary' },
+  retrying: { label: '待重试', type: 'warning' },
+  manual: { label: '待人工', type: 'danger' },
+  success: { label: '成功', type: 'success' },
+  ignored: { label: '已忽略', type: 'info' }
+}
+
+const results: Record<string, string> = {
+  success: '成功',
+  retry: '将重试',
+  manual: '转人工',
+  held: '连接暂停',
+  released: '已中断',
+  restart: '来源有变化',
+  operator: '人工操作'
+}
+
+const errors: Record<string, string> = {
+  transient: '暂时失败',
+  unknown: '结果不明',
+  rejected: '对方拒绝',
+  connection: '连接问题',
+  internal_error: '内部错误',
+  mapping_missing: '缺少映射',
+  payload_invalid: '来源数据无效',
+  payload_unreadable: '来源数据无法读取'
+}
+
+export const hubStatusTag = (code: string): StatusTag =>
+  statuses[code] ?? { label: code, type: 'info' }
+
+export const hubStatusOptions = Object.entries(statuses).map(
+  ([value, tag]) => ({ value, label: tag.label })
+)
+
+export const hubResultLabel = (code: string) => results[code] ?? code
+
+// Codes may end in the other system's number, e.g. "rejected:11".
+export function hubErrorLabel(code: string) {
+  const [kind, number] = code.split(':')
+  const label = errors[kind]
+  if (!label) return code
+  return number ? `${label}（${number}）` : label
+}
+
+export const operatorName = (detail: HubTaskDetail, id: number) =>
+  id ? detail.operators[id] || `用户 #${id}` : ''
+
+export const usageText = (usage: HubOverview['usage']) =>
+  usage
+    ? `今日金蝶调用 ${usage.calls.toLocaleString('en-US')} / ${usage.limit.toLocaleString('en-US')}`
+    : ''
+
+type StepStatus = 'success' | 'process' | 'error' | 'wait'
+
+export function stepStates(
+  detail: HubTaskDetail
+): { title: string; status: StepStatus }[] {
+  const { task, steps } = detail
+  const current = steps.findIndex((step) => step.name === task.step)
+  const stopped = task.status === 'manual' || task.status === 'ignored'
+  return steps.map((step, index) => {
+    let status: StepStatus = 'wait'
+    if (task.status === 'success' || index < current) status = 'success'
+    else if (index === current) status = stopped ? 'error' : 'process'
+    return { title: step.title, status }
+  })
+}
+
+const findFlow = (flows: HubFlow[], name: string) =>
+  flows.find((flow) => flow.flow === name)
+
+export const flowTitle = (flows: HubFlow[], name: string) =>
+  findFlow(flows, name)?.title ?? name
+
+export const stepTitle = (flows: HubFlow[], task: HubTask) =>
+  findFlow(flows, task.flow)?.steps.find((step) => step.name === task.step)
+    ?.title ?? task.step
+
+// A retried task of a flow that is off or paused waits for the flow.
+export function retryNote(
+  tasks: HubTask[],
+  flows: HubFlow[],
+  now = Date.now()
+) {
+  const names = new Set(tasks.map((task) => task.flow))
+  const used = flows.filter((flow) => names.has(flow.flow))
+  const off = used.filter((flow) => !flow.enabled)
+  const held = used.filter(
+    (flow) => flow.enabled && flow.holdUntil && Date.parse(flow.holdUntil) > now
+  )
+  const titles = (list: HubFlow[]) =>
+    list.map((flow) => `“${flow.title}”`).join('、')
+  const notes = []
+  if (off.length) notes.push(`流程${titles(off)}已关闭，开启后才会执行`)
+  if (held.length)
+    notes.push(`流程${titles(held)}因连接问题暂停，恢复后才会执行`)
+  return notes.join('；')
+}
+
+// The runner starts a task over when its step no longer exists.
+export function retryHint({ task, steps }: HubTaskDetail) {
+  if (steps.length === 0) return '流程已不存在，只能忽略'
+  if (task.step && !steps.some((step) => step.name === task.step)) {
+    return `步骤“${task.step}”已不存在，“重试”会从第一步重做，可能再次修改已有单据`
+  }
+  return '“重试”从当前步骤继续'
+}
+
+export const skippedLines = (result: HubActionResult, tasks: HubTask[]) =>
+  result.skipped.map(({ id, reason }) => {
+    const task = tasks.find((row) => row.ID === id)
+    return `${task ? task.bizKey : `任务 #${id}`}：${reason}`
+  })

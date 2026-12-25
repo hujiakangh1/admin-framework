@@ -14,6 +14,7 @@ import (
 const (
 	integrationAPIGroup = "系统集成"
 	integrationRoute    = "/integration/kingdeeLingxing"
+	hubRoute            = "/integration/hub"
 )
 
 // IntegrationAPIs is the sole manifest for integration API metadata.
@@ -34,6 +35,12 @@ var IntegrationAPIs = []system.SysApi{
 	{ApiGroup: integrationAPIGroup, Method: "GET", Path: integrationRoute + "/sync/record", Description: "获取同步记录详情"},
 	{ApiGroup: integrationAPIGroup, Method: "GET", Path: integrationRoute + "/sync/scheduleList", Description: "获取自动同步计划"},
 	{ApiGroup: integrationAPIGroup, Method: "PUT", Path: integrationRoute + "/sync/schedule", Description: "修改自动同步计划"},
+	{ApiGroup: integrationAPIGroup, Method: "GET", Path: hubRoute + "/flowList", Description: "获取集成流程列表"},
+	{ApiGroup: integrationAPIGroup, Method: "PUT", Path: hubRoute + "/flow", Description: "修改集成流程开关和频率"},
+	{ApiGroup: integrationAPIGroup, Method: "POST", Path: hubRoute + "/flow/run", Description: "立即拉取集成流程"},
+	{ApiGroup: integrationAPIGroup, Method: "GET", Path: hubRoute + "/taskList", Description: "获取流程任务列表"},
+	{ApiGroup: integrationAPIGroup, Method: "GET", Path: hubRoute + "/task", Description: "获取流程任务详情"},
+	{ApiGroup: integrationAPIGroup, Method: "POST", Path: hubRoute + "/task/action", Description: "重试或忽略流程任务"},
 }
 
 // IntegrationMenus is the sole manifest for integration navigation; the first
@@ -43,6 +50,7 @@ var IntegrationMenus = []system.SysBaseMenu{
 	{MenuLevel: 1, Path: "connections", Name: "integrationConnections", Component: "view/integration/connections/index.vue", Sort: 1, Meta: system.Meta{Title: "连接配置", Icon: "link"}},
 	{MenuLevel: 1, Path: "mappings", Name: "integrationMappings", Component: "view/integration/mappings/index.vue", Sort: 2, Meta: system.Meta{Title: "基础资料映射", Icon: "switch"}},
 	{MenuLevel: 1, Path: "sync", Name: "integrationSync", Component: "view/integration/sync/index.vue", Sort: 3, Meta: system.Meta{Title: "同步中心", Icon: "refresh"}},
+	{MenuLevel: 1, Path: "hub", Name: "integrationHub", Component: "view/integration/hub/index.vue", Sort: 4, Meta: system.Meta{Title: "流程任务", Icon: "tickets"}},
 }
 
 // IntegrationPolicies returns the access rules for one authority.

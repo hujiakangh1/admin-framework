@@ -1,3 +1,6 @@
 package integration
 
-type ApiGroup struct{ KingdeeLingxingApi }
+type ApiGroup struct {
+	KingdeeLingxingApi
+	HubApi
+}
