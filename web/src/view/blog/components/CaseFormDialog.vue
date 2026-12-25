@@ -3,7 +3,10 @@
   import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
   import { createCase, updateCase } from '@/api/blog/admin'
   import type { AdminCaseStudy } from '@/types/blog'
+  import { useUserStore } from '@/pinia'
   import { casePayload } from './editor'
+  import { draftKey } from './localDraft'
+  import { useDraftGuard } from './useDraftGuard'
   import BlogImagePicker from './BlogImagePicker.vue'
   import MarkdownEditor from './MarkdownEditor.vue'
   import MarkdownArticle from '@/components/public/MarkdownArticle.vue'
@@ -15,6 +18,9 @@
   const saving = ref(false)
   const error = ref('')
   const preview = ref(false)
+  const userStore = useUserStore()
+  const draft = useDraftGuard(form, casePayload)
+  const draftNote = draft.note
   const rules: FormRules = {
     slug: [
       { required: true, message: '请输入 Slug', trigger: 'blur' },
@@ -39,8 +45,17 @@
       error.value = ''
       preview.value = false
       formRef.value?.clearValidate()
+      const item = props.item
+      void draft.start({
+        key: draftKey(userStore.userInfo.uuid, 'case', item?.id),
+        updatedAt: item?.updatedAt || '',
+        keep: item?.publishedAt ? { slug: item.slug } : undefined
+      })
     }
   })
+  async function close() {
+    if (await draft.confirmClose()) open.value = false
+  }
   async function save() {
     if (saving.value || !(await formRef.value?.validate().catch(() => false)))
       return
@@ -53,6 +68,7 @@
         : await createCase(payload)
       if (response.code === 0) {
         ElMessage.success('案例已保存')
+        draft.finish()
         open.value = false
         emit('saved')
       } else error.value = response.msg || '保存失败，请重试'
@@ -76,6 +92,7 @@
     :close-on-click-modal="false"
     :close-on-press-escape="!saving"
     :show-close="!saving"
+    :before-close="close"
     class="blog-editor"
     ><el-alert
       v-if="item?.status === 'published'"
@@ -181,7 +198,10 @@
         </div>
       </div></el-form
     ><template #footer
-      ><el-button :disabled="saving" @click="open = false">取消</el-button
+      ><span class="blog-editor-note" role="status">{{
+        draftNote || '保存后可从列表单独发布。'
+      }}</span
+      ><el-button :disabled="saving" @click="close">取消</el-button
       ><el-button
         type="primary"
         :loading="saving"
