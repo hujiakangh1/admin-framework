@@ -704,6 +704,11 @@ definitions:
         type: string
       router-prefix:
         type: string
+      trusted-proxies:
+        description: 本机以外的反向代理地址（IP 或 CIDR）。只采信本机和这些代理转发的来源 IP
+        items:
+          type: string
+        type: array
       use-mongo:
         description: 使用mongo
         type: boolean
