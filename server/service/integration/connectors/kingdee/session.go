@@ -36,7 +36,7 @@ func (c *HTTPClient) options() (transport.AuthOptions, error) {
 }
 
 // login authenticates and keeps the session cookies for later calls. The
-// caller must hold c.mu.
+// caller must have its turn.
 func (c *HTTPClient) login(ctx context.Context) error {
 	options, err := c.options()
 	if err != nil {
@@ -90,7 +90,7 @@ func (c *HTTPClient) login(ctx context.Context) error {
 		c.cookies = append(c.cookies, &http.Cookie{Name: sessionCookieName, Value: result.KDSVCSessionId})
 	}
 	c.loggedIn = true
-	c.logins++
+	c.logins.Add(1)
 	return nil
 }
 
@@ -107,8 +107,10 @@ func hasCookie(cookies []*http.Cookie, name string) bool {
 // first if needed. A lost session is re-established once and the call
 // retried once.
 func (c *HTTPClient) invoke(ctx context.Context, service, operation string, payload any) ([]byte, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	if err := c.wait(ctx, operation); err != nil {
+		return nil, err
+	}
+	defer c.done()
 	if !c.loggedIn {
 		if err := c.login(ctx); err != nil {
 			return nil, err
