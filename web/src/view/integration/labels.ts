@@ -11,7 +11,8 @@ export interface StatusTag {
 const systems: Record<string, string> = {
   kingdee: '金蝶云星空',
   lingxing: '领星 ERP',
-  beisen: '北森 HR'
+  beisen: '北森 HR',
+  feishu: '飞书'
 }
 
 const syncTypes: Record<string, string> = {

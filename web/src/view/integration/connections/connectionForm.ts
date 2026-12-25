@@ -56,7 +56,7 @@ const secretLabels: Record<SecretField, string> = {
 export const emptyForm = (systemType: SystemType): ConnectionForm => ({
   name: '',
   systemType,
-  baseUrl: '',
+  baseUrl: systemType === 'feishu' ? 'https://open.feishu.cn' : '',
   originalBaseUrl: '',
   tenantId: '',
   accountId: '',
@@ -209,6 +209,11 @@ function validateOptions(form: ConnectionForm): string | null {
     if (!employTypes(form)) return '雇佣类型须为不重复的数字，用逗号分隔'
     return null
   }
+  if (form.systemType === 'feishu') {
+    return /\/open-apis(\/|$)/i.test(form.baseUrl.trim())
+      ? '飞书接口地址只填域名，不要带 /open-apis'
+      : null
+  }
   const hours = form.initialLookbackHours
   if (hours != null && (!Number.isInteger(hours) || hours < 1 || hours > 720)) {
     return '首次回看小时数须为 1 到 720 的整数'
@@ -261,7 +266,7 @@ export function toPayload(form: ConnectionForm): SaveConfigPayload {
     const types = employTypes(form)
     if (id) options.rootOrgId = id
     if (types?.length) options.employTypes = types
-  } else if (form.initialLookbackHours) {
+  } else if (form.systemType === 'lingxing' && form.initialLookbackHours) {
     options.initialLookbackHours = form.initialLookbackHours
   }
   const extraConfigJson = JSON.stringify(options)

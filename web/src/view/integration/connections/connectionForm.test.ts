@@ -225,6 +225,38 @@ describe('connection form', () => {
     expect(form.employTypes).toBe('1')
     expect(toPayload(form).extraConfigJson).toBe(extraConfigJson)
   })
+
+  it('builds feishu payloads', () => {
+    expect(emptyForm('kingdee').baseUrl).toBe('')
+    const form = emptyForm('feishu')
+    expect(form.baseUrl).toBe('https://open.feishu.cn')
+    form.name = '飞书'
+    form.appKey = ' cli_test_app '
+    form.appSecret = 'secret'
+    form.initialLookbackHours = 48
+    form.externalOrderNoField = 'F_X'
+    expect(validateForm(form)).toBeNull()
+    expect(toPayload(form)).toMatchObject({
+      systemType: 'feishu',
+      appKey: 'cli_test_app',
+      extraConfigJson: '{}'
+    })
+  })
+
+  it('asks for the feishu address without a path', () => {
+    const form = emptyForm('feishu')
+    form.name = '飞书'
+    for (const url of [
+      'https://open.feishu.cn/open-apis',
+      'https://open.feishu.cn/open-apis/',
+      ' https://open.feishu.cn/open-apis/approval/v4 '
+    ]) {
+      form.baseUrl = url
+      expect(validateForm(form)).toBe('飞书接口地址只填域名，不要带 /open-apis')
+    }
+    form.baseUrl = 'https://open.feishu.cn/'
+    expect(validateForm(form)).toBeNull()
+  })
 })
 
 describe('Beisen ID field', () => {

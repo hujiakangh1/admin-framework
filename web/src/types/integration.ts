@@ -1,4 +1,4 @@
-export type SystemType = 'kingdee' | 'lingxing' | 'beisen'
+export type SystemType = 'kingdee' | 'lingxing' | 'beisen' | 'feishu'
 
 export type SyncType =
   | 'sales_order_lingxing_to_kingdee'

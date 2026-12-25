@@ -34,6 +34,9 @@ type Request struct {
 	// Write marks a request that may change remote data: once it is sent, a
 	// lost reply leaves its outcome unknown.
 	Write bool
+	// ErrorBody also returns the body of a non-2xx reply, for systems that
+	// explain a refusal there. It may hold private data: never show it as is.
+	ErrorBody bool
 }
 
 type Response struct {
@@ -101,7 +104,13 @@ func Do(ctx context.Context, client *http.Client, r Request) (Response, error) {
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
-		return Response{}, &Error{Class: statusClass(response.StatusCode, lost), Status: response.StatusCode, Err: fmt.Errorf("remote_error: %s endpoint returned HTTP %d", op, response.StatusCode)}
+		var refused Response
+		if r.ErrorBody {
+			if data, err := io.ReadAll(io.LimitReader(response.Body, maxBytes+1)); err == nil && int64(len(data)) <= maxBytes {
+				refused.Body = data
+			}
+		}
+		return refused, &Error{Class: statusClass(response.StatusCode, lost), Status: response.StatusCode, Err: fmt.Errorf("remote_error: %s endpoint returned HTTP %d", op, response.StatusCode)}
 	}
 	data, err := io.ReadAll(io.LimitReader(response.Body, maxBytes+1))
 	if err != nil {

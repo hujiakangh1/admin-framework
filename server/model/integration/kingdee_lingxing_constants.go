@@ -4,6 +4,7 @@ const (
 	SystemTypeKingdee  = "kingdee"
 	SystemTypeLingxing = "lingxing"
 	SystemTypeBeisen   = "beisen"
+	SystemTypeFeishu   = "feishu"
 )
 
 const (
