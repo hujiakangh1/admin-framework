@@ -1,3 +1,6 @@
 package integration
 
-type RouterGroup struct{ KingdeeLingxingRouter }
+type RouterGroup struct {
+	KingdeeLingxingRouter
+	HubRouter
+}
