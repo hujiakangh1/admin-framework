@@ -32,7 +32,7 @@
 - **`bizKey` 按开头匹配**，其他筛选条件完全匹配。状态见 `aiDoc/modules/integration-hub.md`。
 - **`steps`**：流程已删除时为空数组，任务仍可查看和忽略。
 - **`operators`**：操作人 ID → 昵称，包括已删除的用户。
-- **`action`**：`retry` 从当前步骤继续，`restart` 从第一步重来，`ignore` 放弃并必须填 `reason`。一次 1 到 100 个任务，只处理待人工的任务。
+- **`action`**：`retry` 从当前步骤继续，`restart` 从第一步重来，`ignore` 放弃并必须填 `reason`。一次 1 到 100 个任务，只处理待人工的任务；`ignore` 也接受正在等待前置数据的任务（`retrying` 且 `waitingSince` 不为空）。
 - **有任务没处理时 `code` 仍为 0**，必须检查 `skipped`，不能只显示成功。
 
 ## 错误提示
