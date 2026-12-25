@@ -2,6 +2,7 @@ import { useUserStore } from '@/pinia/modules/user'
 import { useRouterStore } from '@/pinia/modules/router'
 import getPageTitle from '@/utils/page'
 import router from '@/router'
+import { ElMessage } from 'element-plus'
 import Nprogress from 'nprogress'
 import 'nprogress/nprogress.css'
 import type {
@@ -356,10 +357,20 @@ router.afterEach(() => {
 })
 
 // 路由错误处理
-router.onError((error) => {
-  console.error('Router error:', error)
-  Nprogress.remove()
-})
+export const createNavigationErrorHandler =
+  (notify: (_message: string) => void) =>
+  (error: unknown, to: RouteLocationNormalized): void => {
+    console.error('Router error:', error)
+    // remove() 只移除元素，计时器会再把进度条画出来
+    Nprogress.done()
+    if (!to.meta.public) notify('页面加载失败，请刷新页面后重试')
+  }
+
+router.onError(
+  createNavigationErrorHandler((message) =>
+    ElMessage({ type: 'error', message, showClose: true, grouping: true })
+  )
+)
 
 // Remove the initial loading animation.
 removeLoading()

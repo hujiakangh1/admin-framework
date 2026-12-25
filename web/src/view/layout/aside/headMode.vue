@@ -28,6 +28,7 @@
   import type { MenuInstance } from 'element-plus'
   import type { LocationQueryRaw, RouteParamsRaw } from 'vue-router'
   import AsideComponent from '@/view/layout/aside/asideComponent/index.vue'
+  import { navigateOrRestore, reapplyHighlight } from './menuHighlight'
   import { ref, provide, watchEffect, onMounted, onUnmounted, nextTick, computed } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { useRouterStore } from '@/pinia/modules/router'
@@ -107,6 +108,8 @@
     window.removeEventListener('resize', calculateEllipsis)
   })
 
+  const restoreHighlight = () => reapplyHighlight(active)
+
   const selectMenuItem = (index: string) => {
     const query: LocationQueryRaw = {}
     const params: RouteParamsRaw = {}
@@ -121,12 +124,17 @@
     if (index === route.name) return
     if (index.indexOf('http://') > -1 || index.indexOf('https://') > -1) {
         window.open(index, '_blank')
+        restoreHighlight()
         return
     }
     if (index === 'gvaLayoutIframe') {
       query.url = decodeURIComponent(index)
     }
-    router.push({ name: index, query, params })
+    // 不返回 Promise：Vue 会截住其中的错误，“错误日志”就收不到了
+    navigateOrRestore(
+      () => router.push({ name: index, query, params }),
+      restoreHighlight
+    )
   }
 </script>
 
