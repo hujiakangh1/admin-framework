@@ -92,6 +92,10 @@
   - 前端：只渲染 Markdown 语法产生、地址为相对媒体库路径的图片，经 `getUrl` 解析后由 `safeBlogImage` 再校验（JPG/PNG/GIF/WebP/AVIF，拒绝 `data:`、SVG、`.`/`..` 含 `%2e`）；外链、绝对路径以及原始 HTML `<img>`（以每次渲染的随机标记区分）一律移除，旧内容中的外链图片也不会显示。后台预览（`MarkdownArticle` 的 `flag-blocked-images`）在被移除的位置显示橙色提示和图片地址，便于定位；公开页仍静默移除。
   - 限制：仅适用于本地存储（`oss-type: local`，媒体库地址为相对路径）。若改用对象存储，媒体库地址为绝对 URL，需要同步调整前后端规则。
 - 案例 `painPoints / solution / technicalImplementation / resultMetrics` 按 Markdown 渲染（`breaks: true`，单个换行保留为换行，兼容旧的纯文本内容）；文章正文 `contentMarkdown` 仍按标准 Markdown（单换行不换行）。接口字段与类型不变。
+- 地址校验 `safeBlogImage` / `sanitizeBlogHref` 在 `web/src/utils/blogSafeUrl.ts`，不得引用 `blogMarkdown.ts`，否则首页等无正文页面会重新下载正文渲染包。代码高亮统一从 `web/src/utils/highlight.ts` 引入（常用语言加 PowerShell、Dockerfile、Nginx），需要新语言在此登记。
+- 公开页返回：`web/src/composables/usePublicVisits.ts` 为每次打开的页面分配编号，布局用 `KeepAlive` 保留最近 10 个非详情页；浏览器后退 / 前进恢复内容与滚动位置，从链接重新进入则重新请求。详情页跟随路由参数，不能被保留（组件名 `PublicArticleDetail`、`PublicCaseDetail` 已排除），新增详情类页面时同样要排除。文章内的锚点用 `jumpToAnchor` 处理，不新增历史记录。
+- 站点描述与分享信息写在 `web/index.html`，收录规则在 `web/public/robots.txt`。打开文章或案例时 `usePageDescription` 把页面描述换成 `seoDescription` 或 `resultSummary`，只对执行脚本的搜索引擎有效；分享卡片始终显示全站信息。
+- 后台编辑文章、案例时，未保存内容暂存在浏览器 `localStorage` 的 `blog-draft:<用户 uuid>:<article|case>:<id|new>`，保存或确认放弃后删除，不上传服务器；恢复时已发布过的内容保留服务器上的 Slug。逻辑在 `web/src/view/blog/components/useDraftGuard.ts`。
 - 后台正文编辑器 `web/src/view/blog/components/MarkdownEditor.vue`：工具栏支持标题、加粗、斜体、删除线、行内代码、引用、列表、编号、代码块、链接、表格、图片、分割线，Ctrl/⌘+B、Ctrl/⌘+I 快捷键；文本变换逻辑在 `markdownToolbar.ts`。
 
 发布顺序：后端 → 博客迁移与初始化 → 重启服务加载策略 → API 验证 → 前端。见 `docs/operations/blog-provision.md`。

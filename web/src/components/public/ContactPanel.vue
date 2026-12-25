@@ -1,7 +1,7 @@
 <script setup lang="ts">
   import { computed, ref } from 'vue'
   import type { ContactChannel } from '@/types/blog'
-  import { safeBlogImage, sanitizeBlogHref } from '@/utils/blogMarkdown'
+  import { safeBlogImage, sanitizeBlogHref } from '@/utils/blogSafeUrl'
   import { getUrl } from '@/utils/image'
   const props = defineProps<{ channels: readonly ContactChannel[] }>()
   const failed = ref<Record<string, boolean>>({})

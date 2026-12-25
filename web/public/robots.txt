@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /admin
+Disallow: /layout
+Disallow: /login
+Disallow: /init
+Disallow: /scanUpload
