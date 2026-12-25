@@ -22,7 +22,7 @@ import (
 // @Summary  用户登录
 // @Produce   application/json
 // @Param    data  body      systemReq.Login                                             true  "用户名, 密码, 验证码"
-// @Success  200   {object}  response.Response{data=systemRes.LoginResponse,msg=string}  "返回包括用户信息,token,过期时间"
+// @Success  200   {object}  response.Response{data=systemRes.LoginResponse,msg=string}  "返回包括用户信息,token,过期时间；被拒绝时 code=7，data 为 { reason }，取值 captcha_invalid / invalid_credentials / user_disabled"
 // @Router   /base/login [post]
 func (b *BaseApi) Login(c *gin.Context) {
 	var l systemReq.Login
@@ -50,7 +50,7 @@ func (b *BaseApi) Login(c *gin.Context) {
 	if oc && (l.Captcha == "" || l.CaptchaId == "" || !store.Verify(l.CaptchaId, l.Captcha, true)) {
 		// 验证码次数+1
 		global.BlackCache.Increment(key, 1)
-		response.FailWithMessage("验证码错误", c)
+		response.FailWithDetailed(systemRes.LoginFailure{Reason: systemRes.LoginCaptchaInvalid}, "验证码错误", c)
 		// 记录登录失败日志
 		loginLogService.CreateLoginLog(system.SysLoginLog{
 			Username:     l.Username,
@@ -68,7 +68,7 @@ func (b *BaseApi) Login(c *gin.Context) {
 		global.GVA_LOG.Error("登陆失败! 用户名不存在或者密码错误!", zap.Error(err))
 		// 验证码次数+1
 		global.BlackCache.Increment(key, 1)
-		response.FailWithMessage("用户名不存在或者密码错误", c)
+		response.FailWithDetailed(systemRes.LoginFailure{Reason: systemRes.LoginInvalidCredentials}, "用户名不存在或者密码错误", c)
 		// 记录登录失败日志
 		loginLogService.CreateLoginLog(system.SysLoginLog{
 			Username:     l.Username,
@@ -83,7 +83,7 @@ func (b *BaseApi) Login(c *gin.Context) {
 		global.GVA_LOG.Error("登陆失败! 用户被禁止登录!")
 		// 验证码次数+1
 		global.BlackCache.Increment(key, 1)
-		response.FailWithMessage("用户被禁止登录", c)
+		response.FailWithDetailed(systemRes.LoginFailure{Reason: systemRes.LoginUserDisabled}, "用户被禁止登录", c)
 		// 记录登录失败日志
 		loginLogService.CreateLoginLog(system.SysLoginLog{
 			Username:     l.Username,

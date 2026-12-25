@@ -161,7 +161,7 @@ export const useRouterStore = defineStore('router', () => {
     setKeepAliveRouters(history as Array<{ name: string }>)
   })
 
-  const SetAsyncRouter = async () => {
+  const SetAsyncRouter = async (options: { silentError?: boolean } = {}) => {
     asyncRouterFlag.value++
     const baseRouter: DynamicRoute[] = [
       {
@@ -174,7 +174,7 @@ export const useRouterStore = defineStore('router', () => {
         children: []
       }
     ]
-    const response = (await asyncMenu()) as unknown as ApiResponse<{
+    const response = (await asyncMenu(options)) as unknown as ApiResponse<{
       menus: DynamicRoute[]
     }>
     const dynamicRoutes = response.data.menus

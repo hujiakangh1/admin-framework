@@ -186,11 +186,13 @@ service.interceptors.response.use(
       return response.data
     }
 
-    ElMessage({
-      showClose: true,
-      message: response.data.msg || decodeURI(response.headers.msg),
-      type: 'error'
-    })
+    if (!response.config.silentError) {
+      ElMessage({
+        showClose: true,
+        message: response.data.msg || decodeURI(response.headers.msg),
+        type: 'error'
+      })
+    }
 
     return response.data.msg ? response.data : response
   },
@@ -204,6 +206,13 @@ service.interceptors.response.use(
 
     if (!error.response) {
       resetLoading()
+    }
+
+    if (error.config?.silentError) {
+      return Promise.reject(error)
+    }
+
+    if (!error.response) {
       emitter.emit('show-error', {
         code: 'network',
         message: getErrorMessage(error)
