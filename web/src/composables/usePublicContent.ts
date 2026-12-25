@@ -2,6 +2,7 @@ import { onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import type { ApiResponse } from '@/types/api'
 import type { PageResult, PublicListParams } from '@/types/blog'
+import getPageTitle from '@/utils/page'
 
 export function usePublicFeed<T>(
   // eslint-disable-next-line no-unused-vars -- Parameter name is a type annotation.
@@ -53,9 +54,10 @@ export function usePublicDetail<T>(
     try {
       const response = await fetch(String(route.params.slug || ''))
       if (current !== generation) return
-      if (response.code === 7 && response.msg === '内容不存在')
+      if (response.code === 7 && response.msg === '内容不存在') {
         missing.value = true
-      else if (response.code !== 0) error.value = true
+        document.title = getPageTitle('页面不存在', route)
+      } else if (response.code !== 0) error.value = true
       else item.value = response.data
     } catch {
       if (current === generation) error.value = true
