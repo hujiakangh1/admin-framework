@@ -38,6 +38,7 @@ var IntegrationAPIs = []system.SysApi{
 	{ApiGroup: integrationAPIGroup, Method: "GET", Path: hubRoute + "/flowList", Description: "获取集成流程列表"},
 	{ApiGroup: integrationAPIGroup, Method: "PUT", Path: hubRoute + "/flow", Description: "修改集成流程开关和频率"},
 	{ApiGroup: integrationAPIGroup, Method: "POST", Path: hubRoute + "/flow/run", Description: "立即拉取集成流程"},
+	{ApiGroup: integrationAPIGroup, Method: "POST", Path: hubRoute + "/flow/approve", Description: "确认集成流程的批量停用"},
 	{ApiGroup: integrationAPIGroup, Method: "GET", Path: hubRoute + "/taskList", Description: "获取流程任务列表"},
 	{ApiGroup: integrationAPIGroup, Method: "GET", Path: hubRoute + "/task", Description: "获取流程任务详情"},
 	{ApiGroup: integrationAPIGroup, Method: "POST", Path: hubRoute + "/task/action", Description: "重试或忽略流程任务"},

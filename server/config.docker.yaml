@@ -90,6 +90,9 @@ system:
     enable-cors: false
     # 启动时只增不减的自动升级（建缺表、补字段索引、登记模块权限）；设为 true 关闭
     disable-auto-upgrade: false
+    # 本机以外的反向代理地址（IP 或 CIDR）；这里是 docker-compose.yaml 中 web 容器的地址
+    trusted-proxies:
+        - 177.7.0.11
     #  严格角色模式 打开后权限将会存在上下级关系
     use-strict-auth: false
 

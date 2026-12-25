@@ -23,6 +23,11 @@ export interface HubFlow {
   lastPollAt: string | null
   lastPollStatus: string
   lastPollMessage: string
+  // Objects switched off or gone in the source, too many to go on without a
+  // confirmation.
+  pendingRemovals: number
+  // The first of them; state is 'inactive' or 'missing'.
+  pendingItems: { bizKey: string; state: string }[]
   // False when the source pushes instead of being polled.
   polls: boolean
   steps: HubStep[]
@@ -57,6 +62,7 @@ export interface HubTask {
   lastErrorCode: string
   lastErrorMessage: string
   manualSince: string | null
+  waitingSince: string | null
 }
 
 export interface HubTaskLog {

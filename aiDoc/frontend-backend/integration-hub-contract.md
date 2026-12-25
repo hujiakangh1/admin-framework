@@ -13,15 +13,19 @@
 | `GET /flowList` | 无 | `{ flows, intervals, usage }` |
 | `PUT /flow` | `{ flow, enabled, intervalMinutes, wasEnabled }` | 保存后的流程行 |
 | `POST /flow/run` | `{ flow }` | 无；1 分钟内开始拉取，不等结果 |
+| `POST /flow/approve` | `{ flow, count }` | 无；1 分钟内重新拉取并处理 |
 | `GET /taskList` | `page, pageSize, flow, status, bizKey, errorCode` | `{ list, total, page, pageSize }`，最近更新的在前 |
 | `GET /task` | `id` | `{ task, steps, logs, links, operators }` |
 | `POST /task/action` | `{ action, ids, reason }` | `{ done, skipped: [{ id, reason }] }` |
 
-三个写接口记入操作日志，查询不记。
+四个写接口记入操作日志，查询不记。
 
 ## 说明
 
 - **`flows[]`**：流程行加 `title`、`polls`（`false` 表示由来源推送）、`steps`（步骤代码和名称）、`counts`（各状态的任务数，没有任务的状态为 0）、`alerts`。
+- **`flows[].pendingRemovals`**：等待确认的停用和缺失数量，0 表示没有。大于 0 时，最近一次拉取的数据都没有处理。
+- **`flows[].pendingItems`**：其中的前 20 个 `{ bizKey, state }`，`state` 为 `inactive`（来源已停用）或 `missing`（来源查不到）；没有时为空数组。
+- **`count`**：必须等于当前的 `pendingRemovals`，否则拒绝，防止确认了没有看到的数量。
 - **`intervals`**：可选频率 `[5, 10, 30, 60, 1440]`，单位分钟。
 - **`usage`**：今天（北京时间）默认金蝶连接的调用次数 `{ calls, limit, warning }`；没有默认连接时为 `null`。
 - **`enabled`、`wasEnabled` 必填**：漏传会报错，不会当成关闭流程。`wasEnabled` 是页面上显示的开关状态，和当前不一致时拒绝修改，防止在旧页面上改频率时把别人刚关掉的流程重新打开。由来源推送的流程不检查频率。
@@ -36,7 +40,7 @@
 | 情况 | `msg` |
 |---|---|
 | 请求格式不对 | `流程参数格式错误`、`查询参数格式错误`、`任务ID格式错误`、`操作参数格式错误` |
-| 流程请求被拒绝 | `流程参数错误：` 加原因，如频率不对、流程不存在、流程已关闭、开关刚被别人修改 |
+| 流程请求被拒绝 | `流程参数错误：` 加原因，如频率不对、流程不存在、流程已关闭、开关刚被别人修改、待确认数量已变化 |
 | 人工操作被拒绝 | `操作参数错误：` 加原因，如数量超限、没有填写忽略原因 |
 | 任务不存在 | `任务不存在` |
 | 数据库出错 | `获取失败` 或 `保存失败`，原文只写服务日志 |

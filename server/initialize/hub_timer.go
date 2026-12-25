@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/flows"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/hub"
 	"github.com/robfig/cron/v3"
 	"go.uber.org/zap"
@@ -15,7 +16,7 @@ import (
 const hubCron = "IntegrationHub"
 
 var (
-	hubFlows = hub.Flows // replaced in tests
+	hubFlows = flows.All // replaced in tests
 
 	hubMu       sync.Mutex
 	hubRunner   *hub.Runner

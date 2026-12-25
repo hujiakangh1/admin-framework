@@ -18,6 +18,9 @@ const (
 	AlertPollFailing   = "poll_failing"
 	AlertPollStale     = "poll_stale"
 	AlertHeld          = "held"
+	AlertWaitingLong   = "waiting_long"
+	// AlertRemovalsPending means a whole snapshot waits for approval.
+	AlertRemovalsPending = "removals_pending"
 )
 
 const (
@@ -62,10 +65,14 @@ func flowAlerts(db *gorm.DB, view FlowView, now time.Time) ([]Alert, error) {
 	if view.Polls && view.PollOKAt != nil && now.Sub(*view.PollOKAt) > stale {
 		alerts = append(alerts, Alert{AlertPollStale, fmt.Sprintf("自 %s 起没有拉取成功", chinaMinute(*view.PollOKAt))})
 	}
+	if view.PendingRemovals > 0 {
+		alerts = append(alerts, Alert{AlertRemovalsPending, fmt.Sprintf("有 %d 个停用或缺失等待确认，这批数据还没有处理", view.PendingRemovals)})
+	}
 	if onHold(view.HubFlow, now) {
 		alerts = append(alerts, Alert{AlertHeld, fmt.Sprintf("连接有问题，暂停到 %s：%s", chinaMinute(*view.HoldUntil), view.HoldReason)})
 	}
-	return alerts, nil
+	waiting, err := waitingAlert(db, view.Flow, now)
+	return append(alerts, waiting...), err
 }
 
 func chinaMinute(t time.Time) string { return t.In(transport.ChinaTime).Format("01-02 15:04") }

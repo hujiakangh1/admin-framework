@@ -22,6 +22,7 @@ type HubTask struct {
 	LastErrorCode    string     `json:"lastErrorCode" gorm:"size:80;comment:最近错误码"`
 	LastErrorMessage string     `json:"lastErrorMessage" gorm:"size:500;comment:最近错误说明"`
 	ManualSince      *time.Time `json:"manualSince" gorm:"comment:转人工时间"`
+	WaitingSince     *time.Time `json:"waitingSince" gorm:"comment:开始等待的时间"`
 }
 
 func (HubTask) TableName() string { return "hub_tasks" }

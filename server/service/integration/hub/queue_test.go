@@ -49,8 +49,7 @@ func (f *queueFixture) set(bizKey string, values map[string]any) {
 }
 
 func TestValidateFlows(t *testing.T) {
-	require.NoError(t, validateFlows(Flows()))
-	require.Empty(t, Flows())
+	require.NoError(t, validateFlows(nil))
 	poll := func(context.Context, *PollRun) error { return nil }
 	good := twoSteps("a")
 	good.Poll, good.Interval = poll, 10*time.Minute
@@ -393,4 +392,14 @@ func TestUnreadablePayload(t *testing.T) {
 	require.Error(t, c.payloadErr)
 	require.NotContains(t, c.payloadErr.Error(), strings.TrimPrefix(c.task.PayloadEncrypted, "v1:"))
 	require.Nil(t, c.payload)
+}
+
+func TestWaitingTaskRestartsOnNewData(t *testing.T) {
+	f := newQueueFixture(t)
+	f.enqueue("E1", 1, "a")
+	f.set("E1", map[string]any{"status": integrationModel.HubStatusRetrying, "step": "two", "last_error_code": "waiting", "last_error_message": "A", "waiting_since": f.clock.Now(), "next_run_at": f.clock.Now().Add(10 * time.Minute)})
+	require.Equal(t, 1, f.enqueue("E1", 1, "b"))
+	task := loadTask(t, f.db, "E1")
+	require.Equal(t, []any{integrationModel.HubStatusPending, "one", ""}, []any{task.Status, task.Step, task.LastErrorCode})
+	require.Nil(t, task.WaitingSince)
 }

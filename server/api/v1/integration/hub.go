@@ -8,6 +8,7 @@ import (
 	commonRes "github.com/flipped-aurora/gin-vue-admin/server/model/common/response"
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
 	integrationReq "github.com/flipped-aurora/gin-vue-admin/server/model/integration/request"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/flows"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/hub"
 	"github.com/flipped-aurora/gin-vue-admin/server/utils"
 	"github.com/gin-gonic/gin"
@@ -16,7 +17,7 @@ import (
 )
 
 // hubFlows is replaced in tests.
-var hubFlows = hub.Flows
+var hubFlows = flows.All
 
 // HubApi shows the integration flows and their tasks. No response holds
 // source data.
@@ -123,6 +124,32 @@ func (a *HubApi) RunHubFlow(c *gin.Context) {
 		return
 	}
 	commonRes.OkWithMessage("已安排，1 分钟内开始拉取", c)
+}
+
+// ApproveHubFlow
+// @Tags      IntegrationHub
+// @Summary   确认批量停用
+// @Description 一次拉取中停用和缺失过多时，整批数据等待确认（flowList 的 pendingRemovals）。count 必须等于当前的待确认数量，否则拒绝。确认后 1 分钟内重新拉取，1 小时内有效，只放行一次，并且只放行当前待确认的这些对象；出现别的停用或缺失时重新等待确认。
+// @Security  ApiKeyAuth
+// @accept    application/json
+// @Produce   application/json
+// @Param     data  body      integrationReq.HubApproveReq true "流程和页面上的待确认数量"
+// @Success   200   {object}  commonRes.Response{msg=string} "已确认"
+// @Router    /integration/hub/flow/approve [post]
+func (a *HubApi) ApproveHubFlow(c *gin.Context) {
+	var req integrationReq.HubApproveReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		commonRes.FailWithMessage("流程参数格式错误", c)
+		return
+	}
+	if !hubReady(c) {
+		return
+	}
+	if err := hub.ApproveRemovals(global.GVA_DB, hubFlows(), req.Flow, req.Count, utils.GetUserID(c), time.Now()); err != nil {
+		failHub(c, err, "保存失败")
+		return
+	}
+	commonRes.OkWithMessage("已确认，1 分钟内开始处理", c)
 }
 
 // GetHubTaskList

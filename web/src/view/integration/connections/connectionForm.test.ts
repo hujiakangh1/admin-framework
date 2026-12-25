@@ -226,3 +226,37 @@ describe('connection form', () => {
     expect(toPayload(form).extraConfigJson).toBe(extraConfigJson)
   })
 })
+
+describe('Beisen ID field', () => {
+  const field = 'F_ABC_BeisenId'
+
+  it('survives editing a Kingdee connection', () => {
+    const form = formFromConfig({
+      ...saved,
+      extraConfigJson: `{"authMode":"app","beisenIdField":"${field}"}`
+    })
+    expect(form.beisenIdField).toBe(field)
+    expect(JSON.parse(toPayload(form).extraConfigJson)).toEqual({
+      authMode: 'app',
+      beisenIdField: field
+    })
+  })
+
+  it('is checked and only sent for Kingdee', () => {
+    const form = emptyForm('kingdee')
+    form.name = '金蝶'
+    form.baseUrl = 'https://erp.example.com/K3Cloud'
+    form.beisenIdField = 'x'
+    expect(validateForm(form)).toBe(
+      '北森 ID 字段标识须以 F 开头，只含字母、数字、下划线'
+    )
+    form.beisenIdField = ` ${field} `
+    expect(validateForm(form)).toBeNull()
+    expect(JSON.parse(toPayload(form).extraConfigJson).beisenIdField).toBe(
+      field
+    )
+    const lingxing = emptyForm('lingxing')
+    lingxing.beisenIdField = field
+    expect(toPayload(lingxing).extraConfigJson).toBe('{}')
+  })
+})

@@ -90,6 +90,7 @@ const (
 	failureRetry failureKind = iota
 	failureManual
 	failureConnection
+	failureWait
 )
 
 // failure is an error as it is stored and shown.
@@ -110,6 +111,10 @@ func classify(err error, internalMessage string) failure {
 	var manual *manualError
 	if errors.As(err, &manual) {
 		return failure{failureManual, manual.code, manual.message, err.Error() != manual.Error()}
+	}
+	var wait *waitError
+	if errors.As(err, &wait) {
+		return failure{failureWait, waitingCode, wait.reason, err.Error() != wait.Error()}
 	}
 	var classified *transport.Error
 	if !errors.As(err, &classified) {
