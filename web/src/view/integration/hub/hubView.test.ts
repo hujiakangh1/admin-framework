@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { HubFlow, HubTask, HubTaskDetail } from '@/types/integrationHub'
 import {
   approvalText,
+  heldItemsText,
   hubErrorLabel,
   hubResultLabel,
   hubStatusOptions,
@@ -51,6 +52,7 @@ const flow = (over: Partial<HubFlow> = {}): HubFlow => ({
   lastPollStatus: '',
   lastPollMessage: '',
   pendingRemovals: 0,
+  pendingItems: [],
   polls: true,
   steps,
   counts: {},
@@ -232,6 +234,21 @@ describe('results of an action', () => {
 })
 
 describe('held removals', () => {
+  it('lists the objects', () => {
+    const pendingItems = [
+      { bizKey: '101', state: 'inactive' },
+      { bizKey: '102', state: 'inactive' },
+      { bizKey: '103', state: 'missing' }
+    ]
+    expect(heldItemsText(flow({ pendingRemovals: 3, pendingItems }))).toBe(
+      '停用：101、102；查不到：103'
+    )
+    expect(heldItemsText(flow({ pendingRemovals: 9, pendingItems }))).toBe(
+      '停用：101、102；查不到：103（只列出前 3 个，共 9 个）'
+    )
+    expect(heldItemsText(flow())).toBe('')
+  })
+
   it('says what a confirmation does', () => {
     expect(
       approvalText(flow({ title: '北森部门同步', pendingRemovals: 7 }))

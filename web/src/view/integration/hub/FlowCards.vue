@@ -9,7 +9,12 @@
   } from '@/api/integrationHub'
   import type { HubFlow, HubOverview } from '@/types/integrationHub'
   import { formatDateTime, intervalLabel, runStatusTag } from '../labels'
-  import { approvalText, hubStatusTag, usageText } from './hubView'
+  import {
+    approvalText,
+    heldItemsText,
+    hubStatusTag,
+    usageText
+  } from './hubView'
   import { createRefresher } from './refresher'
 
   defineOptions({ name: 'HubFlowCards' })
@@ -229,6 +234,12 @@
             {{ alert.message }}
           </li>
         </ul>
+        <div
+          v-if="flow.enabled && flow.pendingItems.length"
+          class="integration-muted hub-card__last"
+        >
+          {{ heldItemsText(flow) }}
+        </div>
         <el-button
           v-if="flow.enabled && flow.pendingRemovals > 0"
           type="warning"

@@ -66,6 +66,22 @@ export const usageText = (usage: HubOverview['usage']) =>
     ? `今日金蝶调用 ${usage.calls.toLocaleString('en-US')} / ${usage.limit.toLocaleString('en-US')}`
     : ''
 
+export function heldItemsText({ pendingItems, pendingRemovals }: HubFlow) {
+  const keys = (state: string) =>
+    pendingItems
+      .filter((item) => item.state === state)
+      .map((item) => item.bizKey)
+      .join('、')
+  const groups = [
+    ['停用', keys('inactive')],
+    ['查不到', keys('missing')]
+  ].filter(([, list]) => list)
+  const text = groups.map((group) => group.join('：')).join('；')
+  return pendingItems.length < pendingRemovals && text
+    ? `${text}（只列出前 ${pendingItems.length} 个，共 ${pendingRemovals} 个）`
+    : text
+}
+
 export const approvalText = (flow: HubFlow) =>
   `“${flow.title}”有 ${flow.pendingRemovals} 个停用或缺失。确认后会在金蝶停用北森已停用的资料；北森查不到的不会停用，会转人工处理。`
 
