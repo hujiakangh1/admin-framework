@@ -24,6 +24,7 @@ const minPagingRows = 1001
 // documents is the part of the Kingdee client the steps use.
 type documents interface {
 	TestConnection(ctx context.Context) error
+	LoginCount() int
 	Query(ctx context.Context, q kingdee.BillQuery) ([][]any, error)
 	Create(ctx context.Context, req kingdee.CreateRequest) (kingdee.Ref, bool, error)
 	Update(ctx context.Context, req kingdee.UpdateRequest) (kingdee.Ref, error)
@@ -78,7 +79,9 @@ type smoke struct {
 	uncertain  bool     // a save may have gone through unseen
 }
 
-func runSteps(ctx context.Context, out io.Writer, client documents, accountID string, o options, now time.Time) error {
+// runSteps uses second, another client for the same connection, only to see
+// whether two sessions of one user can coexist.
+func runSteps(ctx context.Context, out io.Writer, client, second documents, accountID string, o options, now time.Time) error {
 	if o.spec != nil && o.confirmAccount != accountID {
 		return publicError{errors.New("--confirm-account 与连接配置的账套 ID 不一致，没有执行任何操作")}
 	}
@@ -89,6 +92,21 @@ func runSteps(ctx context.Context, out io.Writer, client documents, accountID st
 		return err
 	}
 	if err := s.step("分页查询", s.checkPaging); err != nil {
+		return err
+	}
+	if err := s.step("同一用户两个会话", func() (string, error) {
+		before := client.LoginCount()
+		if err := second.TestConnection(ctx); err != nil {
+			return "", err
+		}
+		if _, err := client.Query(ctx, kingdee.BillQuery{FormID: o.queryForm, FieldKeys: o.queryKey, FilterString: o.queryFilter, OrderString: o.queryKey + " ASC"}); err != nil {
+			return "", err
+		}
+		if client.LoginCount() != before {
+			return "会互相踢下线：第二个会话登录后，第一个会话失效并重新登录", nil
+		}
+		return "没有互相踢下线", nil
+	}); err != nil {
 		return err
 	}
 	if o.spec == nil {

@@ -113,11 +113,15 @@ func execute(o options) (err error) {
 	if err != nil {
 		return publicError{err}
 	}
+	second, _, err := integration.NewKingdeeClient(global.GVA_DB, o.connection)
+	if err != nil {
+		return publicError{err}
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	ctx, cancel := context.WithTimeout(ctx, runTimeout)
 	defer cancel()
-	return runSteps(ctx, os.Stdout, client, config.AccountID, o, time.Now())
+	return runSteps(ctx, os.Stdout, client, second, config.AccountID, o, time.Now())
 }
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout, execute)) }

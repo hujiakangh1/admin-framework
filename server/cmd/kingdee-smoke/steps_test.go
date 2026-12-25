@@ -17,6 +17,9 @@ import (
 // fakeDocuments keeps one document in memory.
 type fakeDocuments struct {
 	calls       int
+	logins      int
+	kicked      bool // the next query has to log in again
+	otherLogin  *fakeDocuments
 	pagingIDs   []any
 	ref         kingdee.Ref
 	external    string
@@ -29,10 +32,23 @@ type fakeDocuments struct {
 	stuckStatus bool
 }
 
-func (f *fakeDocuments) TestConnection(context.Context) error { f.calls++; return nil }
+func (f *fakeDocuments) TestConnection(context.Context) error {
+	f.calls++
+	f.logins++
+	if f.otherLogin != nil {
+		f.otherLogin.kicked = true
+	}
+	return nil
+}
+
+func (f *fakeDocuments) LoginCount() int { return f.logins }
 
 func (f *fakeDocuments) Query(_ context.Context, q kingdee.BillQuery) ([][]any, error) {
 	f.calls++
+	if f.kicked {
+		f.kicked = false
+		f.logins++
+	}
 	var rows [][]any
 	switch {
 	case q.FormID == "BD_MATERIAL":
@@ -110,8 +126,12 @@ func smokeOptions(write, audit bool) options {
 }
 
 func runSmoke(f *fakeDocuments, o options) (string, error) {
+	return runSmokeWith(f, &fakeDocuments{}, o)
+}
+
+func runSmokeWith(f, second *fakeDocuments, o options) (string, error) {
 	var output bytes.Buffer
-	err := runSteps(context.Background(), &output, f, "acct", o, time.Date(2026, 12, 25, 1, 2, 3, 0, time.UTC))
+	err := runSteps(context.Background(), &output, f, second, "acct", o, time.Date(2026, 12, 25, 1, 2, 3, 0, time.UTC))
 	return output.String(), err
 }
 
@@ -120,7 +140,16 @@ func TestReadStepsPass(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, out, "共 1200 行，去重后 1200 行")
 	require.NotContains(t, out, "不能证明分页正确")
-	require.Equal(t, 2, strings.Count(out, "[通过]"))
+	require.Equal(t, 3, strings.Count(out, "[通过]"))
+	require.Contains(t, out, "没有互相踢下线")
+}
+
+func TestReportsSessionsKickingEachOther(t *testing.T) {
+	f := newFake(1200)
+	out, err := runSmokeWith(f, &fakeDocuments{otherLogin: f}, smokeOptions(false, false))
+	require.NoError(t, err)
+	require.Contains(t, out, "会互相踢下线")
+	require.NotContains(t, out, "没有互相踢下线")
 }
 
 func TestPagingStepFailsOnDuplicates(t *testing.T) {
@@ -153,7 +182,7 @@ func TestWriteStepsPass(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "SMOKE-20261225010203", f.external)
 	require.Equal(t, "new", f.value)
-	require.Equal(t, 5, strings.Count(out, "[通过]"))
+	require.Equal(t, 6, strings.Count(out, "[通过]"))
 	require.Contains(t, out, "请在金蝶删除测试单据 X9")
 	require.Equal(t, "A", f.status)
 }
@@ -178,7 +207,7 @@ func TestAuditSteps(t *testing.T) {
 	f := newFake(1200)
 	out, err := runSmoke(f, smokeOptions(true, true))
 	require.NoError(t, err)
-	require.Equal(t, 8, strings.Count(out, "[通过]"))
+	require.Equal(t, 9, strings.Count(out, "[通过]"))
 	require.Equal(t, "D", f.status)
 
 	f = newFake(1200)
