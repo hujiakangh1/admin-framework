@@ -16,7 +16,9 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	"github.com/flipped-aurora/gin-vue-admin/server/initialize"
 	integration "github.com/flipped-aurora/gin-vue-admin/server/service/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/kingdee"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/hr"
 	"go.uber.org/zap"
 	"gorm.io/gorm/logger"
 )
@@ -31,7 +33,7 @@ type options struct {
 	// compare is the report folder; kingdee and fields go with it.
 	compare string
 	kingdee uint
-	fields  fieldMap
+	fields  hr.FieldMap
 }
 
 // publicError marks an error whose text is safe to print.
@@ -76,7 +78,7 @@ func run(args []string, output io.Writer, execute func(options) error) int {
 		return 2
 	}
 	if o.compare != "" {
-		fields, err := readFields(fieldFile)
+		fields, err := hr.ReadFields(fieldFile)
 		if err != nil {
 			fmt.Fprintln(output, "金蝶字段文件无效：", err)
 			return 2
@@ -136,7 +138,16 @@ func execute(o options) (err error) {
 	if err != nil {
 		return publicError{err}
 	}
-	return compare(ctx, os.Stdout, source, target, o.fields, o.compare, time.Now())
+	return compare(ctx, os.Stdout, source, target, withBeisenID(o.fields, target), o.compare, time.Now())
 }
 
 func main() { os.Exit(run(os.Args[1:], os.Stdout, execute)) }
+
+// withBeisenID also compares by Beisen ID once the connection names its field.
+func withBeisenID(fields hr.FieldMap, target *kingdee.HTTPClient) hr.FieldMap {
+	if field, err := target.BeisenIDField(); err == nil {
+		fields.Department = fields.Department.WithSource(field)
+		fields.Employee = fields.Employee.WithSource(field)
+	}
+	return fields
+}

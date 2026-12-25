@@ -38,6 +38,9 @@ func (c *HTTPClient) Query(ctx context.Context, q BillQuery) ([][]any, error) {
 // CellString returns a query cell as trimmed text, "" when it is missing.
 func CellString(row []any, i int) string { return cellString(row, i) }
 
+// Quote makes a FilterString string literal.
+func Quote(s string) string { return quote(s) }
+
 // queryAll runs ExecuteBillQuery page by page until an empty page. A short page
 // is not the end: the server may return fewer rows than Limit, so the next page
 // starts after the rows actually received.
@@ -85,7 +88,6 @@ func (c *HTTPClient) queryPage(ctx context.Context, q BillQuery, start, limit in
 	return rows, nil
 }
 
-// quote makes a FilterString string literal.
 func quote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", "''") + "'"
 }

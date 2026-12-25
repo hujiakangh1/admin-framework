@@ -114,6 +114,19 @@ describe('hub labels', () => {
       '等待前置数据',
       'other'
     ])
+    const hr =
+      'source_missing parent_missing source_invalid target_exists target_repeated target_missing target_in_use organization_changed audit_lost'
+    expect(hr.split(' ').map(hubErrorLabel)).toEqual([
+      '来源查不到',
+      '缺少上级',
+      '来源数据不完整',
+      '金蝶可能已有该部门',
+      '金蝶重复对应',
+      '金蝶资料不存在',
+      '金蝶资料已被使用',
+      '所属组织变化',
+      '金蝶未恢复审核'
+    ])
     expect(hubErrorLabel('rejected:11')).toBe('对方拒绝（11）')
     expect(hubErrorLabel('other:11')).toBe('other:11')
     expect(hubErrorLabel('')).toBe('')

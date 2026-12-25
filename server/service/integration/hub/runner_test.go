@@ -638,3 +638,46 @@ func TestManualEndsTheWait(t *testing.T) {
 	f.runner.runTasks(flow)
 	require.Nil(t, loadTask(t, f.db, "E1").WaitingSince)
 }
+
+func TestFirstMapping(t *testing.T) {
+	var step func(x *Exec) error
+	flow := flowOf("f", func(_ context.Context, x *Exec) error { return step(x) })
+	f := newRunnerFixture(t, flow)
+	for source, target := range map[string]string{"ROOT": "100", "SZ": "200"} {
+		require.NoError(t, f.db.Create(&integrationModel.KingdeeLingxingMapping{
+			MappingType: integrationModel.MappingTypeOrganization, SourceSystem: integrationModel.SystemTypeBeisen, SourceCode: source,
+			TargetSystem: integrationModel.SystemTypeKingdee, TargetCode: target, ProfileID: integration.DefaultProfileID, IsActive: true,
+		}).Error)
+	}
+	first := func(x *Exec, codes ...string) (string, error) {
+		return x.FirstMapping(integrationModel.MappingTypeOrganization, integrationModel.SystemTypeBeisen, codes, integrationModel.SystemTypeKingdee)
+	}
+	step = func(x *Exec) error {
+		for want, codes := range map[string][]string{"200": {"SZ", "ROOT"}, "100": {"GZ", "ROOT"}} {
+			code, err := first(x, codes...)
+			require.NoError(t, err)
+			require.Equal(t, want, code)
+		}
+		_, err := first(x)
+		require.ErrorContains(t, err, "mapping_missing")
+		_, err = first(x, "GZ", "BJ")
+		return err
+	}
+	f.enqueue(flow, "E1", 1, "a")
+	f.runner.runTasks(flow)
+	task := loadTask(t, f.db, "E1")
+	require.Equal(t, integrationModel.HubStatusManual, task.Status)
+	require.Equal(t, "mapping_missing", task.LastErrorCode)
+	require.Contains(t, task.LastErrorMessage, "GZ")
+
+	require.NoError(t, f.db.Migrator().DropTable(&integrationModel.KingdeeLingxingMapping{}))
+	step = func(x *Exec) error {
+		_, err := first(x, "SZ")
+		require.Error(t, err)
+		require.NotContains(t, err.Error(), "mapping_missing", "a database error is not a missing mapping")
+		return nil
+	}
+	f.enqueue(flow, "E2", 1, "a")
+	f.runner.runTasks(flow)
+	require.Equal(t, integrationModel.HubStatusSuccess, loadTask(t, f.db, "E2").Status)
+}

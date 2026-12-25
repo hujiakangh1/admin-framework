@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"strings"
@@ -155,6 +156,10 @@ func (c *HTTPClient) Create(ctx context.Context, req CreateRequest) (ref Ref, cr
 	return Ref{}, false, err
 }
 
+// ErrOtherDocument marks an update that did not reach the wanted document.
+// Repeating it can create more.
+var ErrOtherDocument = errors.New("check the form's key field")
+
 // Update changes only req.Fields. It refuses an empty or zero ID, which
 // Kingdee would save as a new document, and the number field, which Kingdee
 // would renumber. A reply naming another document is an error.
@@ -194,7 +199,7 @@ func (c *HTTPClient) Update(ctx context.Context, req UpdateRequest) (Ref, error)
 		return Ref{}, err
 	}
 	if strings.Trim(ref.ID, "0") != "" && ref.ID != id {
-		return Ref{}, transport.WithClass(transport.ClassRejected, fmt.Errorf("remote_error: kingdee %s update of ID %s changed or created ID %s (%s) instead; check the form's key field", form.ID, id, ref.ID, ref.Number))
+		return Ref{}, transport.WithClass(transport.ClassRejected, fmt.Errorf("remote_error: kingdee %s update of ID %s changed or created ID %s (%s) instead; %w", form.ID, id, ref.ID, ref.Number, ErrOtherDocument))
 	}
 	ref.ID = id
 	return ref, nil

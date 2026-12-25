@@ -5,6 +5,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/hr"
 	"github.com/stretchr/testify/require"
 )
 
@@ -32,7 +33,7 @@ func TestArguments(t *testing.T) {
 	require.Zero(t, run([]string{"-c", "x.yaml", "--probe", "--beisen", "3", "--user", "7"}, &bytes.Buffer{}, func(o options) error { got = o; return nil }))
 	require.Equal(t, options{config: "x.yaml", probe: true, beisen: 3, user: 7}, got)
 	require.Zero(t, run([]string{"--compare", "out", "--kingdee", "4"}, &bytes.Buffer{}, func(o options) error { got = o; return nil }))
-	require.Equal(t, options{compare: "out", kingdee: 4, fields: defaultFields(t)}, got)
+	require.Equal(t, options{compare: "out", kingdee: 4, fields: hr.DefaultFields()}, got)
 }
 
 func TestFailuresStayPrivate(t *testing.T) {
