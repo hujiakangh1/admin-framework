@@ -2,7 +2,7 @@
 
 代码在 `server/service/integration/hub/`，由 `server/initialize/hub_timer.go` 每分钟触发一次。
 
-一个流程只需要写“怎么拉取”和“每一步做什么”。去重、重试、转人工、暂停和崩溃恢复由通用层负责。流程清单在 `server/service/integration/flows/flows.go`，目前只有“北森部门同步”，见 `aiDoc/modules/beisen-hr-sync.md`。流程默认关闭，关闭时不访问外部系统。
+一个流程只需要写“怎么拉取”和“每一步做什么”。去重、重试、转人工、暂停和崩溃恢复由通用层负责。流程清单在 `server/service/integration/flows/flows.go`，目前有“北森部门同步”和“北森岗位同步”，见 `aiDoc/modules/beisen-hr-sync.md`。流程默认关闭，关闭时不访问外部系统。
 
 现有的金蝶 ↔ 领星同步不经过这里，仍使用 `kdlx_*` 表。
 
