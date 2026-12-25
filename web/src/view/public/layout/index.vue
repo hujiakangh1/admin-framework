@@ -1,7 +1,10 @@
 <script setup lang="ts">
-  import { onMounted, ref, watch } from 'vue'
+  import { computed, onMounted, ref, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import { usePublicProfile } from '@/composables/usePublicProfile'
+  import { usePublicVisits } from '@/composables/usePublicVisits'
+  import { safeBlogImage } from '@/utils/blogSafeUrl'
+  import { getUrl } from '@/utils/image'
   import '@/style/public.scss'
   type Theme = 'light' | 'dark'
   const THEME_KEY = 'public-theme'
@@ -9,7 +12,15 @@
   const route = useRoute()
   const open = ref(false)
   const portal = ref<HTMLElement | null>(null)
+  const { visitKey } = usePublicVisits(portal)
   const theme = ref<Theme>('light')
+  const logo = computed(() =>
+    safeBlogImage(getUrl(profile.value?.brandLogoUrl || '') || '')
+  )
+  const logoFailed = ref(false)
+  watch(logo, () => {
+    logoFailed.value = false
+  })
   function initialTheme(): Theme {
     try {
       const saved = window.localStorage.getItem(THEME_KEY)
@@ -33,7 +44,6 @@
     () => route.path,
     () => {
       open.value = false
-      portal.value?.scrollTo({ top: 0 })
     }
   )
   onMounted(() => {
@@ -46,7 +56,14 @@
     <a class="skip-link" href="#public-content">跳至正文</a>
     <header class="public-header">
       <RouterLink to="/" class="public-brand"
-        ><span class="brand-symbol" aria-hidden="true">E<span>↗</span></span
+        ><img
+          v-if="logo && !logoFailed"
+          class="brand-logo"
+          :src="logo"
+          alt=""
+          @error="logoFailed = true"
+        /><span v-else class="brand-symbol" aria-hidden="true"
+          >E<span>↗</span></span
         ><span
           >{{ profile?.brandName || '工程手记'
           }}<small>ERP / ENGINEERING</small></span
@@ -86,15 +103,22 @@
         </button>
       </div>
     </header>
-    <main id="public-content" class="public-main"><RouterView /></main>
+    <main id="public-content" class="public-main">
+      <RouterView v-slot="{ Component }">
+        <!-- Detail pages follow the route, so they must not outlive it. -->
+        <KeepAlive
+          :exclude="['PublicArticleDetail', 'PublicCaseDetail']"
+          :max="10"
+        >
+          <component :is="Component" :key="visitKey" />
+        </KeepAlive>
+      </RouterView>
+    </main>
     <footer class="public-footer">
       <span
         >{{ profile?.brandName || '工程手记' }} ·
         将业务问题，写成工程答案。</span
-      ><span
-        >© {{ new Date().getFullYear() }}
-        <RouterLink to="/admin">内容管理 ↗</RouterLink></span
-      >
+      ><span>© {{ new Date().getFullYear() }}</span>
     </footer>
   </div>
 </template>

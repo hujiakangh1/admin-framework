@@ -28,6 +28,17 @@ type AuthOptions struct {
 	TaxRate              *float64 `json:"taxRate,omitempty"`
 	UseOrgNumber         string   `json:"useOrgNumber,omitempty"`
 	InitialLookbackHours int      `json:"initialLookbackHours,omitempty"`
+	DailyCallLimit       int      `json:"dailyCallLimit,omitempty"`
+}
+
+const defaultDailyCallLimit = 100000
+
+// EffectiveDailyCallLimit is the daily request count to warn about.
+func (o AuthOptions) EffectiveDailyCallLimit() int {
+	if o.DailyCallLimit == 0 {
+		return defaultDailyCallLimit
+	}
+	return o.DailyCallLimit
 }
 
 // EffectiveTaxRate is the configured sales-order line tax rate, 0 when unset.
@@ -39,11 +50,15 @@ func (o AuthOptions) EffectiveTaxRate() float64 {
 }
 
 var optionFields = map[string]map[string]bool{
-	"kingdee":  {"authMode": true, "lcid": true, "externalOrderNoField": true, "salesOrderBillType": true, "salerNumber": true, "saleDeptNumber": true, "taxRate": true, "useOrgNumber": true},
+	"kingdee":  {"authMode": true, "lcid": true, "externalOrderNoField": true, "salesOrderBillType": true, "salerNumber": true, "saleDeptNumber": true, "taxRate": true, "useOrgNumber": true, "dailyCallLimit": true},
 	"lingxing": {"initialLookbackHours": true},
 }
 
 var fieldKeyPattern = regexp.MustCompile(`^F[A-Za-z0-9_]{1,63}$`)
+
+// ValidFieldKey reports whether key is a Kingdee field identifier that is safe
+// to put into a filter.
+func ValidFieldKey(key string) bool { return fieldKeyPattern.MatchString(key) }
 
 func rejectUnsupportedOptionCasing(systemType, raw string) error {
 	var fields map[string]json.RawMessage
@@ -92,11 +107,14 @@ func ParseOptions(systemType, raw string) (AuthOptions, error) {
 	if options.LCID == 0 {
 		options.LCID = 2052
 	}
-	if options.ExternalOrderNoField != "" && !fieldKeyPattern.MatchString(options.ExternalOrderNoField) {
+	if options.ExternalOrderNoField != "" && !ValidFieldKey(options.ExternalOrderNoField) {
 		return options, errors.New("externalOrderNoField must start with F and contain only letters, digits and underscores")
 	}
 	if options.TaxRate != nil && (*options.TaxRate < 0 || *options.TaxRate > 100) {
 		return options, errors.New("taxRate must be between 0 and 100")
+	}
+	if options.DailyCallLimit < 0 {
+		return options, errors.New("dailyCallLimit must not be negative")
 	}
 	if options.InitialLookbackHours < 0 || options.InitialLookbackHours > 720 {
 		return options, errors.New("initialLookbackHours must be between 1 and 720")

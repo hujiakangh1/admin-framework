@@ -1,7 +1,7 @@
 <script setup lang="ts">
   import { computed, ref, watch } from 'vue'
   import { getUrl } from '@/utils/image'
-  import { safeBlogImage } from '@/utils/blogMarkdown'
+  import { safeBlogImage } from '@/utils/blogSafeUrl'
   const props = defineProps<{ url: string; label: string }>()
   const failed = ref(false)
   watch(

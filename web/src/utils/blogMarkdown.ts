@@ -1,7 +1,8 @@
 import DOMPurify from 'dompurify'
 import { Marked } from 'marked'
 import { markedHighlight } from 'marked-highlight'
-import hljs from 'highlight.js'
+import { safeBlogImage, sanitizeBlogHref } from '@/utils/blogSafeUrl'
+import hljs from '@/utils/highlight'
 import { getUrl } from '@/utils/image'
 
 export interface TableOfContentsItem {
@@ -18,57 +19,6 @@ export interface RenderBlogMarkdownOptions {
   breaks?: boolean
   /** Admin preview: show a visible warning where an image will be dropped. */
   flagBlockedImages?: boolean
-}
-
-const hasControls = (value: string) =>
-  [...value].some(
-    (char) => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127
-  )
-export function sanitizeBlogHref(value: string): string {
-  if (
-    !value ||
-    value !== value.trim() ||
-    hasControls(value) ||
-    value.includes('\\') ||
-    value.startsWith('//')
-  )
-    return ''
-  if (value.startsWith('#') || value.startsWith('/')) return value
-  try {
-    const url = new URL(value)
-    if (
-      ['https:', 'http:', 'mailto:'].includes(url.protocol) &&
-      !url.username &&
-      !url.password
-    )
-      return value
-  } catch {
-    /* Invalid destinations have no href. */
-  }
-  return ''
-}
-const hasDotSegment = (value: string) =>
-  value
-    .split(/[?#]/)[0]
-    .split('/')
-    .some((part) =>
-      ['.', '..'].includes(part.toLowerCase().replace(/%2e/g, '.'))
-    )
-export function safeBlogImage(value: string): string {
-  if (hasDotSegment(value)) return ''
-  if (
-    /^[a-zA-Z0-9_-]+\//.test(value) &&
-    !value.split('/').some((part) => part === '..' || part === '.')
-  )
-    value = `/${value}`
-  const safe = sanitizeBlogHref(value)
-  if (!safe || safe.startsWith('#') || safe.startsWith('mailto:')) return ''
-  try {
-    const parsed = new URL(safe, window.location.origin)
-    return /\.(png|jpe?g|gif|webp|avif)$/i.test(parsed.pathname) ? safe : ''
-  } catch {
-    return ''
-  }
 }
 
 const escapeAttribute = (value: string) =>

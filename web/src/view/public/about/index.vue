@@ -3,7 +3,7 @@
   import { usePublicProfile } from '@/composables/usePublicProfile'
   import ContactPanel from '@/components/public/ContactPanel.vue'
   import ContentState from '@/components/public/ContentState.vue'
-  import { safeBlogImage } from '@/utils/blogMarkdown'
+  import { safeBlogImage } from '@/utils/blogSafeUrl'
   import { getUrl } from '@/utils/image'
   import { parseSkillLines } from '@/utils/skillLines'
   const { profile, loading, error, load } = usePublicProfile()

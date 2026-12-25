@@ -80,3 +80,19 @@ describe('About page layout', () => {
     )
   })
 })
+
+describe('Site header and footer', () => {
+  it('shows the uploaded brand logo and falls back to the symbol', async () => {
+    const layout = await read('view/public/layout/index.vue')
+    expect(layout).toContain('safeBlogImage(getUrl(')
+    expect(layout).toContain('v-if="logo && !logoFailed"')
+    expect(layout).toContain('@error="logoFailed = true"')
+    expectInOrder(layout, ['class="brand-logo"', 'v-else class="brand-symbol"'])
+  })
+
+  it('has no admin entry for visitors', async () => {
+    expect(await read('view/public/layout/index.vue')).not.toMatch(
+      /\/admin|内容管理/
+    )
+  })
+})

@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -18,7 +19,8 @@ import (
 const servicePrefix = "/Kingdee.BOS.WebApi.ServicesStub.DynamicFormService."
 
 // fakeKingdee serves app-secret login and routes business services
-// (ExecuteBillQuery, Save) to handlers that get the decoded JSON body.
+// (ExecuteBillQuery, Save) to handlers that get the decoded JSON body. A
+// handler reply of "HTTP 502" is sent as that status.
 type fakeKingdee struct {
 	t         *testing.T
 	server    *httptest.Server
@@ -48,7 +50,14 @@ func newFakeKingdee(t *testing.T) *fakeKingdee {
 		raw, _ := io.ReadAll(r.Body)
 		body := map[string]any{}
 		require.NoError(t, json.Unmarshal(raw, &body))
-		fmt.Fprint(w, handler(r, body))
+		reply := handler(r, body)
+		if code, ok := strings.CutPrefix(reply, "HTTP "); ok {
+			status, err := strconv.Atoi(code)
+			require.NoError(t, err)
+			w.WriteHeader(status)
+			return
+		}
+		fmt.Fprint(w, reply)
 	}))
 	t.Cleanup(f.server.Close)
 	return f
@@ -76,6 +85,14 @@ func sessionCookie(r *http.Request) string {
 // queryData returns the ExecuteBillQuery parameters of a request body.
 func queryData(body map[string]any) map[string]any {
 	return body["data"].(map[string]any)
+}
+
+// singlePage returns values for the first page and no rows after it.
+func singlePage(body map[string]any, values ...[]any) string {
+	if queryData(body)["StartRow"].(float64) > 0 {
+		return `[]`
+	}
+	return rows(values...)
 }
 
 func rows(values ...[]any) string {

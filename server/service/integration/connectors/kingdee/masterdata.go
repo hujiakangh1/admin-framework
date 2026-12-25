@@ -34,7 +34,7 @@ func (c *HTTPClient) ListEnabledOrdinaryWarehouses(ctx context.Context, updatedA
 	if err != nil {
 		return nil, err
 	}
-	rows, err := c.queryAll(ctx, billQuery{FormID: "BD_STOCK", FieldKeys: warehouseFields, FilterString: filter, OrderString: "FModifyDate ASC,FStockId ASC"}, "kingdee warehouse query")
+	rows, err := c.queryAll(ctx, BillQuery{FormID: "BD_STOCK", FieldKeys: warehouseFields, FilterString: filter, OrderString: "FModifyDate ASC,FStockId ASC"}, "kingdee warehouse query")
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +63,7 @@ func (c *HTTPClient) ListSellableOrdinaryMaterials(ctx context.Context, updatedA
 	if err != nil {
 		return nil, err
 	}
-	rows, err := c.queryAll(ctx, billQuery{FormID: "BD_MATERIAL", FieldKeys: materialFields, FilterString: filter, OrderString: "FModifyDate ASC,FMaterialId ASC"}, "kingdee material query")
+	rows, err := c.queryAll(ctx, BillQuery{FormID: "BD_MATERIAL", FieldKeys: materialFields, FilterString: filter, OrderString: "FModifyDate ASC,FMaterialId ASC"}, "kingdee material query")
 	if err != nil {
 		return nil, err
 	}

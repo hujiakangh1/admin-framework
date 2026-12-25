@@ -1,16 +1,23 @@
 <script setup lang="ts">
   import { computed, watch } from 'vue'
+  import { useRouter } from 'vue-router'
   import { getPublicArticle } from '@/api/blog/public'
+  import { usePageDescription } from '@/composables/usePageDescription'
   import { usePublicDetail } from '@/composables/usePublicContent'
   import { renderBlogMarkdown } from '@/utils/blogMarkdown'
+  import { jumpToAnchor } from '@/utils/publicNavigation'
+  import BackLink from '@/components/public/BackLink.vue'
   import MarkdownArticle from '@/components/public/MarkdownArticle.vue'
   import ContentState from '@/components/public/ContentState.vue'
   import PublicNotFound from '@/view/public/not-found.vue'
+  defineOptions({ name: 'PublicArticleDetail' })
+  const router = useRouter()
   const { item, loading, error, missing, load } =
     usePublicDetail(getPublicArticle)
   const toc = computed(() =>
     item.value ? renderBlogMarkdown(item.value.contentMarkdown).toc : []
   )
+  usePageDescription(() => item.value?.seoDescription)
   watch(item, (value) => {
     if (value) document.title = `${value.title} · 技术文章`
   })
@@ -29,7 +36,7 @@
     @retry="load"
   /><PublicNotFound v-else-if="missing" embedded />
   <article v-else-if="item" class="public-detail">
-    <RouterLink to="/articles" class="text-link">← 返回技术文章</RouterLink>
+    <BackLink to="/articles">← 返回技术文章</BackLink>
     <header class="detail-heading">
       <p class="eyebrow">
         ENGINEERING NOTES
@@ -40,7 +47,7 @@
       <h1>{{ item.title }}</h1>
       <p>{{ item.summary }}</p>
     </header>
-    <div class="article-layout">
+    <div class="article-layout" @click="jumpToAnchor($event, router)">
       <MarkdownArticle :markdown="item.contentMarkdown" />
       <aside v-if="toc.length" class="article-toc" aria-label="文章目录">
         <strong>本文目录</strong

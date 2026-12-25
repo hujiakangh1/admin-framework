@@ -20,7 +20,7 @@ func TestListWarehousesFilterAndMapping(t *testing.T) {
 		require.Contains(t, filter, "FModifyDate > '2026-12-01 08:00:00'")
 		require.Contains(t, filter, "FUseOrgId.FNumber='100'")
 		require.Equal(t, "FModifyDate ASC,FStockId ASC", data["OrderString"])
-		return rows([]any{"CK001", "深圳仓", "100", "1", "深圳市", "主仓", "2026-12-02T09:30:00.47"})
+		return singlePage(body, []any{"CK001", "深圳仓", "100", "1", "深圳市", "主仓", "2026-12-02T09:30:00.47"})
 	}
 	after := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	got, err := f.client(`{"useOrgNumber":"100"}`).ListEnabledOrdinaryWarehouses(context.Background(), &after)
@@ -64,7 +64,7 @@ func TestListMaterialsFilter(t *testing.T) {
 func TestListMaterialsDedupesByNumberKeepingLatest(t *testing.T) {
 	f := newFakeKingdee(t)
 	f.handlers["ExecuteBillQuery"] = func(r *http.Request, body map[string]any) string {
-		return rows(
+		return singlePage(body,
 			[]any{"M001", "杯子", "Pcs", "CUP", "500ml", "690001", 0.35, 0.001, "旧", "2026-12-01 10:00:00", "100"},
 			[]any{"M002", "盘子", "Pcs", "DISH", "", "", 0, 0, "", "2026-12-01 11:00:00", "100"},
 			[]any{"M001", "杯子", "Pcs", "CUP", "500ml", "690001", 0.35, 0.001, "新", "2026-12-02 10:00:00", "200"},
@@ -82,7 +82,7 @@ func TestListMaterialsDedupesByNumberKeepingLatest(t *testing.T) {
 func TestListMaterialsHandlesNullCells(t *testing.T) {
 	f := newFakeKingdee(t)
 	f.handlers["ExecuteBillQuery"] = func(r *http.Request, body map[string]any) string {
-		return rows([]any{"M003", "碗", nil, nil, nil, nil, "0.35", nil, nil, "2026-12-01 10:00:00", nil})
+		return singlePage(body, []any{"M003", "碗", nil, nil, nil, nil, "0.35", nil, nil, "2026-12-01 10:00:00", nil})
 	}
 	got, err := f.client("").ListSellableOrdinaryMaterials(context.Background(), nil)
 	require.NoError(t, err)
@@ -93,7 +93,7 @@ func TestListMaterialsHandlesNullCells(t *testing.T) {
 func TestListMaterialsRejectsBadModifyDate(t *testing.T) {
 	f := newFakeKingdee(t)
 	f.handlers["ExecuteBillQuery"] = func(r *http.Request, body map[string]any) string {
-		return rows([]any{"M003", "碗", nil, nil, nil, nil, nil, nil, nil, "bad", nil})
+		return singlePage(body, []any{"M003", "碗", nil, nil, nil, nil, nil, nil, nil, "bad", nil})
 	}
 	_, err := f.client("").ListSellableOrdinaryMaterials(context.Background(), nil)
 	require.Error(t, err)
