@@ -16,7 +16,9 @@ import (
 // query.
 const defaultQueryLimit = 1000
 
-type billQuery struct {
+// BillQuery describes one ExecuteBillQuery call. Limit is the page size, 0 for
+// the default.
+type BillQuery struct {
 	FormID       string
 	FieldKeys    string
 	FilterString string
@@ -24,10 +26,22 @@ type billQuery struct {
 	Limit        int
 }
 
+// Query returns every matching row. It requires an order, because rows of an
+// unordered query can repeat or go missing between pages.
+func (c *HTTPClient) Query(ctx context.Context, q BillQuery) ([][]any, error) {
+	if strings.TrimSpace(q.FormID) == "" || strings.TrimSpace(q.OrderString) == "" {
+		return nil, invalidRequest("kingdee query needs a form and an order")
+	}
+	return c.queryAll(ctx, q, "kingdee "+q.FormID+" query")
+}
+
+// CellString returns a query cell as trimmed text, "" when it is missing.
+func CellString(row []any, i int) string { return cellString(row, i) }
+
 // queryAll runs ExecuteBillQuery page by page until an empty page. A short page
 // is not the end: the server may return fewer rows than Limit, so the next page
 // starts after the rows actually received.
-func (c *HTTPClient) queryAll(ctx context.Context, q billQuery, operation string) ([][]any, error) {
+func (c *HTTPClient) queryAll(ctx context.Context, q BillQuery, operation string) ([][]any, error) {
 	limit := q.Limit
 	if limit <= 0 {
 		limit = defaultQueryLimit
@@ -45,7 +59,7 @@ func (c *HTTPClient) queryAll(ctx context.Context, q billQuery, operation string
 	}
 }
 
-func (c *HTTPClient) queryPage(ctx context.Context, q billQuery, start, limit int, operation string) ([][]any, error) {
+func (c *HTTPClient) queryPage(ctx context.Context, q BillQuery, start, limit int, operation string) ([][]any, error) {
 	payload := map[string]any{"data": map[string]any{
 		"FormId":       q.FormID,
 		"FieldKeys":    q.FieldKeys,

@@ -1,9 +1,7 @@
 package kingdee
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 
@@ -30,7 +28,7 @@ func (c *HTTPClient) FindSalesOrderByExternalNo(ctx context.Context, externalNo 
 	if err != nil {
 		return nil, err
 	}
-	query := billQuery{FormID: salesOrderForm, FieldKeys: "FID,FBillNo", FilterString: options.ExternalOrderNoField + " = " + quote(externalNo)}
+	query := BillQuery{FormID: salesOrderForm, FieldKeys: "FID,FBillNo", FilterString: options.ExternalOrderNoField + " = " + quote(externalNo)}
 	rows, err := c.queryPage(ctx, query, 0, 1, "kingdee sales order lookup")
 	if err != nil {
 		return nil, err
@@ -76,34 +74,18 @@ func (c *HTTPClient) CreateSalesOrder(ctx context.Context, payload SalesOrderPay
 	}
 	model["FSaleOrderEntry"] = entries
 
-	request := map[string]any{"formid": salesOrderForm, "data": map[string]any{
+	ref, err := c.save(ctx, salesOrderForm, map[string]any{
 		"IsAutoSubmitAndAudit":  false,
 		"IsVerifyBaseDataField": true,
 		"Model":                 model,
-	}}
-	data, err := c.invoke(ctx, "Save", "kingdee sales order save", request)
+	}, "kingdee sales order save")
 	if err != nil {
 		return SalesOrderResult{}, err
 	}
-	status, ok := statusOf(data)
-	if !ok {
-		return SalesOrderResult{}, transport.WithClass(lostReply(true), errors.New("invalid_response: kingdee sales order save returned an unexpected response"))
+	if ref.Number == "" {
+		return SalesOrderResult{}, transport.WithClass(transport.ClassUnknown, errors.New("invalid_response: kingdee sales order save did not return a bill number"))
 	}
-	if !status.IsSuccess {
-		return SalesOrderResult{}, rejection(status, "kingdee sales order save", true)
-	}
-	var result struct {
-		Result struct {
-			ID     any    `json:"Id"`
-			Number string `json:"Number"`
-		} `json:"Result"`
-	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.UseNumber()
-	if decoder.Decode(&result) != nil || strings.TrimSpace(result.Result.Number) == "" {
-		return SalesOrderResult{}, transport.WithClass(lostReply(true), errors.New("invalid_response: kingdee sales order save did not return a bill number"))
-	}
-	return SalesOrderResult{BillNo: result.Result.Number, BillID: cellString([]any{result.Result.ID}, 0)}, nil
+	return SalesOrderResult{BillNo: ref.Number, BillID: ref.ID}, nil
 }
 
 func number(code string) map[string]string {
