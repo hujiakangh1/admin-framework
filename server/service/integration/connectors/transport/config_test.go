@@ -118,3 +118,14 @@ func TestParseOptionsBeisenIDField(t *testing.T) {
 	_, err = ParseOptions("lingxing", `{"beisenIdField":"F_ABC"}`)
 	require.Error(t, err)
 }
+
+func TestParseOptionsFeishu(t *testing.T) {
+	for _, raw := range []string{"", "{}"} {
+		_, err := ParseOptions("feishu", raw)
+		require.NoError(t, err)
+	}
+	for _, raw := range []string{`{"lcid":1}`, `{"rootOrgId":1}`} {
+		_, err := ParseOptions("feishu", raw)
+		require.EqualError(t, err, "extraConfigJson contains invalid or unsupported options", raw)
+	}
+}
