@@ -7,6 +7,7 @@ import {
   hubStatusTag,
   operatorName,
   retryNote,
+  retryHint,
   skippedLines,
   stepStates,
   stepTitle,
@@ -174,6 +175,39 @@ describe('results of an action', () => {
       '流程“甲”、“乙”已关闭，开启后才会执行'
     )
     expect(retryNote([task({ flow: 'c' })], flows)).toBe('')
+  })
+
+  it('says when a retried task waits for a paused flow', () => {
+    const now = Date.parse('2026-12-25T02:00:00Z')
+    const flows = [
+      flow({ holdUntil: '2026-12-25T02:05:00Z' }),
+      flow({ flow: 'b', title: '乙', holdUntil: '2026-12-25T01:59:00Z' }),
+      flow({
+        flow: 'c',
+        title: '丙',
+        enabled: false,
+        holdUntil: '2026-12-25T02:05:00Z'
+      })
+    ]
+    expect(retryNote([task()], flows, now)).toBe(
+      '流程“甲”因连接问题暂停，恢复后才会执行'
+    )
+    expect(retryNote([task({ flow: 'b' })], flows, now)).toBe('')
+    expect(retryNote([task(), task({ flow: 'c' })], flows, now)).toBe(
+      '流程“丙”已关闭，开启后才会执行；流程“甲”因连接问题暂停，恢复后才会执行'
+    )
+  })
+
+  it('says that a removed step starts the task over', () => {
+    expect(retryHint(detail())).toBe('“重试”从当前步骤继续')
+    expect(retryHint(detail({ task: task({ step: 'gone' }) }))).toBe(
+      '步骤“gone”已不存在，“重试”会从第一步重做，可能再次修改已有单据'
+    )
+    expect(retryHint(detail({ steps: [] }))).toBe('流程已不存在，只能忽略')
+  })
+
+  it('names unreadable source data', () => {
+    expect(hubErrorLabel('payload_unreadable')).toBe('来源数据无法读取')
   })
 
   it('says which tasks were left alone', () => {

@@ -12,6 +12,7 @@
     hubResultLabel,
     hubStatusTag,
     operatorName,
+    retryHint,
     stepStates
   } from './hubView'
 
@@ -153,7 +154,7 @@
           >
             忽略
           </el-button>
-          <span class="integration-muted">“重试”从当前步骤继续</span>
+          <span class="integration-muted">{{ retryHint(detail) }}</span>
         </div>
 
         <h3>处理日志</h3>

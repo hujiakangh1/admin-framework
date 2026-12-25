@@ -35,7 +35,8 @@ const errors: Record<string, string> = {
   connection: '连接问题',
   internal_error: '内部错误',
   mapping_missing: '缺少映射',
-  payload_invalid: '来源数据无效'
+  payload_invalid: '来源数据无效',
+  payload_unreadable: '来源数据无法读取'
 }
 
 export const hubStatusTag = (code: string): StatusTag =>
@@ -89,12 +90,34 @@ export const stepTitle = (flows: HubFlow[], task: HubTask) =>
   findFlow(flows, task.flow)?.steps.find((step) => step.name === task.step)
     ?.title ?? task.step
 
-// A retried task of a flow that is off waits until the flow is on.
-export function retryNote(tasks: HubTask[], flows: HubFlow[]) {
+// A retried task of a flow that is off or paused waits for the flow.
+export function retryNote(
+  tasks: HubTask[],
+  flows: HubFlow[],
+  now = Date.now()
+) {
   const names = new Set(tasks.map((task) => task.flow))
-  const off = flows.filter((flow) => names.has(flow.flow) && !flow.enabled)
-  if (off.length === 0) return ''
-  return `流程${off.map((flow) => `“${flow.title}”`).join('、')}已关闭，开启后才会执行`
+  const used = flows.filter((flow) => names.has(flow.flow))
+  const off = used.filter((flow) => !flow.enabled)
+  const held = used.filter(
+    (flow) => flow.enabled && flow.holdUntil && Date.parse(flow.holdUntil) > now
+  )
+  const titles = (list: HubFlow[]) =>
+    list.map((flow) => `“${flow.title}”`).join('、')
+  const notes = []
+  if (off.length) notes.push(`流程${titles(off)}已关闭，开启后才会执行`)
+  if (held.length)
+    notes.push(`流程${titles(held)}因连接问题暂停，恢复后才会执行`)
+  return notes.join('；')
+}
+
+// The runner starts a task over when its step no longer exists.
+export function retryHint({ task, steps }: HubTaskDetail) {
+  if (steps.length === 0) return '流程已不存在，只能忽略'
+  if (task.step && !steps.some((step) => step.name === task.step)) {
+    return `步骤“${task.step}”已不存在，“重试”会从第一步重做，可能再次修改已有单据`
+  }
+  return '“重试”从当前步骤继续'
 }
 
 export const skippedLines = (result: HubActionResult, tasks: HubTask[]) =>
