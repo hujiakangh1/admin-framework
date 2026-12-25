@@ -12,6 +12,7 @@
     hubResultLabel,
     hubStatusTag,
     operatorName,
+    isWaiting,
     retryHint,
     stepStates
   } from './hubView'
