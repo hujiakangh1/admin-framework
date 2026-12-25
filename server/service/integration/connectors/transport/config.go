@@ -45,6 +45,10 @@ var optionFields = map[string]map[string]bool{
 
 var fieldKeyPattern = regexp.MustCompile(`^F[A-Za-z0-9_]{1,63}$`)
 
+// ValidFieldKey reports whether key is a Kingdee field identifier that is safe
+// to put into a filter.
+func ValidFieldKey(key string) bool { return fieldKeyPattern.MatchString(key) }
+
 func rejectUnsupportedOptionCasing(systemType, raw string) error {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal([]byte(raw), &fields); err != nil {
@@ -92,7 +96,7 @@ func ParseOptions(systemType, raw string) (AuthOptions, error) {
 	if options.LCID == 0 {
 		options.LCID = 2052
 	}
-	if options.ExternalOrderNoField != "" && !fieldKeyPattern.MatchString(options.ExternalOrderNoField) {
+	if options.ExternalOrderNoField != "" && !ValidFieldKey(options.ExternalOrderNoField) {
 		return options, errors.New("externalOrderNoField must start with F and contain only letters, digits and underscores")
 	}
 	if options.TaxRate != nil && (*options.TaxRate < 0 || *options.TaxRate > 100) {
