@@ -65,6 +65,7 @@
 <script setup lang="ts">
   import type { LocationQueryRaw, RouteParamsRaw } from 'vue-router'
   import AsideComponent from '@/view/layout/aside/asideComponent/index.vue'
+  import { navigateOrRestore, reapplyHighlight } from './menuHighlight'
   import { ref, provide, watchEffect, computed } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import { useRouterStore } from '@/pinia/modules/router'
@@ -82,6 +83,7 @@
   const route = useRoute()
   const router = useRouter()
   const routerStore = useRouterStore()
+  const { topActive } = storeToRefs(routerStore)
   const isCollapse = ref(false)
   type NavigationMenu = (typeof routerStore.routeMap)[string] & {
     parameters?: Array<{ type: string; key: string; value: string }>
@@ -108,6 +110,14 @@
 
   provide('isCollapse', isCollapse)
 
+  // 一级菜单和左侧菜单都回到当前页面所属的模块
+  const restoreTopMenu = () => {
+    let item = routerStore.routeMap[String(route.name ?? '')]
+    while (item?.parent) item = item.parent
+    routerStore.setLeftMenu(item?.name ?? null)
+    return reapplyHighlight(topActive)
+  }
+
   const selectMenuItem = (index: string, _: string[], ele: unknown, top: boolean) => {
     const query: LocationQueryRaw = {}
     const params: RouteParamsRaw = {}
@@ -120,23 +130,22 @@
         }
       })
     if (index === route.name) return
+    const restore = () => (top ? restoreTopMenu() : reapplyHighlight(active))
+    const navigate = (name: string) => {
+      // 不返回 Promise：Vue 会截住其中的错误，“错误日志”就收不到了
+      navigateOrRestore(() => router.push({ name, query, params }), restore)
+    }
     if (index.indexOf('http://') > -1 || index.indexOf('https://') > -1) {
         window.open(index, '_blank')
+        restore()
         return
     }
 
-      if (!top) {
-        router.push({ name: index, query, params })
-        return
-      }
+      if (!top) return navigate(index)
       const leftMenu = routerStore.setLeftMenu(index)
-      if (!leftMenu) {
-        router.push({ name: index, query, params })
-        return;
-      }
+      if (!leftMenu) return navigate(index)
       const firstMenu = leftMenu.find((item) => !item.hidden && item.path.indexOf("http://") === -1 && item.path.indexOf("https://") === -1)
-      if (firstMenu) router.push({ name: firstMenu.name, query, params })
-
+      if (firstMenu) return navigate(firstMenu.name)
   }
 
   const selectTopMenuItem = (index: string, path: string[], item: unknown) =>
