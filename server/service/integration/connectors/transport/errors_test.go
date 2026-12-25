@@ -117,3 +117,25 @@ func TestLoginRefusalIsConnectionError(t *testing.T) {
 		require.Equal(t, ClassConnection, ClassOf(err))
 	}
 }
+
+func TestErrorCarriesHTTPStatus(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusUnauthorized) }))
+	_, err := Do(context.Background(), server.Client(), Request{BaseURL: server.URL})
+	require.Equal(t, 401, StatusOf(err))
+	require.Equal(t, ClassConnection, ClassOf(err))
+	_, err = Login(context.Background(), server.Client(), server.URL, "", "", nil)
+	require.Equal(t, 401, StatusOf(err))
+	server.Close()
+	_, err = Do(context.Background(), server.Client(), Request{BaseURL: server.URL})
+	require.Error(t, err)
+	require.Zero(t, StatusOf(err))
+	require.Zero(t, StatusOf(errors.New("x")))
+}
+
+func TestLoginKeepsTheStatusOfARejection(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusBadRequest) }))
+	defer server.Close()
+	_, err := Login(context.Background(), server.Client(), server.URL, "", "", nil)
+	require.Equal(t, 400, StatusOf(err))
+	require.Equal(t, ClassConnection, ClassOf(err))
+}

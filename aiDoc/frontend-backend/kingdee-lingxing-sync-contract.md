@@ -59,11 +59,11 @@ The backend never returns raw `appSecret`, `username`, or `password`. Configurat
 
 Runtime save/test operations require `INTEGRATION_SECRET_KEY` (16/24/32 bytes). There is no built-in key fallback. Listing uses `****` for populated encrypted credentials without decrypting them. AppKey remains masked. Empty fields or returned masks preserve existing credentials during edits; changing `systemType` requires a new record. Configuration save audit records omit request/response bodies.
 
-Connection URLs must be absolute HTTP(S) URLs without userinfo, query or fragment. `extraConfigJson` accepts Kingdee `authMode` (`app`/`password`), `lcid`, `externalOrderNoField` (`^F[A-Za-z0-9_]{1,63}$`), `salesOrderBillType` (default `XSDD01_SYS`), `salerNumber`, `saleDeptNumber`, `taxRate` (0–100) and `useOrgNumber`; Lingxing accepts only `initialLookbackHours` (1–720, default 24). Unknown or cross-system fields are rejected. Old unsafe URLs or unsupported options are not echoed by listing. Authentication requests time out after at most 30 seconds, honor cancellation and do not follow redirects. Detailed setup and old-ciphertext migration: `docs/integration-connections.md`.
+Connection URLs must be absolute HTTP(S) URLs without userinfo, query or fragment. `extraConfigJson` accepts Kingdee `authMode` (`app`/`password`), `lcid`, `externalOrderNoField` (`^F[A-Za-z0-9_]{1,63}$`), `salesOrderBillType` (default `XSDD01_SYS`), `salerNumber`, `saleDeptNumber`, `taxRate` (0–100) and `useOrgNumber`; Lingxing accepts only `initialLookbackHours` (1–720, default 24); Beisen accepts `rootOrgId` (required, positive number) and `employTypes` (different numbers of 0 or more, default `[0,2]`). Unknown or cross-system fields are rejected. Old unsafe URLs or unsupported options are not echoed by listing. Authentication requests time out after at most 30 seconds, honor cancellation and do not follow redirects. Detailed setup and old-ciphertext migration: `docs/integration-connections.md`.
 
 ## Configuration rules
 
-- `systemType` is `kingdee` or `lingxing`.
+- `systemType` is `kingdee`, `lingxing` or `beisen`. No sync uses a Beisen connection yet; only `cmd/hr-check` does.
 - Multiple saved configurations are supported.
 - Synchronization jobs use one active default configuration per system type in this milestone.
 

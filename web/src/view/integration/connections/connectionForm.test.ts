@@ -188,4 +188,41 @@ describe('connection form', () => {
       expect(validateForm(form)).toBe('每日调用上限须为大于 0 的整数')
     }
   })
+
+  it('builds beisen payloads', () => {
+    const form = emptyForm('beisen')
+    form.name = '北森'
+    form.baseUrl = 'https://openapi.italent.cn'
+    expect(form.employTypes).toBe('0,2')
+    expect(validateForm(form)).toBe('根组织 ID 须为大于 0 的整数')
+    form.rootOrgId = ' 900100000 '
+    form.employTypes = '0，2'
+    expect(validateForm(form)).toBeNull()
+    expect(toPayload(form).extraConfigJson).toBe(
+      '{"rootOrgId":900100000,"employTypes":[0,2]}'
+    )
+    for (const value of ['0,x', '0,0', '-1', '0,,2']) {
+      form.employTypes = value
+      expect(validateForm(form)).toBe('雇佣类型须为不重复的数字，用逗号分隔')
+    }
+    form.employTypes = ' '
+    expect(validateForm(form)).toBeNull()
+    expect(toPayload(form).extraConfigJson).toBe('{"rootOrgId":900100000}')
+    for (const value of ['0', '1.5', 'abc', '99999999999999999999']) {
+      form.rootOrgId = value
+      expect(validateForm(form)).toBe('根组织 ID 须为大于 0 的整数')
+    }
+  })
+
+  it('restores beisen options', () => {
+    const extraConfigJson = '{"rootOrgId":5,"employTypes":[1]}'
+    const form = formFromConfig({
+      ...saved,
+      systemType: 'beisen',
+      extraConfigJson
+    })
+    expect(form.rootOrgId).toBe('5')
+    expect(form.employTypes).toBe('1')
+    expect(toPayload(form).extraConfigJson).toBe(extraConfigJson)
+  })
 })
