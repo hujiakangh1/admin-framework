@@ -22,6 +22,9 @@ const (
 	// renewed. After that, e.g. after a crash, any runner may claim it.
 	leaseTime       = 10 * time.Minute
 	maxBizKeyLength = 128
+
+	enqueueAttempts   = 3
+	enqueueRetryDelay = 50 * time.Millisecond
 )
 
 // errLeaseLost means another runner has taken over the task, so this one must
@@ -79,10 +82,20 @@ func (q *Queue) Enqueue(flow Flow, changes []Change, cursor time.Time) (int, err
 		sum := sha256.Sum256(payload)
 		prepared[i] = preparedChange{Change: change, hash: hex.EncodeToString(sum[:]), encrypted: encrypted}
 	}
-	accepted := 0
-	err := q.db.Transaction(func(tx *gorm.DB) error {
-		accepted = 0
-		for _, change := range prepared {
+	for attempt := 1; ; attempt++ {
+		accepted, err := q.save(flow, prepared, cursor)
+		if err == nil || attempt == enqueueAttempts {
+			return accepted, err
+		}
+		time.Sleep(time.Duration(attempt) * enqueueRetryDelay)
+	}
+}
+
+// save is one attempt of Enqueue. It leaves nothing behind when it fails, e.g.
+// by a deadlock, so it can simply be repeated.
+func (q *Queue) save(flow Flow, changes []preparedChange, cursor time.Time) (accepted int, err error) {
+	err = q.db.Transaction(func(tx *gorm.DB) error {
+		for _, change := range changes {
 			added, err := q.put(tx, flow, change)
 			if err != nil {
 				return err
@@ -113,12 +126,15 @@ func (q *Queue) Enqueue(flow Flow, changes []Change, cursor time.Time) (int, err
 func (q *Queue) put(tx *gorm.DB, flow Flow, change preparedChange) (bool, error) {
 	keyHash := integrationModel.HubKeyHash(flow.Name, change.BizKey)
 	now := q.now()
-	task, err := lockTask(tx, keyHash)
-	if err != nil {
+	// Look without a lock first: on MySQL, locking a key that does not exist
+	// blocks its neighbours too, and flows that enqueue at the same time would
+	// deadlock.
+	var ids []uint
+	if err := tx.Model(&integrationModel.HubTask{}).Where("key_hash = ?", keyHash).Limit(1).Pluck("id", &ids).Error; err != nil {
 		return false, err
 	}
-	if task == nil {
-		result := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&integrationModel.HubTask{
+	if len(ids) == 0 {
+		return true, tx.Create(&integrationModel.HubTask{
 			KeyHash:          keyHash,
 			Flow:             flow.Name,
 			BizKey:           change.BizKey,
@@ -128,16 +144,11 @@ func (q *Queue) put(tx *gorm.DB, flow Flow, change preparedChange) (bool, error)
 			Status:           integrationModel.HubStatusPending,
 			Step:             flow.Steps[0].Name,
 			NextRunAt:        &now,
-		})
-		if result.Error != nil || result.RowsAffected > 0 {
-			return result.Error == nil, result.Error
-		}
-		if task, err = lockTask(tx, keyHash); err != nil {
-			return false, err
-		}
-		if task == nil {
-			return false, fmt.Errorf("flow %s: task could not be saved", flow.Name)
-		}
+		}).Error
+	}
+	var task integrationModel.HubTask
+	if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("key_hash = ?", keyHash).First(&task).Error; err != nil {
+		return false, err
 	}
 	if change.Version < task.SourceVersion || (change.Version == task.SourceVersion && change.hash == task.PayloadHash) {
 		return false, nil
@@ -150,15 +161,6 @@ func (q *Queue) put(tx *gorm.DB, flow Flow, change preparedChange) (bool, error)
 	updates["payload_hash"] = change.hash
 	updates["payload_encrypted"] = change.encrypted
 	return true, tx.Model(&integrationModel.HubTask{}).Where("id = ?", task.ID).Updates(updates).Error
-}
-
-func lockTask(tx *gorm.DB, keyHash string) (*integrationModel.HubTask, error) {
-	var tasks []integrationModel.HubTask
-	err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("key_hash = ?", keyHash).Limit(1).Find(&tasks).Error
-	if err != nil || len(tasks) == 0 {
-		return nil, err
-	}
-	return &tasks[0], nil
 }
 
 // restartUpdates makes a task run again from the first step.

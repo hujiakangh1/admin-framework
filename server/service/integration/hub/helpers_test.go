@@ -38,7 +38,7 @@ func openHubDB(t *testing.T, path string) *gorm.DB {
 	t.Helper()
 	dialector := sqlite.Open(sqliteDSN(path))
 	if dsn := os.Getenv(mysqlVariable); dsn != "" {
-		dialector = mysql.Open(dsn)
+		dialector = mysql.New(mysql.Config{DSN: dsn, DefaultStringSize: 191}) // as in production
 	}
 	db, err := gorm.Open(dialector, &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
 	require.NoError(t, err)

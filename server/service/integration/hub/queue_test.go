@@ -2,6 +2,9 @@ package hub
 
 import (
 	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -84,6 +87,13 @@ func TestEnqueueCreatesTask(t *testing.T) {
 	require.JSONEq(t, `{"name":"secret-name"}`, string(c.payload))
 }
 
+func TestLargePayload(t *testing.T) {
+	f := newQueueFixture(t)
+	large := strings.Repeat("字", 100_000)
+	require.Equal(t, 1, f.enqueue("E1", 1, large))
+	require.Equal(t, `"`+large+`"`, string(f.claim().payload))
+}
+
 func TestEnqueueDropsOlderAndSame(t *testing.T) {
 	f := newQueueFixture(t)
 	f.enqueue("E1", 5, "a")
@@ -157,6 +167,58 @@ func TestEnqueueIsAtomic(t *testing.T) {
 		require.NoError(t, f.db.First(&flow).Error)
 		require.Nil(t, flow.CursorTime, name)
 	}
+}
+
+// Flows poll at the same minute. On MySQL, locking a key that does not exist
+// yet would make their transactions block each other.
+func TestFlowsEnqueueAtTheSameTime(t *testing.T) {
+	f := newQueueFixture(t)
+	run := rand.Text() // rows deleted by an earlier run would add locks on MySQL
+	errs := make([]error, 6)
+	var wg sync.WaitGroup
+	for i := range errs {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			flow := twoSteps(fmt.Sprintf("flow%d-%s", i, run))
+			for page := range 10 {
+				changes := make([]Change, 10)
+				for j := range changes {
+					changes[j] = Change{fmt.Sprintf("E%d", page*5+j), int64(page), "a"} // half new, half known
+				}
+				if _, err := f.queue.Enqueue(flow, changes, time.Time{}); err != nil {
+					errs[i] = err
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	for _, err := range errs {
+		require.NoError(t, err)
+	}
+	var count int64
+	require.NoError(t, f.db.Model(&integrationModel.HubTask{}).Count(&count).Error)
+	require.EqualValues(t, 6*55, count)
+}
+
+// A deadlock or a key inserted by someone else in between is over at the next
+// attempt, and a failed attempt leaves nothing behind.
+func TestEnqueueTriesAgain(t *testing.T) {
+	f := newQueueFixture(t)
+	failures := 0
+	require.NoError(t, f.db.Callback().Create().Before("gorm:create").Register("fail", func(tx *gorm.DB) {
+		if failures > 0 {
+			failures--
+			_ = tx.AddError(errors.New("deadlock"))
+		}
+	}))
+	failures = 2
+	require.Equal(t, 1, f.enqueue("E1", 1, "a"))
+	failures = 3
+	_, err := f.queue.Enqueue(f.flow, []Change{{"E2", 1, "a"}}, time.Time{})
+	require.EqualError(t, err, "deadlock")
+	require.Zero(t, failures)
 }
 
 func TestEnqueueMovesCursorForwardOnly(t *testing.T) {
