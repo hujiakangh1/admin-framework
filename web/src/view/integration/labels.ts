@@ -82,7 +82,8 @@ const errorCodes: Record<string, string> = {
   rate_limited: '接口限流',
   network_error: '网络错误',
   remote_error: '对方系统报错',
-  internal_error: '内部错误'
+  internal_error: '内部错误',
+  interrupted: '处理中断'
 }
 
 export const systemOptions = Object.entries(systems).map(([value, label]) => ({

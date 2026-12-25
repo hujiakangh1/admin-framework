@@ -26,6 +26,7 @@ type ScheduleRunner interface {
 // KingdeeLingxingScheduler dispatches due automatic sync plans, each in its own goroutine.
 type KingdeeLingxingScheduler struct {
 	schedules *KingdeeLingxingScheduleService
+	state     *KingdeeLingxingStateService
 	provider  func() (ScheduleRunner, error)
 	logger    *zap.Logger
 
@@ -44,6 +45,7 @@ func NewKingdeeLingxingScheduler(db *gorm.DB, provider func() (ScheduleRunner, e
 	ctx, cancel := context.WithCancel(context.Background())
 	return &KingdeeLingxingScheduler{
 		schedules: NewKingdeeLingxingScheduleService(db),
+		state:     NewKingdeeLingxingStateService(db),
 		provider:  provider,
 		logger:    logger,
 		ctx:       ctx,
@@ -51,7 +53,8 @@ func NewKingdeeLingxingScheduler(db *gorm.DB, provider func() (ScheduleRunner, e
 	}
 }
 
-// Tick claims the plans due at now and starts them. It returns how many it started.
+// Tick releases interrupted records, then claims the plans due at now and
+// starts them. It returns how many it started.
 func (s *KingdeeLingxingScheduler) Tick(now time.Time) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -61,12 +64,25 @@ func (s *KingdeeLingxingScheduler) Tick(now time.Time) int {
 	claimed, err := s.schedules.ClaimDue(now)
 	if err != nil {
 		s.logger.Error("自动同步计划读取失败", zap.Error(err))
+	} else {
+		s.releaseInterrupted(now)
 	}
 	for _, row := range claimed {
 		s.wg.Add(1)
 		go s.dispatch(row.ScheduleType, now)
 	}
 	return len(claimed)
+}
+
+// releaseInterrupted runs on every tick, even with every plan off, so that the
+// sync center can show and retry the records.
+func (s *KingdeeLingxingScheduler) releaseInterrupted(now time.Time) {
+	released, err := s.state.ReleaseInterruptedRecords(now)
+	if err != nil {
+		s.logger.Error("中断的同步记录恢复失败", zap.Error(err))
+	} else if released > 0 {
+		s.logger.Warn("同步记录处理中断，已改为待重试", zap.Int64("count", released))
+	}
 }
 
 // Wait blocks until every started run has finished and recorded its result.

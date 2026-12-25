@@ -174,6 +174,27 @@ func (s *KingdeeLingxingStateService) MarkRecordFailed(id uint, errorCode, error
 	})
 }
 
+// recordClaimTimeout is far longer than syncing one record takes: a few remote
+// calls of at most 30 seconds each.
+const recordClaimTimeout = 10 * time.Minute
+
+// ReleaseInterruptedRecords fails the records whose process died while syncing
+// them, due now, and returns how many. Nothing else ever releases a processing
+// record. Syncing one again is safe: orders are looked up in Kingdee first, and
+// warehouses and materials are updated in place.
+func (s *KingdeeLingxingStateService) ReleaseInterruptedRecords(now time.Time) (int64, error) {
+	result := s.db.Model(&integrationModel.KingdeeLingxingRecord{}).
+		Where("status = ? AND updated_at <= ?", integrationModel.SyncStatusProcessing, now.Local().Add(-recordClaimTimeout)).
+		Updates(map[string]interface{}{
+			"status":             integrationModel.SyncStatusFailed,
+			"retry_count":        gorm.Expr("retry_count + ?", 1),
+			"next_retry_at":      now.UTC(),
+			"last_error_code":    integrationModel.ErrorCodeInterrupted,
+			"last_error_message": "处理中断（如服务重启），等待重新处理",
+		})
+	return result.RowsAffected, result.Error
+}
+
 // MarkRecordsDue makes failed or retrying records eligible for the next run
 // without resetting their retry count.
 //

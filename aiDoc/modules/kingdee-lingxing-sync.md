@@ -44,6 +44,7 @@ Manual sync, retry, run-log and record queries are wired (`kingdee_lingxing_runt
 - A successful material record is reopened when Kingdee's modify time is newer than the record's `source_updated_at` (`SyncedVersion` / `ClaimRecordVersion`, 1 ms tolerance for database rounding), with a fresh retry count. Sales order and warehouse records are never reopened.
 - Sync records use profile-scoped idempotency keys and statuses to avoid duplicate target documents across repeated runs.
 - Cursors advance only when a batch has no failed records and no record that was skipped while still failed/retrying/claimed, so failed records are pulled again later.
+- A record left in `processing` by a dead process is failed with code `interrupted` and due at once by the next scheduler tick after 10 minutes (`ReleaseInterruptedRecords`), even with every automatic plan off.
 - Failed records store stable error codes, retry counts, next retry time, and payload summaries.
 - Retry jobs list due failed/retrying records and summarize due counts by sales order, warehouse, and material sync type.
 
