@@ -25,23 +25,23 @@ func (e *waitError) Error() string { return waitingCode + ": " + e.reason }
 // data beyond codes.
 func Wait(reason string) error { return &waitError{reason: reason} }
 
-// waitingSince is when the claimed task began to wait at its current step, or
-// nil when the run ended in anything but waiting.
-func (c *claim) waitingSince(code string, now time.Time) *time.Time {
+// waitingSince is when the task began to wait at its current step. Looks that
+// fail or are interrupted do not end the wait.
+func (c *claim) waitingSince(end outcome, now time.Time) *time.Time {
 	switch {
-	case code != waitingCode:
+	case end.status == integrationModel.HubStatusSuccess || end.status == integrationModel.HubStatusManual:
 		return nil
-	case c.task.WaitingSince != nil:
-		return c.task.WaitingSince
-	default:
+	case end.code == waitingCode && c.task.WaitingSince == nil:
 		return &now
+	default:
+		return c.task.WaitingSince
 	}
 }
 
 // sameWait tells whether the task was already waiting for this reason. Logging
 // it every ten minutes would bury the rest of the history.
 func (c *claim) sameWait(entry logEntry) bool {
-	return entry.result == integrationModel.HubResultWaiting && c.task.WaitingSince != nil && c.task.LastErrorMessage == limitMessage(entry.message)
+	return entry.result == integrationModel.HubResultWaiting && c.task.LastErrorCode == waitingCode && c.task.LastErrorMessage == limitMessage(entry.message)
 }
 
 func waitingAlert(db *gorm.DB, flow string, now time.Time) ([]Alert, error) {

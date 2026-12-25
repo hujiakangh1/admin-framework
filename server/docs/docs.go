@@ -4776,7 +4776,7 @@ const docTemplate = `{
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "一次拉取中停用和缺失过多时，整批数据等待确认（flowList 的 pendingRemovals）。count 必须等于当前的待确认数量，否则拒绝。确认后 1 分钟内重新拉取，1 小时内有效，只放行一次；停用数量变多时重新等待确认。",
+                "description": "一次拉取中停用和缺失过多时，整批数据等待确认（flowList 的 pendingRemovals）。count 必须等于当前的待确认数量，否则拒绝。确认后 1 分钟内重新拉取，1 小时内有效，只放行一次，并且只放行当前待确认的这些对象；出现别的停用或缺失时重新等待确认。",
                 "consumes": [
                     "application/json"
                 ],
@@ -12373,8 +12373,15 @@ const docTemplate = `{
                 "nextPollAt": {
                     "type": "string"
                 },
+                "pendingItems": {
+                    "description": "PendingItems lists the first objects of PendingRemovals.",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/hub.HeldItem"
+                    }
+                },
                 "pendingRemovals": {
-                    "description": "PendingRemovals is how many removals of the last snapshot wait for a\nperson. The approval covers the next snapshot only.",
+                    "description": "PendingRemovals is how many removals of the last snapshot wait for a\nperson. An approval covers these objects in the next snapshot only.",
                     "type": "integer"
                 },
                 "pollOkAt": {
@@ -12398,6 +12405,17 @@ const docTemplate = `{
                 },
                 "updatedBy": {
                     "type": "integer"
+                }
+            }
+        },
+        "hub.HeldItem": {
+            "type": "object",
+            "properties": {
+                "bizKey": {
+                    "type": "string"
+                },
+                "state": {
+                    "$ref": "#/definitions/hub.SourceState"
                 }
             }
         },
@@ -12437,6 +12455,23 @@ const docTemplate = `{
                     "type": "string"
                 }
             }
+        },
+        "hub.SourceState": {
+            "type": "string",
+            "enum": [
+                "active",
+                "inactive",
+                "missing"
+            ],
+            "x-enum-comments": {
+                "SourceInactive": "switched off in the source",
+                "SourceMissing": "no longer returned by the source"
+            },
+            "x-enum-varnames": [
+                "SourceActive",
+                "SourceInactive",
+                "SourceMissing"
+            ]
         },
         "hub.StepView": {
             "type": "object",
@@ -12578,7 +12613,7 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "pendingRemovals": {
-                    "description": "PendingRemovals is how many removals of the last snapshot wait for a\nperson. The approval covers the next snapshot only.",
+                    "description": "PendingRemovals is how many removals of the last snapshot wait for a\nperson. An approval covers these objects in the next snapshot only.",
                     "type": "integer"
                 },
                 "pollOkAt": {

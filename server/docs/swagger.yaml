@@ -1023,10 +1023,15 @@ definitions:
         type: string
       nextPollAt:
         type: string
+      pendingItems:
+        description: PendingItems lists the first objects of PendingRemovals.
+        items:
+          $ref: '#/definitions/hub.HeldItem'
+        type: array
       pendingRemovals:
         description: |-
           PendingRemovals is how many removals of the last snapshot wait for a
-          person. The approval covers the next snapshot only.
+          person. An approval covers these objects in the next snapshot only.
         type: integer
       pollOkAt:
         description: |-
@@ -1045,6 +1050,13 @@ definitions:
         type: string
       updatedBy:
         type: integer
+    type: object
+  hub.HeldItem:
+    properties:
+      bizKey:
+        type: string
+      state:
+        $ref: '#/definitions/hub.SourceState'
     type: object
   hub.Overview:
     properties:
@@ -1069,6 +1081,19 @@ definitions:
       reason:
         type: string
     type: object
+  hub.SourceState:
+    enum:
+    - active
+    - inactive
+    - missing
+    type: string
+    x-enum-comments:
+      SourceInactive: switched off in the source
+      SourceMissing: no longer returned by the source
+    x-enum-varnames:
+    - SourceActive
+    - SourceInactive
+    - SourceMissing
   hub.StepView:
     properties:
       name:
@@ -1164,7 +1189,7 @@ definitions:
       pendingRemovals:
         description: |-
           PendingRemovals is how many removals of the last snapshot wait for a
-          person. The approval covers the next snapshot only.
+          person. An approval covers these objects in the next snapshot only.
         type: integer
       pollOkAt:
         description: |-
@@ -5946,7 +5971,7 @@ paths:
       consumes:
       - application/json
       description: 一次拉取中停用和缺失过多时，整批数据等待确认（flowList 的 pendingRemovals）。count 必须等于当前的待确认数量，否则拒绝。确认后
-        1 分钟内重新拉取，1 小时内有效，只放行一次；停用数量变多时重新等待确认。
+        1 分钟内重新拉取，1 小时内有效，只放行一次，并且只放行当前待确认的这些对象；出现别的停用或缺失时重新等待确认。
       parameters:
       - description: 流程和页面上的待确认数量
         in: body

@@ -308,7 +308,7 @@ func TestApproveHubFlow(t *testing.T) {
 	require.Equal(t, "已确认，1 分钟内开始处理", reply.Msg)
 	var row integrationModel.HubFlow
 	require.NoError(t, a.db.Where("flow = ?", "f").First(&row).Error)
-	require.Equal(t, 9, row.ApprovedRemovals)
+	require.NotNil(t, row.ApprovedUntil)
 	require.EqualValues(t, scheduleOperatorID, row.ApprovedBy)
 	require.True(t, row.NextPollAt.Before(later))
 }

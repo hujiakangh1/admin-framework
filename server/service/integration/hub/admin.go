@@ -51,6 +51,8 @@ type FlowView struct {
 	Steps  []StepView       `json:"steps"`
 	Counts map[string]int64 `json:"counts"`
 	Alerts []Alert          `json:"alerts"`
+	// PendingItems lists the first objects of PendingRemovals.
+	PendingItems []HeldItem `json:"pendingItems"`
 }
 
 func (a *Admin) Overview(now time.Time) (Overview, error) {
@@ -70,7 +72,8 @@ func (a *Admin) Overview(now time.Time) (Overview, error) {
 		if !found {
 			row = newFlowRow(flow)
 		}
-		view := FlowView{HubFlow: row, Title: flow.Title, Polls: flow.Poll != nil, Steps: stepViews(flow), Counts: map[string]int64{}}
+		view := FlowView{HubFlow: row, Title: flow.Title, Polls: flow.Poll != nil, Steps: stepViews(flow), Counts: map[string]int64{}, PendingItems: heldItems(row)}
+		view.PendingItems = view.PendingItems[:min(shownHeldItems, len(view.PendingItems))]
 		for _, status := range integrationModel.HubStatuses {
 			view.Counts[status] = 0
 		}

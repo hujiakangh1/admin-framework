@@ -172,7 +172,7 @@ func TestApprovalAllowsOneSnapshot(t *testing.T) {
 	s.tick()
 	require.Len(t, s.ran, 7)
 	row := s.loadFlow("f")
-	require.Equal(t, []any{0, 0}, []any{row.PendingRemovals, row.ApprovedRemovals})
+	require.Zero(t, row.PendingRemovals)
 	require.Nil(t, row.ApprovedUntil)
 	require.EqualValues(t, 7, row.ApprovedBy, "who approved last stays on record")
 	require.Empty(t, s.poll(roster(20, 14, 0)))
@@ -210,7 +210,7 @@ func TestApprovalMustMatchThePage(t *testing.T) {
 	require.EqualError(t, err, "流程参数错误：待确认数量已变成 9，请刷新后重新核对")
 	s.setFlow("f", map[string]any{"enabled": false})
 	require.EqualError(t, s.approve(9), "流程参数错误：流程“f”已关闭，请先开启")
-	require.Zero(t, s.loadFlow("f").ApprovedRemovals)
+	require.Nil(t, s.loadFlow("f").ApprovedUntil)
 	require.ErrorIs(t, ApproveRemovals(s.db, []Flow{s.flow}, "x", 9, 7, s.clock.Now()), ErrInvalidFlow)
 }
 
@@ -222,7 +222,8 @@ func TestFailedPollKeepsPendingState(t *testing.T) {
 	s.pollErr = classified(transport.ClassTransient, 0, "network_error: x")
 	require.Empty(t, s.poll(nil))
 	row := s.loadFlow("f")
-	require.Equal(t, []any{7, 7}, []any{row.PendingRemovals, row.ApprovedRemovals})
+	require.Equal(t, 7, row.PendingRemovals)
+	require.NotNil(t, row.ApprovedUntil)
 	require.Equal(t, string(SourceActive), s.source("D0").State)
 	s.pollErr = nil
 	require.Len(t, s.poll(roster(20, 7, 0)), 7)
@@ -319,7 +320,7 @@ func TestFlowsTakeSnapshotsAtTheSameTime(t *testing.T) {
 	var wg sync.WaitGroup
 	for i := range errs {
 		flow := twoSteps(fmt.Sprintf("flow%d-%s", i, run))
-		_, err := ensureFlow(f.db, flow)
+		_, err := UpdateFlow(f.db, []Flow{flow}, FlowSettings{Flow: flow.Name, Enabled: true}, f.clock.Now())
 		require.NoError(t, err)
 		wg.Add(1)
 		go func() {
@@ -342,4 +343,108 @@ func TestFlowsTakeSnapshotsAtTheSameTime(t *testing.T) {
 		require.NoError(t, f.db.Model(model).Count(&count).Error)
 		require.EqualValues(t, 6*100, count)
 	}
+}
+
+func (s *snapshotFixture) toggle(on bool) {
+	s.t.Helper()
+	_, err := UpdateFlow(s.db, []Flow{s.flow}, FlowSettings{Flow: "f", Enabled: on, IntervalMinutes: 5}, s.clock.Now())
+	require.NoError(s.t, err)
+}
+
+// Switching the flow off is how an operator takes a confirmation back.
+func TestSwitchingOffCancelsApproval(t *testing.T) {
+	s := newSnapshotFixture(t)
+	s.poll(roster(20, 0, 0))
+	s.poll(roster(20, 7, 0))
+	require.NoError(t, s.approve(7))
+	s.toggle(false)
+	s.toggle(true)
+	require.Zero(t, s.pending())
+	require.ErrorContains(t, s.approve(7), "没有等待确认的停用", "the old number means nothing any more")
+	require.Empty(t, s.poll(roster(20, 7, 0)))
+	require.Equal(t, 7, s.pending())
+}
+
+func TestChangingTheIntervalKeepsApproval(t *testing.T) {
+	s := newSnapshotFixture(t)
+	s.poll(roster(20, 0, 0))
+	s.poll(roster(20, 7, 0))
+	require.NoError(t, s.approve(7))
+	_, err := UpdateFlow(s.db, []Flow{s.flow}, FlowSettings{Flow: "f", Enabled: true, IntervalMinutes: 10}, s.clock.Now())
+	require.NoError(t, err)
+	require.Len(t, s.poll(roster(20, 7, 0)), 7)
+}
+
+// The flow is switched off while its poll is still reading the source.
+func TestSnapshotOfASwitchedOffFlowIsDropped(t *testing.T) {
+	s := newSnapshotFixture(t)
+	s.poll(roster(20, 0, 0))
+	poll := s.flow.Poll
+	s.runner.flows[0].Poll = func(ctx context.Context, p *PollRun) error {
+		s.toggle(false)
+		return poll(ctx, p)
+	}
+	require.Empty(t, s.poll(append(roster(20, 1, 0), item("NEW", SourceActive, "a"))))
+	require.Equal(t, string(SourceActive), s.source("D0").State)
+	s.runner.flows[0].Poll = poll
+	s.toggle(true)
+	require.Len(t, s.poll(append(roster(20, 1, 0), item("NEW", SourceActive, "a"))), 2)
+}
+
+func TestApprovalCoversOnlyTheListedObjects(t *testing.T) {
+	s := newSnapshotFixture(t)
+	s.poll(roster(20, 0, 0))
+	s.poll(roster(20, 7, 0))
+	require.NoError(t, s.approve(7))
+	others := roster(20, 0, 0)
+	for i := 10; i < 17; i++ {
+		others[i] = item(others[i].BizKey, SourceInactive, "")
+	}
+	require.Empty(t, s.poll(others), "seven other objects")
+	require.Equal(t, 7, s.pending())
+
+	require.NoError(t, s.approve(7))
+	fewer := roster(20, 0, 0)
+	for i := 10; i < 15; i++ {
+		fewer[i] = others[i]
+	}
+	require.Len(t, s.poll(fewer), 5)
+}
+
+// Approving that an object is missing does not approve switching it off.
+func TestMissingObjectsNeedApprovalToBeSwitchedOff(t *testing.T) {
+	s := newSnapshotFixture(t)
+	s.poll(roster(20, 0, 0))
+	s.poll(roster(20, 0, 10))
+	require.NoError(t, s.approve(10))
+	require.Len(t, s.poll(roster(20, 0, 10)), 10)
+	require.Empty(t, s.poll(roster(20, 10, 0)))
+	require.Equal(t, 10, s.pending())
+}
+
+func TestApprovalOfMissingObjectsDoesNotCoverInactiveOnes(t *testing.T) {
+	s := newSnapshotFixture(t)
+	s.poll(roster(20, 0, 0))
+	s.poll(roster(20, 0, 7))
+	require.NoError(t, s.approve(7))
+	require.Empty(t, s.poll(roster(20, 7, 0)))
+	require.Equal(t, 7, s.pending())
+}
+
+func TestOverviewListsHeldObjects(t *testing.T) {
+	s := newSnapshotFixture(t)
+	view := func() FlowView {
+		overview, err := NewAdmin(s.db, []Flow{s.flow}).Overview(s.clock.Now())
+		require.NoError(t, err)
+		return overview.Flows[0]
+	}
+	s.poll(roster(40, 0, 0))
+	require.Equal(t, []HeldItem{}, view().PendingItems)
+	s.poll(roster(40, 3, 1))
+	require.Equal(t, []HeldItem{{"D0", SourceInactive}, {"D1", SourceInactive}, {"D2", SourceInactive}, {"D3", SourceMissing}}, view().PendingItems)
+	s.poll(roster(40, 30, 0))
+	require.Len(t, view().PendingItems, 20, "the page only shows the first ones")
+	require.Equal(t, 30, view().PendingRemovals)
+	s.poll(roster(40, 0, 0))
+	require.Equal(t, []HeldItem{}, view().PendingItems)
 }

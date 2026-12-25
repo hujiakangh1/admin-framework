@@ -266,6 +266,8 @@ func (r *Runner) fail(queue *Queue, c *claim, f failure, took time.Duration) err
 		end.status, entry.result = integrationModel.HubStatusPending, integrationModel.HubResultHeld
 		r.holdFlow(c.flow, c.task.ID, f.code, f.message)
 	case f.kind == failureWait:
+		// The calls before the wait worked, so earlier failures are over.
+		end.attempts = 0
 		end.status, entry.result = integrationModel.HubStatusRetrying, integrationModel.HubResultWaiting
 		end.nextRunAt = r.now().Add(waitDelay)
 	case f.kind == failureManual || end.attempts >= maxAttempts:

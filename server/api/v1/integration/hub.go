@@ -129,7 +129,7 @@ func (a *HubApi) RunHubFlow(c *gin.Context) {
 // ApproveHubFlow
 // @Tags      IntegrationHub
 // @Summary   确认批量停用
-// @Description 一次拉取中停用和缺失过多时，整批数据等待确认（flowList 的 pendingRemovals）。count 必须等于当前的待确认数量，否则拒绝。确认后 1 分钟内重新拉取，1 小时内有效，只放行一次；停用数量变多时重新等待确认。
+// @Description 一次拉取中停用和缺失过多时，整批数据等待确认（flowList 的 pendingRemovals）。count 必须等于当前的待确认数量，否则拒绝。确认后 1 分钟内重新拉取，1 小时内有效，只放行一次，并且只放行当前待确认的这些对象；出现别的停用或缺失时重新等待确认。
 // @Security  ApiKeyAuth
 // @accept    application/json
 // @Produce   application/json

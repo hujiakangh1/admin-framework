@@ -557,7 +557,9 @@ func TestWaitStartsAgainInTheNextStep(t *testing.T) {
 	require.Equal(t, []string{"s1:waiting", "s1:success", "s2:waiting"}, logResults(loadLogs(t, f.db, task.ID)))
 }
 
-func TestWaitAfterFailuresKeepsAttempts(t *testing.T) {
+// Getting as far as waiting means that the calls before it worked. Without this,
+// failures that are days apart would add up and hand the task to a person.
+func TestWaitForgetsEarlierFailures(t *testing.T) {
 	i := 0
 	flow := flowOf("f", func(context.Context, *Exec) error {
 		if i++; i == 3 {
@@ -573,8 +575,8 @@ func TestWaitAfterFailuresKeepsAttempts(t *testing.T) {
 	}
 	task := loadTask(t, f.db, "E1")
 	require.Equal(t, 4, i)
-	require.Equal(t, 3, task.Attempts)
-	require.Nil(t, task.WaitingSince)
+	require.Equal(t, 1, task.Attempts)
+	require.Equal(t, testStart.Add(2*time.Hour), task.WaitingSince.UTC(), "a failed look does not end the wait")
 	require.Equal(t, "transient", task.LastErrorCode)
 }
 
@@ -596,4 +598,43 @@ func TestWaitSurvivesAnInterruption(t *testing.T) {
 	task := loadTask(t, f.db, "E1")
 	require.Equal(t, integrationModel.HubStatusPending, task.Status)
 	require.Equal(t, testStart, task.WaitingSince.UTC())
+}
+
+func TestWaitSurvivesOutages(t *testing.T) {
+	i := 0
+	flow := flowOf("f", func(context.Context, *Exec) error {
+		switch i++; i % 5 {
+		case 2, 3:
+			return classified(transport.ClassTransient, 0, "network_error: x")
+		case 4:
+			return classified(transport.ClassConnection, 0, "auth_failed: x")
+		}
+		return Wait("A")
+	})
+	f := newRunnerFixture(t, flow)
+	f.enqueue(flow, "E1", 1, "a")
+	for range 40 {
+		f.runner.runTasks(flow)
+		task := loadTask(t, f.db, "E1")
+		require.NotEqual(t, integrationModel.HubStatusManual, task.Status)
+		require.Equal(t, testStart, task.WaitingSince.UTC())
+		f.clock.Advance(time.Hour)
+	}
+	require.Equal(t, 40, i)
+}
+
+func TestManualEndsTheWait(t *testing.T) {
+	i := 0
+	flow := flowOf("f", func(context.Context, *Exec) error {
+		if i++; i == 1 {
+			return Wait("A")
+		}
+		return Manual("x", "y")
+	})
+	f := newRunnerFixture(t, flow)
+	f.enqueue(flow, "E1", 1, "a")
+	f.runner.runTasks(flow)
+	f.clock.Advance(time.Hour)
+	f.runner.runTasks(flow)
+	require.Nil(t, loadTask(t, f.db, "E1").WaitingSince)
 }

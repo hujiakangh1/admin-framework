@@ -333,7 +333,7 @@ func (q *Queue) finish(c *claim, end outcome, entry logEntry) error {
 			"last_error_code":    limitText(end.code, integrationModel.HubErrorCodeLimit),
 			"last_error_message": limitMessage(end.message),
 			"manual_since":       nil,
-			"waiting_since":      c.waitingSince(end.code, now),
+			"waiting_since":      c.waitingSince(end, now),
 		}
 		if !end.nextRunAt.IsZero() {
 			updates["next_run_at"] = storedTime(end.nextRunAt)

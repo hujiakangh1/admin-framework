@@ -1,7 +1,9 @@
 package hub
 
 import (
+	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
@@ -41,6 +43,15 @@ type SnapshotItem struct {
 	State   SourceState
 	Payload any
 }
+
+// HeldItem is one removal that waits for a person.
+type HeldItem struct {
+	BizKey string      `json:"bizKey"`
+	State  SourceState `json:"state"`
+}
+
+// shownHeldItems is how many of them the overview lists.
+const shownHeldItems = 20
 
 // Beisen returns a new client of the default connection for every poll: the
 // scrolling queries of two flows must not share a session.
@@ -95,13 +106,16 @@ func (q *Queue) saveSnapshot(flow Flow, changes []preparedChange, states map[str
 		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Where("flow = ?", flow.Name).First(&row).Error; err != nil {
 			return err
 		}
+		if !row.Enabled {
+			return nil // switched off during the poll; it polls again when it is back
+		}
 		var known []integrationModel.HubSourceItem
 		if err := tx.Where("flow = ?", flow.Name).Find(&known).Error; err != nil {
 			return err
 		}
-		removals := countRemovals(known, states)
-		if removals.tooMany() && !approved(row, removals.count, q.now()) {
-			return setRemovals(tx, row.ID, removals.count)
+		removals, active := newRemovals(known, states)
+		if tooMany(len(removals), active) && !approved(row, removals, q.now()) {
+			return saveRemovals(tx, row.ID, removals)
 		}
 		if err := q.putChanged(tx, flow, changes); err != nil {
 			return err
@@ -109,39 +123,65 @@ func (q *Queue) saveSnapshot(flow Flow, changes []preparedChange, states map[str
 		if err := q.saveStates(tx, flow, known, changes, states); err != nil {
 			return err
 		}
-		return setRemovals(tx, row.ID, 0)
+		return saveRemovals(tx, row.ID, nil)
 	})
 }
 
-type removals struct{ count, active int }
-
-// countRemovals compares a snapshot with the last accepted one.
-func countRemovals(known []integrationModel.HubSourceItem, states map[string]SourceState) (r removals) {
+// newRemovals compares a snapshot with the last accepted one. An object that
+// was missing and is now inactive counts again: only then is it switched off.
+func newRemovals(known []integrationModel.HubSourceItem, states map[string]SourceState) (removals []HeldItem, active int) {
 	for _, item := range known {
-		if item.State != string(SourceActive) {
+		before := SourceState(item.State)
+		if before == SourceActive {
+			active++
+		}
+		state, mentioned := states[item.BizKey]
+		if !mentioned || state == before || state == SourceActive || before == SourceInactive {
 			continue
 		}
-		r.active++
-		if state, mentioned := states[item.BizKey]; mentioned && state != SourceActive {
-			r.count++
-		}
+		removals = append(removals, HeldItem{BizKey: item.BizKey, State: state})
 	}
-	return r
+	return removals, active
 }
 
-func (r removals) tooMany() bool {
-	return r.count > freeRemovals && r.count*100 > r.active*freeRemovalPercent
+func tooMany(removals, active int) bool {
+	return removals > freeRemovals && removals*100 > active*freeRemovalPercent
 }
 
-func approved(row integrationModel.HubFlow, count int, now time.Time) bool {
-	return row.ApprovedUntil != nil && row.ApprovedUntil.After(now) && count <= row.ApprovedRemovals
+// approved tells whether the operator has confirmed all these removals. Others,
+// even fewer ones, need a new confirmation.
+func approved(row integrationModel.HubFlow, removals []HeldItem, now time.Time) bool {
+	if row.ApprovedUntil == nil || !row.ApprovedUntil.After(now) {
+		return false
+	}
+	held := heldItems(row)
+	return !slices.ContainsFunc(removals, func(item HeldItem) bool { return !slices.Contains(held, item) })
 }
 
-// setRemovals records how many removals wait for a person. Every snapshot uses
-// up the approval, whether it was enough or not.
-func setRemovals(tx *gorm.DB, flowID uint, pending int) error {
-	return tx.Model(&integrationModel.HubFlow{}).Where("id = ?", flowID).
-		Updates(map[string]any{"pending_removals": pending, "approved_removals": 0, "approved_until": nil}).Error
+// heldItems returns the objects of the snapshot that waits for a person.
+func heldItems(row integrationModel.HubFlow) []HeldItem {
+	items := []HeldItem{}
+	if row.PendingItems != "" {
+		// An unreadable list covers nothing, so nothing is approved by it.
+		_ = json.Unmarshal([]byte(row.PendingItems), &items)
+	}
+	return items
+}
+
+// removalUpdates records the removals that wait for a person. It always ends
+// the approval: that one covers a single snapshot, whether it was enough or
+// not.
+func removalUpdates(removals []HeldItem) map[string]any {
+	list := ""
+	if len(removals) > 0 {
+		encoded, _ := json.Marshal(removals) // two strings always encode
+		list = string(encoded)
+	}
+	return map[string]any{"pending_removals": len(removals), "pending_items": list, "approved_until": nil}
+}
+
+func saveRemovals(tx *gorm.DB, flowID uint, removals []HeldItem) error {
+	return tx.Model(&integrationModel.HubFlow{}).Where("id = ?", flowID).Updates(removalUpdates(removals)).Error
 }
 
 // putChanged saves tasks for the changes whose content is new. Most are not,
@@ -207,9 +247,9 @@ func (q *Queue) saveStates(tx *gorm.DB, flow Flow, known []integrationModel.HubS
 	return tx.CreateInBatches(added, snapshotBatch).Error
 }
 
-// ApproveRemovals lets the next snapshot switch off up to count objects, within
-// an hour, and polls right away. count must be the number the operator was
-// shown.
+// ApproveRemovals lets the next snapshot remove the objects that are held now,
+// within an hour, and polls right away. count must be the number the operator
+// was shown.
 func ApproveRemovals(db *gorm.DB, flows []Flow, name string, count int, operatorID uint, now time.Time) error {
 	flow, err := flowByName(flows, name)
 	if err != nil {
@@ -233,12 +273,11 @@ func ApproveRemovals(db *gorm.DB, flows []Flow, name string, count int, operator
 			return fmt.Errorf("%w：待确认数量已变成 %d，请刷新后重新核对", ErrInvalidFlow, row.PendingRemovals)
 		}
 		return tx.Model(&integrationModel.HubFlow{}).Where("id = ?", row.ID).Updates(map[string]any{
-			"approved_removals": count,
-			"approved_until":    now.Add(approvalTime),
-			"approved_by":       operatorID,
-			"next_poll_at":      now,
-			"hold_until":        nil,
-			"hold_reason":       "",
+			"approved_until": now.Add(approvalTime),
+			"approved_by":    operatorID,
+			"next_poll_at":   now,
+			"hold_until":     nil,
+			"hold_reason":    "",
 		}).Error
 	})
 }
