@@ -242,6 +242,8 @@ system:
     disable-auto-migrate: false
     # 启动时只增不减的自动升级（建缺表、补字段索引、登记模块权限）；设为 true 关闭
     disable-auto-upgrade: false
+    # 本机以外的反向代理地址（IP 或 CIDR）；只采信本机和这些代理转发的来源 IP
+    trusted-proxies: []
 tencent-cos:
     bucket: xxxxx-10005608
     region: ap-shanghai
