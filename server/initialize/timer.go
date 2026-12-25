@@ -47,6 +47,7 @@ func Timer() {
 		}
 
 		registerIntegrationScheduler(option)
+		registerHub(option)
 		registerBlogProjectSync(option)
 	}()
 }
@@ -78,8 +79,9 @@ func blogProjectSyncTick() {
 // Kingdee/Lingxing syncs; the plans themselves live in kdlx_schedules.
 const integrationSchedulerCron = "KingdeeLingxingScheduler"
 
-// integrationShutdownWait lets canceled runs record their results before exit.
-const integrationShutdownWait = 10 * time.Second
+// integrationShutdownWait lets canceled syncs and hub flows record their
+// results before exit. They share it. Tests shorten it.
+var integrationShutdownWait = 10 * time.Second
 
 var (
 	integrationSchedulerMu sync.Mutex
@@ -133,25 +135,35 @@ func integrationTick(now time.Time) int {
 	return scheduler.Tick(now)
 }
 
-// StopTimers stops every timer and cancels running automatic syncs.
+// StopTimers stops every timer and cancels running automatic syncs and hub
+// flows.
 func StopTimers() {
 	integrationSchedulerMu.Lock()
 	scheduler := integrationScheduler
 	integrationScheduler, integrationSchedulerDB = nil, nil
 	integrationSchedulerMu.Unlock()
+	runner := takeHubRunner()
 	global.GVA_Timer.Close()
-	if scheduler == nil {
-		return
+	// Stop both before waiting for either.
+	if scheduler != nil {
+		scheduler.Stop()
 	}
-	scheduler.Stop()
+	if runner != nil {
+		runner.Stop()
+	}
 	done := make(chan struct{})
 	go func() {
-		scheduler.Wait()
-		close(done)
+		defer close(done)
+		if scheduler != nil {
+			scheduler.Wait()
+		}
+		if runner != nil {
+			runner.Wait()
+		}
 	}()
 	select {
 	case <-done:
 	case <-time.After(integrationShutdownWait):
-		global.GVA_LOG.Warn("自动同步未能在关闭前结束")
+		global.GVA_LOG.Warn("自动同步或集成流程未能在关闭前结束")
 	}
 }

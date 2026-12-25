@@ -21,14 +21,23 @@ const testKey = "0123456789abcdef0123456789abcdef"
 
 var testStart = time.Date(2026, 12, 25, 2, 0, 0, 0, time.UTC)
 
-// newHubTestDB opens a file database, because every connection to ":memory:"
-// would get its own empty one. HUB_TEST_MYSQL_DSN switches to a MySQL database
-// whose hub tables are emptied first.
+const mysqlVariable = "HUB_TEST_MYSQL_DSN"
+
+// newHubTestDB returns empty hub tables. It uses a file, because every
+// connection to ":memory:" would get its own empty database.
 func newHubTestDB(t *testing.T) *gorm.DB {
 	t.Helper()
-	dialector := sqlite.Open(sqliteDSN(filepath.Join(t.TempDir(), "hub.db")))
-	dsn := os.Getenv("HUB_TEST_MYSQL_DSN")
-	if dsn != "" {
+	db := openHubDB(t, filepath.Join(t.TempDir(), "hub.db"))
+	prepareHubDB(t, db)
+	return db
+}
+
+// openHubDB opens the SQLite file at path, or the MySQL database named by
+// HUB_TEST_MYSQL_DSN.
+func openHubDB(t *testing.T, path string) *gorm.DB {
+	t.Helper()
+	dialector := sqlite.Open(sqliteDSN(path))
+	if dsn := os.Getenv(mysqlVariable); dsn != "" {
 		dialector = mysql.Open(dsn)
 	}
 	db, err := gorm.Open(dialector, &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
@@ -38,14 +47,18 @@ func newHubTestDB(t *testing.T) *gorm.DB {
 		require.NoError(t, err)
 		require.NoError(t, sqlDB.Close())
 	})
+	return db
+}
+
+func prepareHubDB(t *testing.T, db *gorm.DB) {
+	t.Helper()
 	models := []any{&integrationModel.HubFlow{}, &integrationModel.HubTask{}, &integrationModel.HubTaskLog{}, &integrationModel.HubDocLink{}, &integrationModel.HubAPIUsage{}, &integrationModel.KingdeeLingxingConfig{}, &integrationModel.KingdeeLingxingMapping{}}
 	require.NoError(t, db.AutoMigrate(models...))
-	if dsn != "" {
+	if os.Getenv(mysqlVariable) != "" {
 		for _, model := range models {
 			require.NoError(t, db.Unscoped().Where("1 = 1").Delete(model).Error)
 		}
 	}
-	return db
 }
 
 func sqliteDSN(path string) string {
