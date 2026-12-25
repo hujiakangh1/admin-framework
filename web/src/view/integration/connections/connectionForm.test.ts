@@ -158,4 +158,34 @@ describe('connection form', () => {
     lingxing.initialLookbackHours = 1.5
     expect(validateForm(lingxing)).toBe('首次回看小时数须为 1 到 720 的整数')
   })
+
+  it('keeps the saved daily call limit', () => {
+    const form = formFromConfig({
+      ...saved,
+      extraConfigJson: '{"authMode":"app","dailyCallLimit":500}'
+    })
+    expect(form.dailyCallLimit).toBe(500)
+    expect(validateForm(form)).toBeNull()
+    expect(JSON.parse(toPayload(form).extraConfigJson)).toEqual({
+      authMode: 'app',
+      dailyCallLimit: 500
+    })
+  })
+
+  it('leaves the default daily call limit to the server', () => {
+    const form = formFromConfig(saved)
+    expect(form.dailyCallLimit).toBeUndefined()
+    expect(toPayload(form).extraConfigJson).not.toContain('dailyCallLimit')
+    const lingxing = emptyForm('lingxing')
+    lingxing.dailyCallLimit = 500
+    expect(toPayload(lingxing).extraConfigJson).toBe('{}')
+  })
+
+  it('rejects a daily call limit that is not a positive integer', () => {
+    for (const limit of [0, -1, 1.5]) {
+      const form = formFromConfig(saved)
+      form.dailyCallLimit = limit
+      expect(validateForm(form)).toBe('每日调用上限须为大于 0 的整数')
+    }
+  })
 })
