@@ -4,8 +4,10 @@ import type { BaseMenu, MenuRecord, MenuRoleAssignments } from '@/types/menu'
 
 type MessageResponse = ApiResponse<RecordPayload>
 
-export const asyncMenu = (): Promise<ApiResponse<{ menus: MenuRecord[] }>> =>
-  request({ url: '/menu/getMenu', method: 'post' })
+export const asyncMenu = (
+  options: { silentError?: boolean } = {}
+): Promise<ApiResponse<{ menus: MenuRecord[] }>> =>
+  request({ url: '/menu/getMenu', method: 'post', ...options })
 
 export const getMenuList = (
   data: RecordPayload = {}

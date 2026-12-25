@@ -1,0 +1,22 @@
+{
+  "companyTypes": ["1"],
+  "department": {
+    "form": "BD_Department",
+    "keyField": "FDEPTID",
+    "numberField": "FNumber",
+    "nameField": "FName",
+    "parentField": "FParentID.FNumber",
+    "orgField": "FUseOrgId.FNumber",
+    "statusField": "FForbidStatus",
+    "sourceField": ""
+  },
+  "employee": {
+    "form": "BD_Empinfo",
+    "keyField": "FID",
+    "numberField": "FNumber",
+    "staffNumberField": "FStaffNumber",
+    "nameField": "FName",
+    "statusField": "FForbidStatus",
+    "sourceField": ""
+  }
+}

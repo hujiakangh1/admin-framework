@@ -53,7 +53,7 @@
     result.value = await readNotices(() =>
       getInfoList(
         { page: 1, pageSize: PAGE_SIZE },
-        { donNotShowLoading: true, quietError: true }
+        { donNotShowLoading: true, silentError: true }
       )
     )
   })

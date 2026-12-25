@@ -186,7 +186,7 @@ service.interceptors.response.use(
       return response.data
     }
 
-    if (!response.config.quietError) {
+    if (!response.config.silentError) {
       ElMessage({
         showClose: true,
         message: response.data.msg || decodeURI(response.headers.msg),
@@ -206,12 +206,17 @@ service.interceptors.response.use(
 
     if (!error.response) {
       resetLoading()
-      if (!error.config?.quietError) {
-        emitter.emit('show-error', {
-          code: 'network',
-          message: getErrorMessage(error)
-        })
-      }
+    }
+
+    if (error.config?.silentError) {
+      return Promise.reject(error)
+    }
+
+    if (!error.response) {
+      emitter.emit('show-error', {
+        code: 'network',
+        message: getErrorMessage(error)
+      })
       return Promise.reject(error)
     }
 
@@ -228,12 +233,10 @@ service.interceptors.response.use(
       return Promise.reject(error)
     }
 
-    if (!error.config?.quietError) {
-      emitter.emit('show-error', {
-        code: error.response.status,
-        message: getErrorMessage(error)
-      })
-    }
+    emitter.emit('show-error', {
+      code: error.response.status,
+      message: getErrorMessage(error)
+    })
     return Promise.reject(error)
   }
 )

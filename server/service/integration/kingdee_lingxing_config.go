@@ -235,16 +235,19 @@ func (s *KingdeeLingxingConfigService) TestConnectionContext(ctx context.Context
 			return fmt.Errorf("lingxing tester is not configured")
 		}
 		return s.lingxingTester.TestConnection(ctx, entity)
+	case integrationModel.SystemTypeBeisen:
+		return (&savedConnectionTester{codec: s.codec}).TestConnection(ctx, entity)
 	default:
 		return fmt.Errorf("unsupported system type: %s", entity.SystemType)
 	}
 }
 
 func validateSystemType(systemType string) error {
-	if systemType != integrationModel.SystemTypeKingdee && systemType != integrationModel.SystemTypeLingxing {
-		return errors.New("invalid systemType")
+	switch systemType {
+	case integrationModel.SystemTypeKingdee, integrationModel.SystemTypeLingxing, integrationModel.SystemTypeBeisen:
+		return nil
 	}
-	return nil
+	return errors.New("invalid systemType")
 }
 
 func (s *KingdeeLingxingConfigService) encryptRequestedSecrets(req integrationReq.SaveConfigReq, entity *integrationModel.KingdeeLingxingConfig) error {

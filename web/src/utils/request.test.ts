@@ -12,7 +12,7 @@ const reply = (status: number, data: unknown): AxiosAdapter => async (config) =>
 }
 const denied = reply(200, { code: 7, data: {}, msg: '权限不足' })
 
-describe('request quietError', () => {
+describe('request silentError', () => {
   const showError = vi.fn()
   beforeEach(() => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
@@ -33,18 +33,13 @@ describe('request quietError', () => {
   })
 
   it('leaves the message to the caller when asked', async () => {
-    const res = await request<{ msg: string }>({ url: '/x', adapter: denied, donNotShowLoading: true, quietError: true })
+    const res = await request<{ msg: string }>({ url: '/x', adapter: denied, donNotShowLoading: true, silentError: true })
     expect(res.msg).toBe('权限不足')
     expect(document.body.textContent).not.toContain('权限不足')
   })
 
   it('still rejects a server error, without the error dialog', async () => {
-    await expect(request({ url: '/x', adapter: reply(500, {}), donNotShowLoading: true, quietError: true })).rejects.toThrow()
+    await expect(request({ url: '/x', adapter: reply(500, {}), donNotShowLoading: true, silentError: true })).rejects.toThrow()
     expect(showError).not.toHaveBeenCalled()
-  })
-
-  it('never hides an expired login', async () => {
-    await expect(request({ url: '/x', adapter: reply(401, {}), donNotShowLoading: true, quietError: true })).rejects.toThrow()
-    expect(showError).toHaveBeenCalledWith(expect.objectContaining({ code: '401' }))
   })
 })

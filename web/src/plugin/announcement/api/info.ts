@@ -104,7 +104,7 @@ export const findInfo = (params: { ID: number | string | (string | null)[] }) =>
 // @Router /info/getInfoList [get]
 export const getInfoList = (
   params: InfoQuery,
-  options: Pick<AxiosRequestConfig, 'donNotShowLoading' | 'quietError'> = {}
+  options: Pick<AxiosRequestConfig, 'donNotShowLoading' | 'silentError'> = {}
 ) => {
   return request<ApiResponse<{ list: (Info & { ID: number })[]; total: number; page: number; pageSize: number }>>({
     url: '/info/getInfoList',

@@ -101,3 +101,16 @@ func TestParseChinaTime(t *testing.T) {
 	_, err = ParseChinaTime("not a time")
 	require.Error(t, err)
 }
+
+func TestDoSendsBearerToken(t *testing.T) {
+	var got []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Header.Get("Authorization"))
+	}))
+	defer server.Close()
+	for _, token := range []string{"abc", ""} {
+		_, err := Do(context.Background(), server.Client(), Request{BaseURL: server.URL, Bearer: token})
+		require.NoError(t, err)
+	}
+	require.Equal(t, []string{"Bearer abc", ""}, got)
+}

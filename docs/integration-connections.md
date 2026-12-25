@@ -45,7 +45,7 @@ go run ./cmd/integration-provision --provision --authority=888 --apply
 
 ## 页面使用
 
-1. **连接配置**：分别为金蝶、领星新建连接，填写后“测试连接”，再“设为默认”。同步只使用启用且默认的连接。编辑时默认保留已保存凭据；修改接口地址后必须重新填写全部凭据。
+1. **连接配置**：分别为金蝶、领星、北森新建连接，填写后“测试连接”，再“设为默认”。同步只使用启用且默认的连接。编辑时默认保留已保存凭据；修改接口地址后必须重新填写全部凭据。
 2. **基础资料映射**：维护客户、币别、组织、物料、仓库、计量单位、物料分类等编码对应关系。缺少必需映射的单据会以“缺少映射”失败。不再使用的映射关闭“启用”即可。
 3. **同步中心**：点击“立即同步”执行一次（销售订单可选时间范围，仓库/物料可选全量）。同一类同步正在运行时再次触发会被拒绝。下方“同步记录”可按状态、类型、来源单号查询，点“详情”看错误原因与请求摘要；失败记录可单条重试，“运行日志”可重试整批失败，也可以一键重试所有已到期的失败记录。重试不会清零重试次数。
 
@@ -113,6 +113,27 @@ go run ./cmd/integration-provision --provision --authority=888 --apply
 通过 `multipart/form-data` 请求 `POST /api/auth-server/oauth/access-token`。要求响应 `code` 为数字或字符串形式的 200 且 `data.access_token` 非空；此接口与业务接口成功码不同。令牌只用于本次认证判断，不返回到前端、审计或数据库。
 
 需在领星开放平台设置后端服务器出口 IP 白名单。参考：[获取令牌协议](https://apidoc.lingxing.com/new/api-docs/Authorization/GetToken/)、[AppID 与白名单配置](https://apidoc.lingxing.com/new/guides/app-id/)。
+
+## 北森 HR
+
+```json
+{
+  "name": "北森测试租户",
+  "systemType": "beisen",
+  "baseUrl": "https://openapi.italent.cn",
+  "appKey": "<App Key>",
+  "appSecret": "<App Secret>",
+  "extraConfigJson": "{\"rootOrgId\":900100000,\"employTypes\":[0,2]}",
+  "isActive": true,
+  "isDefault": false
+}
+```
+
+- `rootOrgId`：必填，同步范围的根组织 ID，一般是 900 加租户 ID。
+- `employTypes`：雇佣类型，默认 `[0,2]`（内部员工、实习生）。公开资料的取值不一致，以 `hr-check --probe` 第 3 步列出的全部类型为准。
+- 服务器要能访问 `openapi.italent.cn`。
+- “测试连接”会取一次令牌，再读取根组织。提示 `beisen organization … does not exist` 时，检查根组织 ID 和接口账号的权限。
+- 目前只有连接配置和只读核对工具，**保存北森连接不会触发任何同步**。工具用法见 `docs/integration-joint-test.md` 第 9 步。
 
 ## 业务参数与同步说明
 

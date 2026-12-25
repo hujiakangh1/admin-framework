@@ -359,11 +359,17 @@ router.afterEach(() => {
 // 路由错误处理
 export const createNavigationErrorHandler =
   (notify: (_message: string) => void) =>
-  (error: unknown, to: RouteLocationNormalized): void => {
+  (
+    error: unknown,
+    to: RouteLocationNormalized,
+    from: RouteLocationNormalized
+  ): void => {
     console.error('Router error:', error)
     // remove() 只移除元素，计时器会再把进度条画出来
     Nprogress.done()
-    if (!to.meta.public) notify('页面加载失败，请刷新页面后重试')
+    // 登录页会在卡片里说明进入后台失败的原因
+    if (to.meta.public || from.name === 'Login') return
+    notify('页面加载失败，请刷新页面后重试')
   }
 
 router.onError(
