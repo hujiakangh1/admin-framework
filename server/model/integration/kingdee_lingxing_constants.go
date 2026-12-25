@@ -3,6 +3,7 @@ package integration
 const (
 	SystemTypeKingdee  = "kingdee"
 	SystemTypeLingxing = "lingxing"
+	SystemTypeBeisen   = "beisen"
 )
 
 const (
