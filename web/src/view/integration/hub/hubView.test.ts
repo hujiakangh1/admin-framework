@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { HubFlow, HubTask, HubTaskDetail } from '@/types/integrationHub'
 import {
   approvalText,
+  enableQuestion,
   heldItemsText,
   hubErrorLabel,
   hubResultLabel,
@@ -99,6 +100,15 @@ describe('hub labels', () => {
       '人工操作',
       'later'
     ])
+  })
+
+  it('warns that approvals are caught up on', () => {
+    const catchUp = '关闭期间通过的审批也会补上'
+    expect(enableQuestion('feishu_expense')).toContain(catchUp)
+    expect(enableQuestion('feishu_payment')).toContain(catchUp)
+    expect(enableQuestion('beisen_departments')).toBe(
+      '开启后系统会自动处理任务，可能在金蝶新增或修改单据。请确认已完成联调和映射配置。'
+    )
   })
 
   it('translates the problems of approvals', () => {

@@ -108,6 +108,14 @@ export function heldItemsText({ pendingItems, pendingRemovals }: HubFlow) {
 export const approvalText = (flow: HubFlow) =>
   `“${flow.title}”有 ${flow.pendingRemovals} 个停用或缺失。确认后会在金蝶停用北森已停用的资料；北森查不到的不会停用，会转人工处理。`
 
+// Approvals passed while the flow was off are caught up on, but only those
+// from the start time of their form.
+export const enableQuestion = (flow: string) =>
+  '开启后系统会自动处理任务，可能在金蝶新增或修改单据。请确认已完成联调和映射配置。' +
+  (flow.startsWith('feishu_')
+    ? '关闭期间通过的审批也会补上：财务已经手工录过的，请先在“审批表单”里把起始时间改到它们之后，否则会重复。'
+    : '')
+
 type StepStatus = 'success' | 'process' | 'error' | 'wait'
 
 export function stepStates(
