@@ -65,7 +65,7 @@ func (a *ApprovalApi) GetApprovalFormList(c *gin.Context) {
 // SaveApprovalForm
 // @Tags      IntegrationApproval
 // @Summary   保存审批表单
-// @Description 没有 ID 时新增，有 ID 时整体替换。必填字段没有配置也能保存。现在保存后还不会自动生成单据。
+// @Description 没有 ID 时新增，有 ID 时整体替换。是否启用和起始时间不会改变。停用的表单必填字段没有配置也能保存；启用过的表单不能改用途和审批定义代码。
 // @Security  ApiKeyAuth
 // @accept    application/json
 // @Produce   application/json
@@ -82,6 +82,33 @@ func (a *ApprovalApi) SaveApprovalForm(c *gin.Context) {
 		return
 	}
 	saved, err := approval.SaveForm(global.GVA_DB, form, utils.GetUserID(c))
+	if err != nil {
+		failApproval(c, err, "保存失败")
+		return
+	}
+	commonRes.OkWithDetailed(saved, "保存成功", c)
+}
+
+// SetApprovalFormEnabled
+// @Tags      IntegrationApproval
+// @Summary   启用或停用审批表单
+// @Description 启用后，流程任务会给起始时间之后通过的审批生成金蝶单据。第一次启用不填起始时间时从现在算起，再次启用不填时沿用原来的。必填字段没有配置时不能启用。
+// @Security  ApiKeyAuth
+// @accept    application/json
+// @Produce   application/json
+// @Param     data  body      approval.EnableRequest true "表单、是否启用和起始时间"
+// @Success   200   {object}  commonRes.Response{data=approval.Form,msg=string} "已保存的审批表单"
+// @Router    /integration/approval/form/enabled [post]
+func (a *ApprovalApi) SetApprovalFormEnabled(c *gin.Context) {
+	var req approval.EnableRequest
+	if c.ShouldBindJSON(&req) != nil {
+		commonRes.FailWithMessage("参数格式错误", c)
+		return
+	}
+	if !hubReady(c) {
+		return
+	}
+	saved, err := approval.SetEnabled(global.GVA_DB, req, utils.GetUserID(c), time.Now())
 	if err != nil {
 		failApproval(c, err, "保存失败")
 		return

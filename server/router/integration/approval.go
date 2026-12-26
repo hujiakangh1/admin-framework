@@ -14,6 +14,7 @@ func (r *ApprovalRouter) InitApprovalRouter(Router *gin.RouterGroup) {
 	withoutRecord := Router.Group("integration/approval")
 	{
 		private.POST("form", api.SaveApprovalForm)
+		private.POST("form/enabled", api.SetApprovalFormEnabled)
 	}
 	{
 		withoutRecord.GET("formList", api.GetApprovalFormList)

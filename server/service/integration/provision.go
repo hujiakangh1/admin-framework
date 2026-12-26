@@ -45,6 +45,7 @@ var IntegrationAPIs = []system.SysApi{
 	{ApiGroup: integrationAPIGroup, Method: "POST", Path: hubRoute + "/task/action", Description: "重试或忽略流程任务"},
 	{ApiGroup: integrationAPIGroup, Method: "GET", Path: approvalRoute + "/formList", Description: "获取审批表单列表"},
 	{ApiGroup: integrationAPIGroup, Method: "POST", Path: approvalRoute + "/form", Description: "保存审批表单"},
+	{ApiGroup: integrationAPIGroup, Method: "POST", Path: approvalRoute + "/form/enabled", Description: "启用或停用审批表单（启用后会自动生成金蝶单据）"},
 	{ApiGroup: integrationAPIGroup, Method: "GET", Path: approvalRoute + "/definition", Description: "读取飞书审批表单的栏位"},
 	{ApiGroup: integrationAPIGroup, Method: "GET", Path: approvalRoute + "/recent", Description: "获取最近通过的审批"},
 	{ApiGroup: integrationAPIGroup, Method: "POST", Path: approvalRoute + "/trial", Description: "试算审批表单（能看到审批内容）"},

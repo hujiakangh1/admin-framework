@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
 	integrationReq "github.com/flipped-aurora/gin-vue-admin/server/model/integration/request"
@@ -118,6 +119,32 @@ func TestApprovalFormAPI(t *testing.T) {
 	require.NoError(t, a.db.Migrator().DropTable(&integrationModel.HubApprovalForm{}))
 	require.Equal(t, "保存失败", a.call(http.MethodPost, "/form", `{"purpose":"expense",`+approvalFormJSON+`}`).Msg)
 	require.Equal(t, "获取失败", a.call(http.MethodGet, "/formList", "").Msg)
+}
+
+func TestApprovalEnableAPI(t *testing.T) {
+	a := newApprovalAPI(t)
+	var form approval.Form
+	a.call(http.MethodPost, "/form", `{"purpose":"expense","enabled":true,`+approvalFormJSON+`}`).decode(t, &form)
+	require.False(t, form.Enabled)
+
+	enable := func(body string) hubReply { return a.call(http.MethodPost, "/form/enabled", body) }
+	enable(`{"id":1,"enabled":true,"startAt":"2026-12-26T00:00:00+08:00"}`).decode(t, &form)
+	require.True(t, form.Enabled)
+	require.Equal(t, "2026-12-25T16:00:00Z", form.StartAt.UTC().Format(time.RFC3339))
+	require.EqualValues(t, scheduleOperatorID, form.UpdatedBy)
+	require.Equal(t, "事由", form.Config.Fields[0].Title)
+	enable(`{"id":1,"enabled":false}`).decode(t, &form)
+	require.False(t, form.Enabled)
+	require.NotNil(t, form.StartAt)
+
+	a.call(http.MethodPost, "/form", `{"ID":1,"purpose":"expense",`+strings.Replace(approvalFormJSON, `"value":"w1"`, `"value":""`, 1)+`}`).decode(t, &form)
+	reply := enable(`{"id":1,"enabled":true}`)
+	require.Equal(t, []any{7, "审批表单不正确：必填字段还没有配置：事由"}, []any{reply.Code, reply.Msg})
+	reply = enable(`{"id":99,"enabled":true}`)
+	require.Equal(t, []any{7, "审批表单不存在"}, []any{reply.Code, reply.Msg})
+	reply = enable(`{"id":"x"}`)
+	require.Equal(t, []any{7, "参数格式错误"}, []any{reply.Code, reply.Msg})
+	require.Contains(t, a.records(), "/integration/approval/form/enabled")
 }
 
 func TestApprovalDefinitionAPI(t *testing.T) {

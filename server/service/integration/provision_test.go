@@ -130,7 +130,7 @@ func TestUpgradeAddsApprovalAccess(t *testing.T) {
 	require.NoError(t, db.Model(&system.SysApi{}).Where("path LIKE ?", prefix+"%").Count(&apis).Error)
 	require.NoError(t, db.Model(&gormadapter.CasbinRule{}).Where("v0 = ? AND v1 LIKE ?", "888", prefix+"%").Count(&rules).Error)
 	require.NoError(t, db.Model(&gormadapter.CasbinRule{}).Where("v0 = ?", "100").Count(&others).Error)
-	require.Equal(t, []int64{5, 5, 1}, []int64{apis, rules, others})
+	require.Equal(t, []int64{6, 6, 1}, []int64{apis, rules, others})
 	var parent, menu system.SysBaseMenu
 	require.NoError(t, db.Where("name = ?", "integration").First(&parent).Error)
 	require.NoError(t, db.Where("name = ?", "integrationApprovals").First(&menu).Error)
