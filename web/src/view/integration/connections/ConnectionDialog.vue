@@ -97,7 +97,7 @@
     :close-on-click-modal="false"
     destroy-on-close
   >
-    <el-form :model="form" label-width="120px">
+    <el-form :model="form" label-width="130px">
       <el-form-item label="连接名称" required>
         <el-input
           v-model="form.name"
@@ -191,6 +191,17 @@
           <div class="integration-hint">
             金蝶部门、岗位、员工、任岗表单上保存北森 ID
             的自定义字段标识，四个表单须相同。不同步北森时留空。
+          </div>
+        </el-form-item>
+        <el-divider content-position="left">飞书审批</el-divider>
+        <el-form-item label="飞书审批编号字段">
+          <el-input
+            v-model="form.approvalNoField"
+            placeholder="如 F_ABC_FeishuNo"
+          />
+          <div class="integration-hint">
+            费用报销单和付款申请单上保存飞书审批编号的文本字段标识，两种单据须相同，长度至少
+            100。不用飞书审批时留空。
           </div>
         </el-form-item>
         <el-divider content-position="left">接口调用</el-divider>

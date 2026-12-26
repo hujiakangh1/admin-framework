@@ -119,6 +119,20 @@ func TestParseOptionsBeisenIDField(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestParseOptionsApprovalNoField(t *testing.T) {
+	options, err := ParseOptions("kingdee", `{"approvalNoField":"F_ABC_FeishuNo"}`)
+	require.NoError(t, err)
+	require.Equal(t, "F_ABC_FeishuNo", options.ApprovalNoField)
+	for _, bad := range []string{"x", "F-1", "F_X.FNumber"} {
+		_, err := ParseOptions("kingdee", `{"approvalNoField":"`+bad+`"}`)
+		require.EqualError(t, err, "approvalNoField must start with F and contain only letters, digits and underscores", bad)
+	}
+	for system, rest := range map[string]string{"lingxing": "", "beisen": `"rootOrgId":1,`, "feishu": ""} {
+		_, err := ParseOptions(system, `{`+rest+`"approvalNoField":"F_ABC"}`)
+		require.EqualError(t, err, "extraConfigJson contains invalid or unsupported options", system)
+	}
+}
+
 func TestParseOptionsFeishu(t *testing.T) {
 	for _, raw := range []string{"", "{}"} {
 		_, err := ParseOptions("feishu", raw)

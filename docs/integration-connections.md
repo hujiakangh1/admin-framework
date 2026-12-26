@@ -209,6 +209,7 @@ go run ./cmd/integration-provision --provision --authority=888 --apply
 | `taxRate` | 分录税率（%） | 0 |
 | `useOrgNumber` | 查询仓库、物料时限定的使用组织 | 留空查全部组织，同编码取最近修改的一条 |
 | `beisenIdField` | 金蝶部门、岗位、员工、任岗表单上保存北森 ID 的自定义字段标识，四个表单须相同，如 `F_ABC_BeisenId`；不同步北森时不填 | 无 |
+| `approvalNoField` | 金蝶费用报销单、付款申请单上保存飞书审批编号的文本字段标识，两种单据须相同，长度至少 100，如 `F_ABC_FeishuNo`；用来防止重复建单，不用飞书审批时不填 | 无 |
 | `dailyCallLimit` | 金蝶每天允许的调用次数，达到 70% 时在“流程任务”页面提醒，并每小时写一次服务日志，不会停止调用；集成平台有流程后才会写日志 | 默认 100000 |
 
 领星：`initialLookbackHours`（1–720，默认 24），没有同步进度且未指定时间范围时第一次拉单往前看的小时数。
