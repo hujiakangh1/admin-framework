@@ -36,7 +36,7 @@ var documentFlows = []documentFlow{
 }
 
 func (f documentFlow) flow() hub.Flow {
-	return hub.Flow{Name: f.name, Title: f.title, Interval: pollInterval, Steps: []hub.Step{{Name: "create", Title: "生成单据", Run: f.create}}}
+	return hub.Flow{Name: f.name, Title: f.title, Interval: pollInterval, Poll: f.poll, Steps: []hub.Step{{Name: "create", Title: "生成单据", Run: f.create}}}
 }
 
 // documentForm is the Kingdee form of the purpose.

@@ -233,7 +233,14 @@ type flowFixture struct {
 
 // newFlowFixture saves the expense form A-1 and the payment form P-1, both
 // switched on from flowStart, and an approved request for each: I1 and I2.
-func newFlowFixture(t *testing.T) *flowFixture {
+//
+// Its flows do not poll, so that a test decides which tasks there are.
+func newFlowFixture(t *testing.T) *flowFixture { return newFixture(t, false) }
+
+// newPollFixture is newFlowFixture with flows that poll.
+func newPollFixture(t *testing.T) *flowFixture { return newFixture(t, true) }
+
+func newFixture(t *testing.T, polls bool) *flowFixture {
 	t.Helper()
 	t.Setenv("INTEGRATION_SECRET_KEY", "0123456789abcdef0123456789abcdef")
 	db, err := gorm.Open(sqlite.Open(filepath.Join(t.TempDir(), "approval.db")+"?_txlock=immediate&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"), &gorm.Config{Logger: logger.Default.LogMode(logger.Silent)})
@@ -245,7 +252,7 @@ func newFlowFixture(t *testing.T) *flowFixture {
 	})
 	require.NoError(t, db.AutoMigrate(
 		&integrationModel.HubFlow{}, &integrationModel.HubTask{}, &integrationModel.HubTaskLog{}, &integrationModel.HubDocLink{}, &integrationModel.HubSourceItem{}, &integrationModel.HubAPIUsage{},
-		&integrationModel.HubApprovalForm{}, &integrationModel.KingdeeLingxingConfig{}, &integrationModel.KingdeeLingxingMapping{},
+		&integrationModel.HubApprovalForm{}, &integrationModel.HubApprovalItem{}, &integrationModel.KingdeeLingxingConfig{}, &integrationModel.KingdeeLingxingMapping{},
 	))
 	f := &flowFixture{t: t, db: db, now: flowStart.AddDate(0, 0, 20), feishu: &fakeFeishu{fail: map[string]string{}}}
 	f.books = &fakeBooks{t: t, documents: map[string][]document{}, rows: map[string]string{
@@ -276,25 +283,20 @@ func newFlowFixture(t *testing.T) *flowFixture {
 	})
 	core, logs := observer.New(zapcore.InfoLevel)
 	f.logs = logs
-	f.flows = f.testFlows()
+	for _, d := range documentFlows {
+		d.now = func() time.Time { return f.now }
+		flow := d.flow()
+		if !polls {
+			flow.Poll = nil
+		}
+		f.flows = append(f.flows, flow)
+	}
 	f.runner = hub.NewRunner(db, f.flows, zap.New(core))
 	t.Cleanup(func() { f.runner.Stop(); f.runner.Wait() })
 	for _, flow := range f.flows {
 		f.enableFlow(flow.Name, true)
 	}
 	return f
-}
-
-// testFlows does not poll, so that a test decides which tasks there are.
-func (f *flowFixture) testFlows() []hub.Flow {
-	var flows []hub.Flow
-	for _, d := range documentFlows {
-		d.now = func() time.Time { return f.now }
-		flow := d.flow()
-		flow.Poll = nil
-		flows = append(flows, flow)
-	}
-	return flows
 }
 
 func (f *flowFixture) enableFlow(name string, enabled bool) {
