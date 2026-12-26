@@ -131,15 +131,26 @@ func (f Field) validate() error {
 	return nil
 }
 
+func cleanApprovalCode(code string) (string, error) {
+	code = strings.TrimSpace(code)
+	if !approvalCodePattern.MatchString(code) {
+		return "", invalidForm("审批定义代码只含字母、数字、横线和下划线，最多 64 个字符")
+	}
+	return code, nil
+}
+
 // SaveForm creates the form, or replaces the one with its ID.
 func SaveForm(db *gorm.DB, form Form, operatorID uint) (Form, error) {
-	form.ApprovalCode, form.Name = strings.TrimSpace(form.ApprovalCode), strings.TrimSpace(form.Name)
-	switch {
-	case form.Purpose != PurposeExpense && form.Purpose != PurposePayment:
+	form.Name = strings.TrimSpace(form.Name)
+	if form.Purpose != PurposeExpense && form.Purpose != PurposePayment {
 		return Form{}, invalidForm("请选择用途")
-	case !approvalCodePattern.MatchString(form.ApprovalCode):
-		return Form{}, invalidForm("审批定义代码只含字母、数字、横线和下划线，最多 64 个字符")
-	case utf8.RuneCountInString(form.Name) > maxNameLength:
+	}
+	approvalCode, err := cleanApprovalCode(form.ApprovalCode)
+	if err != nil {
+		return Form{}, err
+	}
+	form.ApprovalCode = approvalCode
+	if utf8.RuneCountInString(form.Name) > maxNameLength {
 		return Form{}, invalidForm("表单名称最多 %d 个字", maxNameLength)
 	}
 	if err := form.Config.Validate(); err != nil {
