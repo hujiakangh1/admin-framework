@@ -235,6 +235,18 @@ func TestUnreadableForm(t *testing.T) {
 	}
 }
 
+// Whether an approval still counts must not depend on its form.
+func TestStateWithoutAForm(t *testing.T) {
+	for _, change := range [][2]string{{`"status":"APPROVED"`, `"status":"DELETED"`}, {`"reverted":false`, `"reverted":true`}} {
+		fake := newFake(t)
+		fake.reply("GET approval/v4/instances/I1", strings.Replace(instanceReply(""), change[0], change[1], 1))
+		instance, err := fake.client().Instance(context.Background(), "I1")
+		require.NoError(t, err, change[1])
+		require.Equal(t, "I1", instance.Code)
+		require.Empty(t, instance.Widgets)
+	}
+}
+
 func TestDefinition(t *testing.T) {
 	reply := func(status, form string) string {
 		encoded, _ := json.Marshal(map[string]any{"code": 0, "data": map[string]any{"approval_name": "日常报销", "status": status, "form": form}})

@@ -130,7 +130,9 @@ func (c *HTTPClient) Instance(ctx context.Context, code string) (Instance, error
 		return Instance{}, err
 	}
 	widgets, ok := parseForm[Widget](data.Form)
-	if !ok || data.Code == "" {
+	// One that does not count any more has to be recognized even without a form.
+	needsForm := strings.EqualFold(data.Status, "APPROVED") && !data.Reverted
+	if data.Code == "" || (!ok && needsForm) {
 		return Instance{}, unexpectedResponse(operation)
 	}
 	return Instance{
