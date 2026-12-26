@@ -36,6 +36,7 @@ func bizModels() []interface{} {
 		integration.HubDocLink{},
 		integration.HubAPIUsage{},
 		integration.HubSourceItem{},
+		integration.HubApprovalForm{},
 		blog.Article{},
 		blog.CaseStudy{},
 		blog.SiteProfile{},
