@@ -11,7 +11,7 @@ import (
 // Approval is one approval request that was approved.
 type Approval struct {
 	InstanceCode, SerialNumber string
-	EndedAt                    time.Time // zero when Feishu gives no end time
+	StartedAt, EndedAt         time.Time // zero when Feishu gives none
 }
 
 // Instance is the content of one approval request.
@@ -21,7 +21,10 @@ type Instance struct {
 	Reverted                                       bool
 	ApplicantOpenID, DepartmentID                  string
 	EndedAt                                        time.Time // zero while it is not finished
-	Widgets                                        []Widget
+	// Reverting or changing an approved request makes a new instance, which has
+	// the code of the first one here.
+	RevertedCode, ModifiedCode string
+	Widgets                    []Widget
 }
 
 // Widget is one filled-in form field. Callers read Value by Type; the value of

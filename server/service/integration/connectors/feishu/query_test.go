@@ -77,7 +77,7 @@ func TestApprovedInstancesReadsEveryPage(t *testing.T) {
 	approvals, err := approvedOnDay(fake)
 	require.NoError(t, err)
 	ended := time.UnixMilli(1767225600123)
-	require.Equal(t, []Approval{{"I1", "S-I1", ended}, {"I2", "S-I2", ended}}, approvals)
+	require.Equal(t, []Approval{{InstanceCode: "I1", SerialNumber: "S-I1", EndedAt: ended}, {InstanceCode: "I2", SerialNumber: "S-I2", EndedAt: ended}}, approvals)
 	var tokens []string
 	for _, call := range fake.calls {
 		tokens = append(tokens, call.query.Get("page_token"))
@@ -309,4 +309,34 @@ func TestDepartmentName(t *testing.T) {
 	require.Equal(t, transport.ClassConnection, transport.ClassOf(err))
 	_, err = client.DepartmentName(context.Background(), "od-1")
 	require.EqualError(t, err, "invalid_response: feishu department returned an unexpected response")
+}
+
+func TestApprovedInstancesStartTime(t *testing.T) {
+	line := func(code, startTime string) string {
+		return fmt.Sprintf(`{"instance":{"code":%q,"status":"approved"%s}}`, code, startTime)
+	}
+	fake := newFake(t)
+	fake.reply(queryEndpoint, page("", line("I1", `,"start_time":"1766592000000"`), line("I2", ""), line("I3", `,"start_time":"0"`)))
+	approvals, err := approvedOnDay(fake)
+	require.NoError(t, err)
+	require.Len(t, approvals, 3)
+	require.True(t, approvals[0].StartedAt.Equal(time.UnixMilli(1766592000000)))
+	require.True(t, approvals[1].StartedAt.IsZero())
+	require.True(t, approvals[2].StartedAt.IsZero())
+}
+
+// Reverting or changing an approved request makes a new instance that names the
+// first one.
+func TestInstanceOfARevertAndAChange(t *testing.T) {
+	for name, test := range map[string]struct{ field, reverted, modified string }{
+		"plain":  {"", "", ""},
+		"revert": {`"reverted_instance_code":"I0",`, "I0", ""},
+		"change": {`"modified_instance_code":"I0",`, "", "I0"},
+	} {
+		fake := newFake(t)
+		fake.reply("GET approval/v4/instances/I1", strings.Replace(instanceReply("[]"), `"data":{`, `"data":{`+test.field, 1))
+		instance, err := fake.client().Instance(context.Background(), "I1")
+		require.NoError(t, err, name)
+		require.Equal(t, []string{test.reverted, test.modified}, []string{instance.RevertedCode, instance.ModifiedCode}, name)
+	}
 }
