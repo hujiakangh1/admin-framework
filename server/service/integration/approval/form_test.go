@@ -1,10 +1,13 @@
 package approval
 
 import (
+	"context"
 	"strings"
 	"testing"
+	"time"
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/feishu"
 	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -222,6 +225,144 @@ func TestSaveForm(t *testing.T) {
 	list, err = ListForms(db)
 	require.NoError(t, err)
 	require.Equal(t, []string{"A-1", "A-0"}, []string{list[0].ApprovalCode, list[1].ApprovalCode})
+}
+
+// unset takes the source away from a header field.
+func (c Config) unset(t *testing.T, key string) {
+	t.Helper()
+	field := &c.Fields[c.index(t, key, false)]
+	field.Source, field.Value = SourceNone, ""
+}
+
+// ready fills in everything that the expense preset requires.
+func ready(t *testing.T) Config {
+	t.Helper()
+	config := expense(t)
+	require.Empty(t, config.Missing())
+	return config
+}
+
+func saveReady(t *testing.T, db *gorm.DB, code string) Form {
+	t.Helper()
+	form := Form{Config: ready(t)}
+	form.Purpose, form.ApprovalCode, form.Name = PurposeExpense, code, "日常报销"
+	saved, err := SaveForm(db, form, 7)
+	require.NoError(t, err)
+	return saved
+}
+
+func TestSetEnabled(t *testing.T) {
+	db := testDB(t)
+	form := saveReady(t, db, "A-1")
+	require.False(t, form.Enabled)
+	require.Nil(t, form.StartAt)
+	now := time.Date(2026, 12, 26, 9, 30, 0, 123456789, time.FixedZone("", 8*3600))
+	later, earlier := now.AddDate(0, 0, 3), now.AddDate(0, 0, -3)
+
+	for i, step := range []struct {
+		enabled bool
+		startAt *time.Time
+		want    time.Time
+	}{
+		{true, nil, now},      // the first time: from now on
+		{true, &later, later}, // may lie ahead
+		{false, &now, later},  // switching off keeps it
+		{true, nil, later},    // and so does switching on again
+		{false, nil, later},   //
+		{true, &earlier, earlier},
+	} {
+		saved, err := SetEnabled(db, EnableRequest{ID: form.ID, Enabled: step.enabled, StartAt: step.startAt}, 9, now)
+		require.NoError(t, err, i)
+		require.Equal(t, form.Config, saved.Config, i)
+		list, err := ListForms(db)
+		require.NoError(t, err)
+		for _, row := range []Form{saved, list[0]} {
+			require.Equal(t, step.enabled, row.Enabled, i)
+			require.True(t, row.StartAt.Equal(step.want.Truncate(time.Millisecond)), "%d: %s", i, row.StartAt)
+			require.EqualValues(t, 9, row.UpdatedBy, i)
+		}
+	}
+	_, err := SetEnabled(db, EnableRequest{ID: 99, Enabled: true}, 9, now)
+	require.ErrorIs(t, err, gorm.ErrRecordNotFound)
+}
+
+func TestSetEnabledNeedsEveryRequiredField(t *testing.T) {
+	db := testDB(t)
+	form := saveReady(t, db, "A-1")
+	form.Config.Fields[form.Config.index(t, "FOrgID.FNumber", false)].Value = " "
+	form.Config.set(t, "FExpID.FNumber", SourceNone, "")
+	form, err := SaveForm(db, form, 7)
+	require.NoError(t, err)
+	_, err = SetEnabled(db, EnableRequest{ID: form.ID, Enabled: true}, 9, time.Now())
+	require.ErrorIs(t, err, ErrInvalidForm)
+	require.ErrorContains(t, err, "必填字段还没有配置：申请组织、费用项目")
+	list, err := ListForms(db)
+	require.NoError(t, err)
+	require.False(t, list[0].Enabled)
+	require.Nil(t, list[0].StartAt)
+	_, err = SetEnabled(db, EnableRequest{ID: form.ID}, 9, time.Now())
+	require.NoError(t, err, "an unfinished form can be switched off")
+}
+
+func TestSaveFormKeepsTheSwitch(t *testing.T) {
+	db := testDB(t)
+	form := saveReady(t, db, "A-1")
+	start := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
+	_, err := SetEnabled(db, EnableRequest{ID: form.ID, Enabled: true, StartAt: &start}, 9, start)
+	require.NoError(t, err)
+
+	// form still says that it is off.
+	form.Name = "新名称"
+	saved, err := SaveForm(db, form, 7)
+	require.NoError(t, err)
+	require.True(t, saved.Enabled)
+	require.True(t, saved.StartAt.Equal(start))
+	other := form
+	other.ID, other.ApprovalCode, other.Enabled, other.StartAt = 0, "A-2", true, &start
+	other, err = SaveForm(db, other, 7)
+	require.NoError(t, err)
+	require.False(t, other.Enabled)
+	require.Nil(t, other.StartAt)
+
+	refused := func(want string, change func(*Form)) {
+		t.Helper()
+		bad := form
+		bad.Config = ready(t)
+		change(&bad)
+		_, err := SaveForm(db, bad, 7)
+		require.ErrorIs(t, err, ErrInvalidForm)
+		require.ErrorContains(t, err, want)
+	}
+	unfinished := func(f *Form) { f.Config.unset(t, "FCausa") }
+	refused("必填字段还没有配置：事由", unfinished)
+	_, err = SetEnabled(db, EnableRequest{ID: form.ID}, 9, start)
+	require.NoError(t, err)
+	refused("启用过的表单不能改用途，请新建一张", func(f *Form) { f.Purpose = PurposePayment })
+	refused("启用过的表单不能改审批定义代码，请新建一张", func(f *Form) { f.ApprovalCode = "A-3" })
+	form.Config = ready(t)
+	unfinished(&form)
+	_, err = SaveForm(db, form, 7)
+	require.NoError(t, err, "a form that is off may be unfinished")
+	list, err := ListForms(db)
+	require.NoError(t, err)
+	require.Len(t, list, 2)
+}
+
+// The page may only switch on what the conversion would accept.
+func TestMissingMatchesConvert(t *testing.T) {
+	for _, purpose := range []string{PurposeExpense, PurposePayment} {
+		_, config := preset(t, purpose)
+		result, err := Convert(context.Background(), config, feishu.Instance{}, newBase())
+		require.NoError(t, err)
+		var reported []string
+		for _, problem := range result.Problems {
+			if problem.Code == CodeNotConfigured {
+				reported = append(reported, strings.TrimSuffix(strings.TrimPrefix(problem.Message, "“"), "”必填，还没有配置"))
+			}
+		}
+		require.NotEmpty(t, reported)
+		require.Equal(t, reported, config.Missing(), purpose)
+	}
 }
 
 func TestNoApprovalForms(t *testing.T) {

@@ -112,7 +112,7 @@ func (c *converter) configuredFields() (header, entry []Field) {
 	for _, field := range c.config.Fields {
 		field.Value = strings.TrimSpace(field.Value)
 		switch {
-		case field.Source == SourceNone || field.Source != SourceDepartment && field.Value == "":
+		case !field.configured():
 			if field.Required {
 				c.report(CodeNotConfigured, "“%s”必填，还没有配置", field.Title)
 			}

@@ -163,6 +163,8 @@ func RunTrial(ctx context.Context, db *gorm.DB, req TrialRequest) (Trial, error)
 		return Trial{}, &ReadError{message: "这张审批不属于所选表单"}
 	case !strings.EqualFold(instance.Status, approved) || instance.Reverted:
 		return Trial{}, &ReadError{message: "只能用已通过的审批试算"}
+	case instance.RevertedCode != "" || instance.ModifiedCode != "":
+		return Trial{}, &ReadError{message: "这张审批是撤销申请，或修改了另一张审批，不会自动生成单据，请换一张"}
 	}
 	result, err := Convert(ctx, req.Config, instance, NewBaseData(db, directory, target))
 	if err != nil {

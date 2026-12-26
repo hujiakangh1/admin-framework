@@ -9,6 +9,7 @@ import (
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
 	integration "github.com/flipped-aurora/gin-vue-admin/server/service/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -203,18 +204,25 @@ func (r *Runner) runTask(queue *Queue, c *claim) error {
 			return err
 		}
 		if !run {
-			return r.release(queue, c, 0)
+			return r.release(queue, c, 0, time.Time{})
 		}
 		if err := queue.renew(c); err != nil {
 			return err
 		}
 		step := c.flow.Steps[i]
 		started := time.Now()
+		exec.note = ""
 		err = r.guard(c.flow.Name, r.limits.step, func(ctx context.Context) error { return step.Run(ctx, exec) })
 		took := time.Since(started)
 		if err != nil {
 			if r.ctx.Err() != nil {
-				return r.release(queue, c, took)
+				// The other system may still be saving. Looking right after the
+				// restart could find nothing, and save a second document.
+				var next time.Time
+				if transport.ClassOf(err) == transport.ClassUnknown {
+					next = integration.NextRetryAt(r.now(), 1)
+				}
+				return r.release(queue, c, took, next)
 			}
 			f := classify(err, stepErrorMessage)
 			if f.hidden {
@@ -222,7 +230,7 @@ func (r *Runner) runTask(queue *Queue, c *claim) error {
 			}
 			return r.fail(queue, c, f, took)
 		}
-		done := logEntry{step: step.Name, result: integrationModel.HubResultSuccess, took: took}
+		done := logEntry{step: step.Name, result: integrationModel.HubResultSuccess, message: exec.note, took: took}
 		if i == len(c.flow.Steps)-1 {
 			return queue.finish(c, outcome{status: integrationModel.HubStatusSuccess, step: step.Name}, done)
 		}
@@ -247,11 +255,11 @@ func (r *Runner) guard(flow string, limit time.Duration, run func(context.Contex
 }
 
 // release gives back an interrupted task; it continues with the same step and
-// the interruption does not count as a failure.
-func (r *Runner) release(queue *Queue, c *claim, took time.Duration) error {
+// the interruption does not count as a failure. A zero next leaves it due.
+func (r *Runner) release(queue *Queue, c *claim, took time.Duration, next time.Time) error {
 	return queue.finish(c, outcome{
 		status: integrationModel.HubStatusPending, step: c.task.Step, attempts: c.task.Attempts,
-		code: c.task.LastErrorCode, message: c.task.LastErrorMessage,
+		nextRunAt: next, code: c.task.LastErrorCode, message: c.task.LastErrorMessage,
 	}, logEntry{step: c.task.Step, result: integrationModel.HubResultReleased, took: took})
 }
 

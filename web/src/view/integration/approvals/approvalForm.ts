@@ -8,6 +8,7 @@ import type {
   SaveApprovalForm,
   Widget
 } from '@/types/integrationApproval'
+import type { StatusTag } from '../labels'
 
 export type ApprovalFormDraft = SaveApprovalForm
 
@@ -234,6 +235,11 @@ export const missingFields = (config: ApprovalConfig): string[] =>
         required && source !== 'applicant_department' && !value.trim()
     )
     .map(({ title }) => title)
+
+export const formStatus = ({ enabled, startAt }: ApprovalForm): StatusTag => {
+  if (enabled) return { label: '已启用', type: 'success' }
+  return { label: startAt ? '已停用' : '未启用过', type: 'info' }
+}
 
 export const changeDetail = (
   config: ApprovalConfig,

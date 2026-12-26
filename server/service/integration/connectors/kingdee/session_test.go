@@ -271,3 +271,15 @@ func TestBeisenIDFieldIsRequired(t *testing.T) {
 	_, err = f.client(`{"beisenIdField":"x"}`).BeisenIDField()
 	require.Equal(t, transport.ClassConnection, transport.ClassOf(err))
 }
+
+func TestApprovalNoFieldIsRequired(t *testing.T) {
+	f := newFakeKingdee(t)
+	field, err := f.client(`{"approvalNoField":"F_ABC_FeishuNo"}`).ApprovalNoField()
+	require.NoError(t, err)
+	require.Equal(t, "F_ABC_FeishuNo", field)
+	_, err = f.client(`{"beisenIdField":"F_ABC"}`).ApprovalNoField()
+	require.EqualError(t, err, "configuration_error: 金蝶连接没有填写“飞书审批编号字段”")
+	require.Equal(t, transport.ClassConnection, transport.ClassOf(err))
+	_, err = f.client(`{"approvalNoField":"x"}`).ApprovalNoField()
+	require.Equal(t, transport.ClassConnection, transport.ClassOf(err))
+}

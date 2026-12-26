@@ -33,6 +33,8 @@ export interface ConnectionForm {
   useOrgNumber: string
   // Custom Kingdee field that holds the Beisen ID on every form.
   beisenIdField: string
+  // Custom Kingdee field that holds the Feishu approval number.
+  approvalNoField: string
   // Kingdee calls per day to warn about.
   dailyCallLimit?: number
   // Lingxing first-pull window when no cursor exists.
@@ -76,6 +78,7 @@ export const emptyForm = (systemType: SystemType): ConnectionForm => ({
   taxRate: undefined,
   useOrgNumber: '',
   beisenIdField: '',
+  approvalNoField: '',
   dailyCallLimit: undefined,
   initialLookbackHours: undefined,
   rootOrgId: '',
@@ -96,6 +99,7 @@ type StoredOptions = Pick<
   | 'taxRate'
   | 'useOrgNumber'
   | 'beisenIdField'
+  | 'approvalNoField'
   | 'dailyCallLimit'
   | 'initialLookbackHours'
   | 'rootOrgId'
@@ -125,6 +129,7 @@ function parseOptions(raw: string): StoredOptions {
     taxRate: num(parsed.taxRate),
     useOrgNumber: text(parsed.useOrgNumber),
     beisenIdField: text(parsed.beisenIdField),
+    approvalNoField: text(parsed.approvalNoField),
     dailyCallLimit: num(parsed.dailyCallLimit),
     initialLookbackHours: num(parsed.initialLookbackHours),
     rootOrgId: String(num(parsed.rootOrgId) ?? ''),
@@ -195,6 +200,10 @@ function validateOptions(form: ConnectionForm): string | null {
     if (idField && !fieldKeyPattern.test(idField)) {
       return '北森 ID 字段标识须以 F 开头，只含字母、数字、下划线'
     }
+    const approvalField = form.approvalNoField.trim()
+    if (approvalField && !fieldKeyPattern.test(approvalField)) {
+      return '飞书审批编号字段标识须以 F 开头，只含字母、数字、下划线'
+    }
     if (form.taxRate != null && (form.taxRate < 0 || form.taxRate > 100)) {
       return '税率须在 0 到 100 之间'
     }
@@ -252,7 +261,8 @@ export function toPayload(form: ConnectionForm): SaveConfigPayload {
       salesOrderBillType: form.salesOrderBillType,
       salerNumber: form.salerNumber,
       saleDeptNumber: form.saleDeptNumber,
-      beisenIdField: form.beisenIdField
+      beisenIdField: form.beisenIdField,
+      approvalNoField: form.approvalNoField
     }
     for (const [key, value] of Object.entries(texts)) {
       if (value.trim()) options[key] = value.trim()

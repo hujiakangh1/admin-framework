@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -48,6 +49,8 @@ func TestCrashChild(t *testing.T) {
 // rememberingKingdee keeps saved documents, by number. It reports each save
 // and answers it only after proceed is closed.
 type rememberingKingdee struct {
+	// late: the first save counts only once it is answered, the others at once.
+	late    bool
 	mu      sync.Mutex
 	numbers []string
 	saves   int
@@ -72,7 +75,15 @@ func (k *rememberingKingdee) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.Contains(r.URL.Path, "Save"):
 		encoded, _ := json.Marshal(body)
 		k.mu.Lock()
-		k.saves++
+		if k.saves++; k.late && k.saves == 1 {
+			k.mu.Unlock()
+			k.saved <- struct{}{}
+			<-k.proceed
+			k.mu.Lock()
+			k.numbers = append(k.numbers, "E1")
+			k.mu.Unlock()
+			return
+		}
 		if strings.Contains(string(encoded), "E1") {
 			k.numbers = append(k.numbers, "E1")
 		}
@@ -143,4 +154,48 @@ func TestKilledProcessCreatesOneDocument(t *testing.T) {
 	require.NoError(t, db.Find(&links).Error)
 	require.Len(t, links, 1)
 	require.Equal(t, []any{task.ID, "1", "SO1"}, []any{links[0].TaskID, links[0].TargetID, links[0].TargetNo})
+}
+
+// The service is stopped while Kingdee is still saving, and is back before
+// Kingdee is done. Looking too early would find nothing and save again.
+func TestStopDuringASaveCreatesOneDocument(t *testing.T) {
+	flow := crashFlow()
+	f := newRunnerFixture(t, flow)
+	fake := &rememberingKingdee{late: true, saved: make(chan struct{}, 10), proceed: make(chan struct{})}
+	server := httptest.NewServer(fake)
+	defer server.Close()
+	proceed := sync.OnceFunc(func() { close(fake.proceed) })
+	defer proceed()
+	secret, err := testCodec(t, testKey).Encrypt("secret-value")
+	require.NoError(t, err)
+	require.NoError(t, f.db.Create(&integrationModel.KingdeeLingxingConfig{Name: "k", SystemType: integrationModel.SystemTypeKingdee, BaseURL: server.URL, AccountID: "acct", AppKey: "app", AppSecretEncrypted: secret, UsernameEncrypted: secret, IsActive: true, IsDefault: true}).Error)
+	f.enqueue(flow, "E1", 1, "a")
+	stopped := make(chan struct{})
+	go func() { defer close(stopped); f.runner.runTasks(flow) }()
+	select {
+	case <-fake.saved:
+	case <-time.After(30 * time.Second):
+		t.Fatal("nothing was saved")
+	}
+	f.runner.Stop()
+	<-stopped
+	task := loadTask(t, f.db, "E1")
+	require.Equal(t, []any{integrationModel.HubStatusPending, 0}, []any{task.Status, task.Attempts})
+
+	run := func(ahead time.Duration) {
+		runner := NewRunner(f.db, []Flow{flow}, zap.NewNop())
+		runner.now = func() time.Time { return f.clock.Now().Add(ahead) }
+		runner.runTasks(flow)
+	}
+	run(time.Minute)
+	proceed()
+	saved := func() []string {
+		fake.mu.Lock()
+		defer fake.mu.Unlock()
+		return slices.Clone(fake.numbers)
+	}
+	require.Eventually(t, func() bool { return len(saved()) > 0 }, 10*time.Second, 10*time.Millisecond)
+	run(5 * time.Minute)
+	require.Equal(t, integrationModel.HubStatusSuccess, loadTask(t, f.db, "E1").Status)
+	require.Equal(t, []string{"E1"}, saved())
 }

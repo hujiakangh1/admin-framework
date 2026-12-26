@@ -7,11 +7,13 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 // ErrInvalidForm marks a form that cannot be saved. Its text is for the person
@@ -53,6 +55,29 @@ type Field struct {
 func (f Field) name() (field, property string) {
 	field, property, _ = strings.Cut(f.Key, ".")
 	return field, property
+}
+
+// configured tells whether the field has a source to read.
+func (f Field) configured() bool {
+	return f.Source == SourceDepartment || f.Source != SourceNone && strings.TrimSpace(f.Value) != ""
+}
+
+// Missing lists the titles of the required fields that have no source.
+func (c Config) Missing() []string {
+	var titles []string
+	for _, field := range c.Fields {
+		if field.Required && !field.configured() && !slices.Contains(titles, field.Title) {
+			titles = append(titles, field.Title)
+		}
+	}
+	return titles
+}
+
+func (c Config) requireComplete() error {
+	if titles := c.Missing(); len(titles) > 0 {
+		return invalidForm("必填字段还没有配置：%s", strings.Join(titles, "、"))
+	}
+	return nil
 }
 
 // Form is a saved approval form.
@@ -139,7 +164,8 @@ func cleanApprovalCode(code string) (string, error) {
 	return code, nil
 }
 
-// SaveForm creates the form, or replaces the one with its ID.
+// SaveForm creates the form, or replaces the one with its ID. It does not
+// change whether the form is on, or from when; SetEnabled does.
 func SaveForm(db *gorm.DB, form Form, operatorID uint) (Form, error) {
 	form.Name = strings.TrimSpace(form.Name)
 	if form.Purpose != PurposeExpense && form.Purpose != PurposePayment {
@@ -163,7 +189,20 @@ func SaveForm(db *gorm.DB, form Form, operatorID uint) (Form, error) {
 	err = db.Transaction(func(tx *gorm.DB) error {
 		row := integrationModel.HubApprovalForm{}
 		if form.ID != 0 {
-			if err := tx.First(&row, form.ID).Error; err != nil {
+			if err := lockForm(tx, form.ID, &row); err != nil {
+				return err
+			}
+		}
+		if row.StartAt != nil { // its approvals may have documents already
+			switch {
+			case row.Purpose != form.Purpose:
+				return invalidForm("启用过的表单不能改用途，请新建一张")
+			case row.ApprovalCode != form.ApprovalCode:
+				return invalidForm("启用过的表单不能改审批定义代码，请新建一张")
+			}
+		}
+		if row.Enabled {
+			if err := form.Config.requireComplete(); err != nil {
 				return err
 			}
 		}
@@ -185,6 +224,72 @@ func SaveForm(db *gorm.DB, form Form, operatorID uint) (Form, error) {
 	return form, nil
 }
 
+func lockForm(tx *gorm.DB, id uint, row *integrationModel.HubApprovalForm) error {
+	return tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(row, id).Error
+}
+
+// EnableRequest switches a form on or off.
+type EnableRequest struct {
+	ID      uint `json:"id"`
+	Enabled bool `json:"enabled"`
+	// StartAt only counts when Enabled is set. Without it a form keeps the time
+	// it had, and one that was never on starts now.
+	StartAt *time.Time `json:"startAt"`
+}
+
+// SetEnabled switches a form on or off. Only approvals that end at or after
+// its start time become documents.
+func SetEnabled(db *gorm.DB, req EnableRequest, operatorID uint, now time.Time) (Form, error) {
+	var form Form
+	err := db.Transaction(func(tx *gorm.DB) error {
+		var row integrationModel.HubApprovalForm
+		if err := lockForm(tx, req.ID, &row); err != nil {
+			return err
+		}
+		var err error
+		if form, err = readForm(row); err != nil {
+			return err
+		}
+		if req.Enabled {
+			if err := form.Config.requireComplete(); err != nil {
+				return err
+			}
+			switch {
+			case req.StartAt != nil:
+				form.StartAt = req.StartAt
+			case form.StartAt == nil:
+				form.StartAt = &now
+			}
+			startAt := form.StartAt.Truncate(time.Millisecond) // as stored
+			form.StartAt = &startAt
+		}
+		form.Enabled, form.UpdatedBy = req.Enabled, operatorID
+		return tx.Save(&form.HubApprovalForm).Error
+	})
+	if err != nil {
+		return Form{}, err
+	}
+	return form, nil
+}
+
+func readForm(row integrationModel.HubApprovalForm) (Form, error) {
+	form := Form{HubApprovalForm: row}
+	if err := json.Unmarshal([]byte(row.Config), &form.Config); err != nil {
+		return Form{}, fmt.Errorf("approval form %d has an unreadable configuration: %w", row.ID, err)
+	}
+	return form, nil
+}
+
+// findForm returns nil when there is no form for the approval code.
+func findForm(db *gorm.DB, approvalCode string) (*Form, error) {
+	var rows []integrationModel.HubApprovalForm
+	if err := db.Where("approval_code = ?", approvalCode).Limit(1).Find(&rows).Error; err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	form, err := readForm(rows[0])
+	return &form, err
+}
+
 // ListForms returns every form, the oldest first.
 func ListForms(db *gorm.DB) ([]Form, error) {
 	var rows []integrationModel.HubApprovalForm
@@ -193,9 +298,9 @@ func ListForms(db *gorm.DB) ([]Form, error) {
 	}
 	forms := make([]Form, 0, len(rows))
 	for _, row := range rows {
-		form := Form{HubApprovalForm: row}
-		if err := json.Unmarshal([]byte(row.Config), &form.Config); err != nil {
-			return nil, fmt.Errorf("approval form %d has an unreadable configuration: %w", row.ID, err)
+		form, err := readForm(row)
+		if err != nil {
+			return nil, err
 		}
 		forms = append(forms, form)
 	}

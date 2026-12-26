@@ -47,7 +47,21 @@ const errors: Record<string, string> = {
   target_missing: '金蝶资料不存在',
   target_in_use: '金蝶资料已被使用',
   organization_changed: '所属组织变化',
-  audit_lost: '金蝶未恢复审核'
+  audit_lost: '金蝶未恢复审核',
+  not_configured: '必填字段未配置',
+  field_changed: '飞书栏位有变化',
+  value_missing: '必填内容为空',
+  value_invalid: '内容无法识别',
+  currency: '不是人民币',
+  total_mismatch: '合计不一致',
+  amount_repeated: '金额来源不正确',
+  employee_missing: '缺少员工工号',
+  department_missing: '金蝶部门不确定',
+  form_missing: '审批表单未配置',
+  approval_reverted: '审批已撤销',
+  approval_modified: '审批被修改过',
+  end_time_missing: '没有通过时间',
+  before_start: '早于起始时间'
 }
 
 export const hubStatusTag = (code: string): StatusTag =>
@@ -93,6 +107,14 @@ export function heldItemsText({ pendingItems, pendingRemovals }: HubFlow) {
 
 export const approvalText = (flow: HubFlow) =>
   `“${flow.title}”有 ${flow.pendingRemovals} 个停用或缺失。确认后会在金蝶停用北森已停用的资料；北森查不到的不会停用，会转人工处理。`
+
+// Approvals passed while the flow was off are caught up on, but only those
+// from the start time of their form.
+export const enableQuestion = (flow: string) =>
+  '开启后系统会自动处理任务，可能在金蝶新增或修改单据。请确认已完成联调和映射配置。' +
+  (flow.startsWith('feishu_')
+    ? '关闭期间通过的审批也会补上：财务已经手工录过的，请先在“审批表单”里把起始时间改到它们之后，否则会重复。'
+    : '')
 
 type StepStatus = 'success' | 'process' | 'error' | 'wait'
 

@@ -52,6 +52,9 @@ export interface ApprovalForm {
   purpose: ApprovalPurpose
   approvalCode: string
   name: string
+  enabled: boolean
+  // Null until the form is switched on for the first time.
+  startAt: string | null
   updatedBy: number
   config: Omit<ApprovalConfig, 'widgetNames'> & {
     widgetNames: Record<string, string> | null
@@ -63,6 +66,12 @@ export interface ApprovalForms {
   documents: ApprovalDocument[]
   // Feishu field types that each kind can read.
   widgetTypes: Record<string, string[]>
+}
+
+export interface EnableApprovalForm {
+  id: number
+  enabled: boolean
+  startAt?: string
 }
 
 export interface SaveApprovalForm {

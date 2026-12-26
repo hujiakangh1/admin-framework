@@ -292,3 +292,37 @@ describe('Beisen ID field', () => {
     expect(toPayload(lingxing).extraConfigJson).toBe('{}')
   })
 })
+
+describe('Feishu approval number field', () => {
+  const field = 'F_ABC_FeishuNo'
+
+  it('survives editing a Kingdee connection', () => {
+    const form = formFromConfig({
+      ...saved,
+      extraConfigJson: `{"authMode":"app","approvalNoField":"${field}"}`
+    })
+    expect(form.approvalNoField).toBe(field)
+    expect(JSON.parse(toPayload(form).extraConfigJson)).toEqual({
+      authMode: 'app',
+      approvalNoField: field
+    })
+  })
+
+  it('is checked and only sent for Kingdee', () => {
+    const form = emptyForm('kingdee')
+    form.name = '金蝶'
+    form.baseUrl = 'https://erp.example.com/K3Cloud'
+    form.approvalNoField = 'x'
+    expect(validateForm(form)).toBe(
+      '飞书审批编号字段标识须以 F 开头，只含字母、数字、下划线'
+    )
+    form.approvalNoField = ` ${field} `
+    expect(validateForm(form)).toBeNull()
+    expect(JSON.parse(toPayload(form).extraConfigJson).approvalNoField).toBe(
+      field
+    )
+    const feishu = emptyForm('feishu')
+    feishu.approvalNoField = field
+    expect(toPayload(feishu).extraConfigJson).toBe('{}')
+  })
+})

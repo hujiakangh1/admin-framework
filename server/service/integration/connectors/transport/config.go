@@ -31,6 +31,7 @@ type AuthOptions struct {
 	InitialLookbackHours int      `json:"initialLookbackHours,omitempty"`
 	DailyCallLimit       int      `json:"dailyCallLimit,omitempty"`
 	BeisenIDField        string   `json:"beisenIdField,omitempty"`
+	ApprovalNoField      string   `json:"approvalNoField,omitempty"`
 	RootOrgID            int64    `json:"rootOrgId,omitempty"`
 	EmployTypes          []int    `json:"employTypes,omitempty"`
 }
@@ -54,7 +55,7 @@ func (o AuthOptions) EffectiveTaxRate() float64 {
 }
 
 var optionFields = map[string]map[string]bool{
-	"kingdee":  {"authMode": true, "lcid": true, "externalOrderNoField": true, "salesOrderBillType": true, "salerNumber": true, "saleDeptNumber": true, "taxRate": true, "useOrgNumber": true, "dailyCallLimit": true, "beisenIdField": true},
+	"kingdee":  {"authMode": true, "lcid": true, "externalOrderNoField": true, "salesOrderBillType": true, "salerNumber": true, "saleDeptNumber": true, "taxRate": true, "useOrgNumber": true, "dailyCallLimit": true, "beisenIdField": true, "approvalNoField": true},
 	"lingxing": {"initialLookbackHours": true},
 	"beisen":   {"rootOrgId": true, "employTypes": true},
 }
@@ -117,6 +118,9 @@ func ParseOptions(systemType, raw string) (AuthOptions, error) {
 	}
 	if options.BeisenIDField != "" && !ValidFieldKey(options.BeisenIDField) {
 		return options, errors.New("beisenIdField must start with F and contain only letters, digits and underscores")
+	}
+	if options.ApprovalNoField != "" && !ValidFieldKey(options.ApprovalNoField) {
+		return options, errors.New("approvalNoField must start with F and contain only letters, digits and underscores")
 	}
 	if options.TaxRate != nil && (*options.TaxRate < 0 || *options.TaxRate > 100) {
 		return options, errors.New("taxRate must be between 0 and 100")

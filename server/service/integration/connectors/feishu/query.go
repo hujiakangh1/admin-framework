@@ -69,10 +69,11 @@ func (c *HTTPClient) approvedWithin(ctx context.Context, approvalCode string, fr
 		var page struct {
 			List []struct {
 				Instance struct {
-					Code     string `json:"code"`
-					SerialID string `json:"serial_id"`
-					Status   string `json:"status"`
-					EndTime  millis `json:"end_time"`
+					Code      string `json:"code"`
+					SerialID  string `json:"serial_id"`
+					Status    string `json:"status"`
+					StartTime millis `json:"start_time"`
+					EndTime   millis `json:"end_time"`
 				} `json:"instance"`
 			} `json:"instance_list"`
 			HasMore   bool   `json:"has_more"`
@@ -90,7 +91,10 @@ func (c *HTTPClient) approvedWithin(ctx context.Context, approvalCode string, fr
 			// The query may lag behind a change of the status.
 			if strings.EqualFold(instance.Status, approvedStatus) && !seen[instance.Code] {
 				seen[instance.Code], idle = true, 0
-				approvals = append(approvals, Approval{InstanceCode: instance.Code, SerialNumber: instance.SerialID, EndedAt: time.Time(instance.EndTime)})
+				approvals = append(approvals, Approval{
+					InstanceCode: instance.Code, SerialNumber: instance.SerialID,
+					StartedAt: time.Time(instance.StartTime), EndedAt: time.Time(instance.EndTime),
+				})
 			}
 		}
 		if !page.HasMore {
@@ -118,19 +122,23 @@ func (c *HTTPClient) Instance(ctx context.Context, code string) (Instance, error
 		OpenID       string `json:"open_id"`
 		DepartmentID string `json:"department_id"`
 		EndTime      millis `json:"end_time"`
+		RevertedCode string `json:"reverted_instance_code"`
+		ModifiedCode string `json:"modified_instance_code"`
 		Form         string `json:"form"`
 	}
 	if err := c.read(ctx, "approval/v4/instances/", code, operation, url.Values{"user_id_type": {"open_id"}}, &data); err != nil {
 		return Instance{}, err
 	}
 	widgets, ok := parseForm[Widget](data.Form)
-	if !ok || data.Code == "" {
+	// One that does not count any more has to be recognized even without a form.
+	needsForm := strings.EqualFold(data.Status, "APPROVED") && !data.Reverted
+	if data.Code == "" || (!ok && needsForm) {
 		return Instance{}, unexpectedResponse(operation)
 	}
 	return Instance{
 		Code: data.Code, ApprovalCode: data.ApprovalCode, ApprovalName: data.ApprovalName, SerialNumber: data.SerialNumber,
 		Status: data.Status, Reverted: data.Reverted, ApplicantOpenID: data.OpenID, DepartmentID: data.DepartmentID,
-		EndedAt: time.Time(data.EndTime), Widgets: widgets,
+		EndedAt: time.Time(data.EndTime), RevertedCode: data.RevertedCode, ModifiedCode: data.ModifiedCode, Widgets: widgets,
 	}, nil
 }
 
