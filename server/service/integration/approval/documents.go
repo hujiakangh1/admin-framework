@@ -1,5 +1,6 @@
-// Package approval turns approved Feishu requests into Kingdee documents. It
-// only reads: saving a document is left to the flows.
+// Package approval turns approved Feishu requests into Kingdee documents. Its
+// flows save new documents; nothing here submits, changes or deletes one, and a
+// trial only reads.
 package approval
 
 import integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"

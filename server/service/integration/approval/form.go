@@ -280,6 +280,16 @@ func readForm(row integrationModel.HubApprovalForm) (Form, error) {
 	return form, nil
 }
 
+// findForm returns nil when there is no form for the approval code.
+func findForm(db *gorm.DB, approvalCode string) (*Form, error) {
+	var rows []integrationModel.HubApprovalForm
+	if err := db.Where("approval_code = ?", approvalCode).Limit(1).Find(&rows).Error; err != nil || len(rows) == 0 {
+		return nil, err
+	}
+	form, err := readForm(rows[0])
+	return &form, err
+}
+
 // ListForms returns every form, the oldest first.
 func ListForms(db *gorm.DB) ([]Form, error) {
 	var rows []integrationModel.HubApprovalForm
