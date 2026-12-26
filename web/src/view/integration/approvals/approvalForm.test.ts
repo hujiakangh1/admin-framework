@@ -196,7 +196,7 @@ describe('widget options', () => {
     const account = { id: 'w7', name: '收款账户', type: 'account' }
     const list = [...widgets, { ...account, required: true }]
     const item = field({ value: '' })
-    expect(widgetOptions(item, config(), list, types).at(-1)).toEqual({
+    expect(widgetOptions(item, config(), list, types)[2]).toEqual({
       id: 'w7',
       name: '收款账户（暂不支持，只能试算）',
       column: false
