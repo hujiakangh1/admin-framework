@@ -4715,6 +4715,264 @@ const docTemplate = `{
                 }
             }
         },
+        "/integration/approval/definition": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "使用默认飞书连接，返回表单现在的名称、是否启用和栏位；明细表的列在 children 中。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "IntegrationApproval"
+                ],
+                "summary": "读取飞书审批表单的栏位",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "审批定义代码",
+                        "name": "approvalCode",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "飞书审批表单",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/feishu.Definition"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/approval/form": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "没有 ID 时新增，有 ID 时整体替换。必填字段没有配置也能保存。现在保存后还不会自动生成单据。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "IntegrationApproval"
+                ],
+                "summary": "保存审批表单",
+                "parameters": [
+                    {
+                        "description": "审批表单",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/approval.Form"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "已保存的审批表单",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/approval.Form"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/approval/formList": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "返回全部审批表单、每种用途的金蝶字段预设，以及每种字段类型能用的飞书栏位类型。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "IntegrationApproval"
+                ],
+                "summary": "获取审批表单列表",
+                "responses": {
+                    "200": {
+                        "description": "审批表单列表",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/integration.ApprovalForms"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/approval/recent": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "最近 90 天内发起并已通过的审批，按通过时间从新到旧，最多 10 张，只有编号和时间。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "IntegrationApproval"
+                ],
+                "summary": "获取最近通过的审批",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "审批定义代码",
+                        "name": "approvalCode",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "最近通过的审批",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/approval.Recent"
+                                            }
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/approval/trial": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "用提交的配置换算一张已通过的审批，返回将要写入金蝶的内容和要处理的问题。只读取，不写入金蝶；结果含表单内容，不保存，也不写操作日志。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "IntegrationApproval"
+                ],
+                "summary": "试算审批表单",
+                "parameters": [
+                    {
+                        "description": "审批和配置",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/approval.TrialRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "试算结果",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/approval.Trial"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/integration/hub/flow": {
             "put": {
                 "security": [
@@ -10896,6 +11154,199 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "approval.Config": {
+            "type": "object",
+            "properties": {
+                "detailAmount": {
+                    "type": "string"
+                },
+                "detailWidget": {
+                    "description": "DetailWidget is the detail table whose rows become entry rows. Without\none, the main form becomes a single row.",
+                    "type": "string"
+                },
+                "entryKey": {
+                    "type": "string"
+                },
+                "fields": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/approval.Field"
+                    }
+                },
+                "totalWidget": {
+                    "description": "TotalWidget and DetailAmount are compared when both are set.",
+                    "type": "string"
+                },
+                "widgetNames": {
+                    "description": "WidgetNames holds the names of the used widgets by ID, for messages.",
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "approval.Document": {
+            "type": "object",
+            "properties": {
+                "entryKey": {
+                    "type": "string"
+                },
+                "fields": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/approval.Field"
+                    }
+                },
+                "form": {
+                    "type": "string"
+                },
+                "purpose": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "approval.Field": {
+            "type": "object",
+            "properties": {
+                "entry": {
+                    "type": "boolean"
+                },
+                "key": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "required": {
+                    "type": "boolean"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "value": {
+                    "description": "Value is a widget ID, one of the Info values or the fixed value.",
+                    "type": "string"
+                }
+            }
+        },
+        "approval.Form": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "integer"
+                },
+                "approvalCode": {
+                    "type": "string"
+                },
+                "config": {
+                    "$ref": "#/definitions/approval.Config"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "purpose": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                },
+                "updatedBy": {
+                    "type": "integer"
+                }
+            }
+        },
+        "approval.Line": {
+            "type": "object",
+            "properties": {
+                "from": {
+                    "description": "what Feishu calls the base data",
+                    "type": "string"
+                },
+                "key": {
+                    "type": "string"
+                },
+                "row": {
+                    "description": "0 is the header, entry rows start at 1",
+                    "type": "integer"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "approval.Problem": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "message": {
+                    "type": "string"
+                }
+            }
+        },
+        "approval.Recent": {
+            "type": "object",
+            "properties": {
+                "endedAt": {
+                    "description": "null when Feishu gives none",
+                    "type": "string"
+                },
+                "instanceCode": {
+                    "type": "string"
+                },
+                "serialNumber": {
+                    "type": "string"
+                }
+            }
+        },
+        "approval.Trial": {
+            "type": "object",
+            "properties": {
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/approval.Line"
+                    }
+                },
+                "problems": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/approval.Problem"
+                    }
+                },
+                "serialNumber": {
+                    "type": "string"
+                }
+            }
+        },
+        "approval.TrialRequest": {
+            "type": "object",
+            "properties": {
+                "approvalCode": {
+                    "type": "string"
+                },
+                "config": {
+                    "$ref": "#/definitions/approval.Config"
+                },
+                "instanceCode": {
+                    "type": "string"
+                }
+            }
+        },
         "blog.Certification": {
             "type": "object",
             "properties": {
@@ -12264,6 +12715,47 @@ const docTemplate = `{
                 }
             }
         },
+        "feishu.Definition": {
+            "type": "object",
+            "properties": {
+                "active": {
+                    "type": "boolean"
+                },
+                "fields": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/feishu.Field"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "feishu.Field": {
+            "type": "object",
+            "properties": {
+                "children": {
+                    "description": "fieldList only",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/feishu.Field"
+                    }
+                },
+                "id": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "required": {
+                    "type": "boolean"
+                },
+                "type": {
+                    "type": "string"
+                }
+            }
+        },
         "github_com_flipped-aurora_gin-vue-admin_server_config.Email": {
             "type": "object",
             "properties": {
@@ -12536,6 +13028,32 @@ const docTemplate = `{
                 },
                 "warning": {
                     "type": "boolean"
+                }
+            }
+        },
+        "integration.ApprovalForms": {
+            "type": "object",
+            "properties": {
+                "documents": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/approval.Document"
+                    }
+                },
+                "list": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/approval.Form"
+                    }
+                },
+                "widgetTypes": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
                 }
             }
         },

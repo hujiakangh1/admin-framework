@@ -108,3 +108,34 @@ func TestUpgradeAddsHubAccess(t *testing.T) {
 	require.NoError(t, db.Table("sys_authority_menus").Where("sys_authority_authority_id = 888 AND sys_base_menu_id = ?", menu.ID).Count(&granted).Error)
 	require.EqualValues(t, 1, granted)
 }
+
+// A deployment from before the approval forms gets their access and menu, and
+// other roles keep what they had: a trial shows what people filled in.
+func TestUpgradeAddsApprovalAccess(t *testing.T) {
+	const prefix = "/integration/approval/"
+	db := newProvisionDB(t)
+	require.NoError(t, db.Create(&system.SysAuthority{AuthorityId: 888, AuthorityName: "super"}).Error)
+	require.NoError(t, db.Create(&gormadapter.CasbinRule{Ptype: "p", V0: "100", V1: integrationRoute + "/configList", V2: "GET"}).Error)
+	allAPIs, allMenus := IntegrationAPIs, IntegrationMenus
+	t.Cleanup(func() { IntegrationAPIs, IntegrationMenus = allAPIs, allMenus })
+	IntegrationAPIs = slices.DeleteFunc(slices.Clone(allAPIs), func(api system.SysApi) bool { return strings.HasPrefix(api.Path, prefix) })
+	IntegrationMenus = slices.DeleteFunc(slices.Clone(allMenus), func(menu system.SysBaseMenu) bool { return menu.Name == "integrationApprovals" })
+	provisioner := NewProvisioner(db, 888)
+	provisioner.SetPolicyReloader(func() error { return nil })
+	require.NoError(t, provisioner.Apply(context.Background()))
+	IntegrationAPIs, IntegrationMenus = allAPIs, allMenus
+	require.NoError(t, provisioner.Apply(context.Background()))
+
+	var apis, rules, others int64
+	require.NoError(t, db.Model(&system.SysApi{}).Where("path LIKE ?", prefix+"%").Count(&apis).Error)
+	require.NoError(t, db.Model(&gormadapter.CasbinRule{}).Where("v0 = ? AND v1 LIKE ?", "888", prefix+"%").Count(&rules).Error)
+	require.NoError(t, db.Model(&gormadapter.CasbinRule{}).Where("v0 = ?", "100").Count(&others).Error)
+	require.Equal(t, []int64{5, 5, 1}, []int64{apis, rules, others})
+	var parent, menu system.SysBaseMenu
+	require.NoError(t, db.Where("name = ?", "integration").First(&parent).Error)
+	require.NoError(t, db.Where("name = ?", "integrationApprovals").First(&menu).Error)
+	require.Equal(t, []any{parent.ID, "approvals", "view/integration/approvals/index.vue", "审批表单"}, []any{menu.ParentId, menu.Path, menu.Component, menu.Title})
+	var granted int64
+	require.NoError(t, db.Table("sys_authority_menus").Where("sys_authority_authority_id = 888 AND sys_base_menu_id = ?", menu.ID).Count(&granted).Error)
+	require.EqualValues(t, 1, granted)
+}

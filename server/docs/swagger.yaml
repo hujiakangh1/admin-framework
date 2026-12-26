@@ -1,4 +1,134 @@
 definitions:
+  approval.Config:
+    properties:
+      detailAmount:
+        type: string
+      detailWidget:
+        description: |-
+          DetailWidget is the detail table whose rows become entry rows. Without
+          one, the main form becomes a single row.
+        type: string
+      entryKey:
+        type: string
+      fields:
+        items:
+          $ref: '#/definitions/approval.Field'
+        type: array
+      totalWidget:
+        description: TotalWidget and DetailAmount are compared when both are set.
+        type: string
+      widgetNames:
+        additionalProperties:
+          type: string
+        description: WidgetNames holds the names of the used widgets by ID, for messages.
+        type: object
+    type: object
+  approval.Document:
+    properties:
+      entryKey:
+        type: string
+      fields:
+        items:
+          $ref: '#/definitions/approval.Field'
+        type: array
+      form:
+        type: string
+      purpose:
+        type: string
+      title:
+        type: string
+    type: object
+  approval.Field:
+    properties:
+      entry:
+        type: boolean
+      key:
+        type: string
+      kind:
+        type: string
+      required:
+        type: boolean
+      source:
+        type: string
+      title:
+        type: string
+      value:
+        description: Value is a widget ID, one of the Info values or the fixed value.
+        type: string
+    type: object
+  approval.Form:
+    properties:
+      ID:
+        type: integer
+      approvalCode:
+        type: string
+      config:
+        $ref: '#/definitions/approval.Config'
+      createdAt:
+        type: string
+      name:
+        type: string
+      purpose:
+        type: string
+      updatedAt:
+        type: string
+      updatedBy:
+        type: integer
+    type: object
+  approval.Line:
+    properties:
+      from:
+        description: what Feishu calls the base data
+        type: string
+      key:
+        type: string
+      row:
+        description: 0 is the header, entry rows start at 1
+        type: integer
+      title:
+        type: string
+      value:
+        type: string
+    type: object
+  approval.Problem:
+    properties:
+      code:
+        type: string
+      message:
+        type: string
+    type: object
+  approval.Recent:
+    properties:
+      endedAt:
+        description: null when Feishu gives none
+        type: string
+      instanceCode:
+        type: string
+      serialNumber:
+        type: string
+    type: object
+  approval.Trial:
+    properties:
+      lines:
+        items:
+          $ref: '#/definitions/approval.Line'
+        type: array
+      problems:
+        items:
+          $ref: '#/definitions/approval.Problem'
+        type: array
+      serialNumber:
+        type: string
+    type: object
+  approval.TrialRequest:
+    properties:
+      approvalCode:
+        type: string
+      config:
+        $ref: '#/definitions/approval.Config'
+      instanceCode:
+        type: string
+    type: object
   blog.Certification:
     properties:
       certificateNumber:
@@ -949,6 +1079,33 @@ definitions:
     required:
     - fileIds
     type: object
+  feishu.Definition:
+    properties:
+      active:
+        type: boolean
+      fields:
+        items:
+          $ref: '#/definitions/feishu.Field'
+        type: array
+      name:
+        type: string
+    type: object
+  feishu.Field:
+    properties:
+      children:
+        description: fieldList only
+        items:
+          $ref: '#/definitions/feishu.Field'
+        type: array
+      id:
+        type: string
+      name:
+        type: string
+      required:
+        type: boolean
+      type:
+        type: string
+    type: object
   github_com_flipped-aurora_gin-vue-admin_server_config.Email:
     properties:
       from:
@@ -1137,6 +1294,23 @@ definitions:
         type: integer
       warning:
         type: boolean
+    type: object
+  integration.ApprovalForms:
+    properties:
+      documents:
+        items:
+          $ref: '#/definitions/approval.Document'
+        type: array
+      list:
+        items:
+          $ref: '#/definitions/approval.Form'
+        type: array
+      widgetTypes:
+        additionalProperties:
+          items:
+            type: string
+          type: array
+        type: object
     type: object
   integration.HubDocLink:
     properties:
@@ -5939,6 +6113,154 @@ paths:
       summary: 初始化用户数据库
       tags:
       - InitDB
+  /integration/approval/definition:
+    get:
+      consumes:
+      - application/json
+      description: 使用默认飞书连接，返回表单现在的名称、是否启用和栏位；明细表的列在 children 中。
+      parameters:
+      - description: 审批定义代码
+        in: query
+        name: approvalCode
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 飞书审批表单
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/feishu.Definition'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 读取飞书审批表单的栏位
+      tags:
+      - IntegrationApproval
+  /integration/approval/form:
+    post:
+      consumes:
+      - application/json
+      description: 没有 ID 时新增，有 ID 时整体替换。必填字段没有配置也能保存。现在保存后还不会自动生成单据。
+      parameters:
+      - description: 审批表单
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/approval.Form'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 已保存的审批表单
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/approval.Form'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 保存审批表单
+      tags:
+      - IntegrationApproval
+  /integration/approval/formList:
+    get:
+      consumes:
+      - application/json
+      description: 返回全部审批表单、每种用途的金蝶字段预设，以及每种字段类型能用的飞书栏位类型。
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 审批表单列表
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/integration.ApprovalForms'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取审批表单列表
+      tags:
+      - IntegrationApproval
+  /integration/approval/recent:
+    get:
+      consumes:
+      - application/json
+      description: 最近 90 天内发起并已通过的审批，按通过时间从新到旧，最多 10 张，只有编号和时间。
+      parameters:
+      - description: 审批定义代码
+        in: query
+        name: approvalCode
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 最近通过的审批
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/approval.Recent'
+                  type: array
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取最近通过的审批
+      tags:
+      - IntegrationApproval
+  /integration/approval/trial:
+    post:
+      consumes:
+      - application/json
+      description: 用提交的配置换算一张已通过的审批，返回将要写入金蝶的内容和要处理的问题。只读取，不写入金蝶；结果含表单内容，不保存，也不写操作日志。
+      parameters:
+      - description: 审批和配置
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/approval.TrialRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 试算结果
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/approval.Trial'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 试算审批表单
+      tags:
+      - IntegrationApproval
   /integration/hub/flow:
     put:
       consumes:

@@ -58,6 +58,9 @@ const (
 	MappingTypeWarehouse    = "warehouse"
 	MappingTypeCurrency     = "currency"
 	MappingTypeOrganization = "organization"
+	MappingTypeExpenseItem  = "expense_item"
+	MappingTypeSupplier     = "supplier"
+	MappingTypeDepartment   = "department"
 )
 
 // ScheduleTypeRetry is the automatic plan that retries due failed records.

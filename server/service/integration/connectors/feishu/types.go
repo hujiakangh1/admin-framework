@@ -33,13 +33,16 @@ type Widget struct {
 	Value   json.RawMessage `json:"value"`
 	Ext     json.RawMessage `json:"ext"`
 	OpenIDs []string        `json:"open_ids"` // contact fields only
+	// Currency belongs to amount fields. Feishu does not document how an
+	// approval states it, so any shape is kept.
+	Currency json.RawMessage `json:"currency"`
 }
 
 // Definition is the form that an approval uses now.
 type Definition struct {
-	Name   string
-	Active bool
-	Fields []Field
+	Name   string  `json:"name"`
+	Active bool    `json:"active"`
+	Fields []Field `json:"fields"`
 }
 
 type Field struct {
@@ -47,7 +50,7 @@ type Field struct {
 	Name     string  `json:"name"`
 	Type     string  `json:"type"`
 	Required bool    `json:"required"`
-	Children []Field `json:"children"` // fieldList only
+	Children []Field `json:"children,omitempty"` // fieldList only
 }
 
 const detailTable = "fieldList"
