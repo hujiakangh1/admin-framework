@@ -223,13 +223,17 @@
             <el-input
               v-model="form.approvalCode"
               maxlength="64"
+              :disabled="Boolean(row?.startAt)"
               class="integration-mono"
             />
             <el-button :loading="reading" @click="readDefinition">
               读取表单
             </el-button>
           </div>
-          <div class="approval-note">
+          <div v-if="row?.startAt" class="approval-note">
+            启用过的表单不能改审批定义代码。换了审批就新建一张。
+          </div>
+          <div v-else class="approval-note">
             在飞书审批管理后台打开该审批的编辑页，复制网址中 definitionCode=
             后面的一段。
           </div>
@@ -399,7 +403,11 @@
       </el-button>
 
       <p v-if="missing.length" class="approval-note approval-note--warn">
-        还没有配置的必填字段：{{ missing.join('、') }}。可以先保存，以后再补。
+        还没有配置的必填字段：{{ missing.join('、') }}。{{
+          row?.enabled
+            ? '启用中的表单要补齐后才能保存。'
+            : '可以先保存，补齐后才能启用。'
+        }}
       </p>
 
       <TrialPanel

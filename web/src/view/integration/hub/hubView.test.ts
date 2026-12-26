@@ -101,6 +101,29 @@ describe('hub labels', () => {
     ])
   })
 
+  it('translates the problems of approvals', () => {
+    const labels = {
+      not_configured: '必填字段未配置',
+      field_changed: '飞书栏位有变化',
+      value_missing: '必填内容为空',
+      value_invalid: '内容无法识别',
+      currency: '不是人民币',
+      total_mismatch: '合计不一致',
+      amount_repeated: '金额来源不正确',
+      employee_missing: '缺少员工工号',
+      department_missing: '金蝶部门不确定',
+      form_missing: '审批表单未配置',
+      approval_reverted: '审批已撤销',
+      approval_modified: '审批被修改过',
+      end_time_missing: '没有通过时间',
+      before_start: '早于起始时间',
+      'rejected:1390002': '对方拒绝（1390002）'
+    }
+    expect(Object.keys(labels).map(hubErrorLabel)).toEqual(
+      Object.values(labels)
+    )
+  })
+
   it('translates error codes and keeps the number', () => {
     const codes =
       'transient unknown rejected connection internal_error mapping_missing payload_invalid waiting other'

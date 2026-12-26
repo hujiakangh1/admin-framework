@@ -5,6 +5,7 @@ import type {
   ApprovalForm,
   ApprovalForms,
   ApprovalTrial,
+  EnableApprovalForm,
   RecentApproval,
   SaveApprovalForm,
   TrialPayload
@@ -21,6 +22,13 @@ export const getApprovalForms = () =>
 export const saveApprovalForm = (data: SaveApprovalForm) =>
   request<ApiResponse<ApprovalForm>>({
     url: `${base}/form`,
+    method: 'post',
+    data
+  })
+
+export const setApprovalFormEnabled = (data: EnableApprovalForm) =>
+  request<ApiResponse<ApprovalForm>>({
+    url: `${base}/form/enabled`,
     method: 'post',
     data
   })

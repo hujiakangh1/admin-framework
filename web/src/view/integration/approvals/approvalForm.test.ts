@@ -110,6 +110,8 @@ describe('starting a form', () => {
       purpose: 'expense' as const,
       approvalCode: 'A-1',
       name: '日常报销',
+      enabled: false,
+      startAt: null,
       updatedBy: 1,
       config: { ...config(), widgetNames: null }
     }
