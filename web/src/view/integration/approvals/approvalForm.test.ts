@@ -6,11 +6,13 @@ import type {
   Widget
 } from '@/types/integrationApproval'
 import {
+  addField,
   changeDetail,
   changeSource,
   detailAmountOptions,
   detailOptions,
   editForm,
+  isCustom,
   isPreset,
   missingFields,
   newForm,
@@ -291,5 +293,37 @@ describe('saving', () => {
 
   it('keeps earlier names without a loaded form', () => {
     expect(toPayload(draft(), []).config.widgetNames).toEqual({ w1: '旧事由' })
+  })
+})
+
+describe('adding a field', () => {
+  const draft = { title: ' 项目 ', key: ' FProject.FNumber ', entry: false }
+
+  it('adds it without a source', () => {
+    const next = addField(config(), {
+      ...draft,
+      kind: 'code'
+    }) as ConfigField[]
+    expect(next).toHaveLength(4)
+    expect(next[3]).toEqual({
+      key: 'FProject.FNumber',
+      title: '项目',
+      kind: 'code',
+      entry: false,
+      required: false,
+      source: '',
+      value: ''
+    })
+    expect(isCustom(next[3], document)).toBe(true)
+    expect(isCustom(next[0], document)).toBe(false)
+  })
+
+  it('needs a name of its own and an identifier', () => {
+    const add = (change: object) =>
+      addField(config(), { ...draft, kind: 'code', ...change })
+    expect(add({ title: ' ' })).toBe('请填写字段名称和标识')
+    expect(add({ key: '' })).toBe('请填写字段名称和标识')
+    expect(add({ title: '事由' })).toBe('“事由”已经有了')
+    expect(add({ title: '事由', entry: true })).toHaveLength(4)
   })
 })

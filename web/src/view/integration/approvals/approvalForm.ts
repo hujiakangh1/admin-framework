@@ -277,3 +277,46 @@ export const toPayload = (
     }
   }
 }
+
+const kindLabels: Record<FieldKind, string> = {
+  text: '文本',
+  date: '日期',
+  amount: '金额',
+  bool: '是否',
+  code: '固定编码',
+  employee: '员工',
+  department: '部门',
+  expense_item: '费用项目',
+  supplier: '供应商'
+}
+
+export const kindLabel = (kind: FieldKind) => kindLabels[kind]
+
+export const kindOptions = Object.entries(kindLabels).map(([value, label]) => ({
+  value: value as FieldKind,
+  label
+}))
+
+// Fields of the preset stay in the form; only added ones can be removed.
+export const isCustom = (field: ConfigField, document: ApprovalDocument) =>
+  !document.fields.some(
+    ({ title, entry }) => title === field.title && entry === field.entry
+  )
+
+// Returns the fields with the new one, or what is wrong with it.
+export const addField = (
+  config: ApprovalConfig,
+  draft: Pick<ConfigField, 'title' | 'key' | 'kind' | 'entry'>
+): ConfigField[] | string => {
+  const title = draft.title.trim()
+  const key = draft.key.trim()
+  if (!title || !key) return '请填写字段名称和标识'
+  const taken = config.fields.some(
+    (field) => field.title === title && field.entry === draft.entry
+  )
+  if (taken) return `“${title}”已经有了`
+  return [
+    ...config.fields,
+    { ...draft, title, key, required: false, source: '', value: '' }
+  ]
+}
