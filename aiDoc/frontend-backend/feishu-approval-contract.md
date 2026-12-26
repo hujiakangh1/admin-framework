@@ -21,14 +21,14 @@
 ## 说明
 
 - **`documents[]`**：每种用途的预设 `{ purpose, title, form, entryKey, fields }`。`purpose` 为 `expense` 或 `payment`。
-- **`widgetTypes`**：字段类型 → 能用的飞书栏位类型。前端用它筛选下拉框，不自己写规则。
+- **`widgetTypes`**：字段类型 → 能用的飞书栏位类型。前端用它筛选下拉框。每种字段类型能选的来源不下发，前端 `approvalForm.ts` 的 `sources` 要和后端 `kindRules` 一致。
 - **`config`**：`{ entryKey, detailWidget, totalWidget, detailAmount, widgetNames, fields }`。`detailWidget` 为空表示没有明细表，用主表生成一行。`totalWidget` 和 `detailAmount` 都有值才核对合计。
 - **`config.fields[]`**：`{ key, title, kind, entry, required, source, value }`。`source` 为空表示不填；`value` 是飞书栏位 ID 或固定值。
 - **`config.widgetNames`**：保存时所用栏位的名称，没有读取表单时用来显示。
 - **`POST /form` 有 `ID` 时整体替换**，页面在编辑时不让改用途。必填字段没有配置也能保存；标识、来源、取值不合规则，或审批定义代码已配置过时拒绝。
 - **`definition.fields[]`**：`{ id, name, type, required, children? }`，明细表的列在 `children` 中。
 - **`recent`**：最近 90 天内发起并已通过的审批，按通过时间从新到旧，最多 10 张。`endedAt` 可能为 `null`。
-- **`trial` 用提交的 `config`**，不用先保存。`lines[].row` 为 0 表示表头，明细从 1 开始；`lines[].from` 是基础资料在飞书的名称。
+- **`trial` 用提交的 `config` 和 `approvalCode`**，不用先保存，所以能试算飞书应用读得到的任何一张审批，不限于已保存的表单。`lines[].row` 为 0 表示表头，明细从 1 开始；`lines[].from` 是基础资料在飞书的名称。
 - **`trial` 有问题时 `code` 仍为 0**，必须检查 `problems`。问题代码见 `aiDoc/modules/feishu-approval.md`。
 
 ## 错误提示
