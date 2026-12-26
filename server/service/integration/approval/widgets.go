@@ -20,9 +20,9 @@ const (
 )
 
 var (
-	// numberPattern bounds the exponent, so that a number cannot grow without
-	// limit when it is written out.
-	numberPattern   = regexp.MustCompile(`^-?\d{1,15}(\.\d{1,20})?([eE][+-]?\d{1,2})?$`)
+	// numberPattern bounds the length and the exponent, so that a number cannot
+	// grow without limit when it is written out.
+	numberPattern   = regexp.MustCompile(`^-?\d{1,40}(\.\d{1,20})?([eE][+-]?\d{1,2})?$`)
 	currencyPattern = regexp.MustCompile(`^[A-Z]{3}$`)
 	jsonKeyPattern  = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,39}$`)
 )
@@ -87,10 +87,15 @@ func formatCents(value int64) string {
 	return fmt.Sprintf("%s%d.%02d", sign, value/100, value%100)
 }
 
-// plainNumber writes a number without an exponent and without extra zeros.
-func plainNumber(value *big.Rat) string {
+// plainNumber writes a number without an exponent and without extra zeros. It
+// refuses more than 15 digits before the point: Feishu may send a double, which
+// holds no more, so that the last digits of a long number could be wrong.
+func plainNumber(value *big.Rat) (string, bool) {
+	if new(big.Rat).Abs(value).Cmp(big.NewRat(1_000_000_000_000_000, 1)) >= 0 {
+		return "", false
+	}
 	text := value.FloatString(10)
-	return strings.TrimSuffix(strings.TrimRight(text, "0"), ".")
+	return strings.TrimSuffix(strings.TrimRight(text, "0"), "."), true
 }
 
 // date reads the day of a moment in China.

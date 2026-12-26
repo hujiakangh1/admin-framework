@@ -227,6 +227,23 @@ func TestConvertTexts(t *testing.T) {
 	require.Equal(t, "value_invalid", problem.Code)
 }
 
+// Feishu may send a number as a double, which keeps about 15 digits. A bank
+// account in a number widget must not reach Kingdee with other digits.
+func TestConvertRefusesLongNumbersAsText(t *testing.T) {
+	for _, kind := range []string{"number", "formula"} {
+		for _, value := range []string{"6.2220212345678899E18", "6222021234567889900", `"6222021234567889900"`, "-1E15", "1000000000000000.5"} {
+			_, problem := convertOne(t, KindText, `"type":"`+kind+`","value":`+value)
+			require.Equal(t, Problem{Code: "value_invalid", Message: "“栏位甲”超过 15 位，数字栏位会丢失后面的数字，请在飞书改用文本栏位"}, problem, value)
+		}
+		got, _ := convertOne(t, KindText, `"type":"`+kind+`","value":999999999999999`)
+		require.Equal(t, "999999999999999", got)
+	}
+	for _, value := range []string{"6.2220212345678899E18", "6222021234567889900"} {
+		_, problem := convertOne(t, KindAmount, `"type":"number","value":`+value)
+		require.Equal(t, "value_invalid", problem.Code)
+	}
+}
+
 func TestConvertCurrency(t *testing.T) {
 	for _, extra := range []string{`"currency":"CNY"`, `"ext":{"currency":"CNY"}`, `"ext":"{\"currency\":\"CNY\"}"`, `"currency":"","ext":{"currency":"CNY"}`} {
 		_, problem := convertOne(t, KindAmount, `"type":"amount","value":1,`+extra)
@@ -241,8 +258,34 @@ func TestConvertCurrency(t *testing.T) {
 	result := convert(t, expense(t), instance(t, reasonWidget, totalWidget, table(row("差旅费", "100"), usd)))
 	require.Equal(t, []Problem{{Code: "currency", Message: "第 2 行“金额”不是人民币（USD）"}}, result.Problems)
 
+	// Without a type nobody knows whether there is a currency to check.
+	_, problem = convertOne(t, KindAmount, `"value":300,"currency":"USD"`)
+	require.Equal(t, "field_changed", problem.Code)
+	untyped := instance(t, reasonWidget, `{"id":"w2","value":300.5,"currency":"USD"}`, table(row("差旅费", "300.5")))
+	require.Equal(t, []string{"field_changed"}, problemCodes(convert(t, expense(t), untyped).Problems))
+
 	unused := `{"id":"w9","type":"amount","value":5,"currency":"USD"}`
 	require.Empty(t, convert(t, expense(t), instance(t, reasonWidget, totalWidget, unused, table(row("差旅费", "300.5")))).Problems)
+}
+
+// Every row would get the whole amount, and the total check of the form cannot
+// notice it. One row is refused as well, so that a trial with it reveals this.
+func TestConvertRefusesMainFormAmountsInRows(t *testing.T) {
+	config := expense(t)
+	config.set(t, "FExpenseAmount", SourceWidget, "w2")
+	for _, rows := range []string{table(row("差旅费", "100"), row("差旅费", "200.5")), table(row("差旅费", "300.5"))} {
+		result := convert(t, config, instance(t, reasonWidget, totalWidget, rows))
+		require.Equal(t, []Problem{{Code: "amount_repeated", Message: "“费用金额”取的是主表的“总金额”，每一行明细都会写入同一个金额，请改选明细里的金额栏位"}}, result.Problems)
+	}
+	// Other fields may repeat, such as one expense type for the whole form.
+	config = expense(t)
+	config.set(t, "FRemark", SourceWidget, "w1")
+	require.Empty(t, convert(t, config, instance(t, reasonWidget, totalWidget, table(row("差旅费", "300.5")))).Problems)
+
+	config = expense(t)
+	config.DetailAmount = "w2"
+	result := convert(t, config, instance(t, reasonWidget, totalWidget, table(row("差旅费", "1"))))
+	require.Equal(t, []string{"field_changed"}, problemCodes(result.Problems))
 }
 
 func TestConvertChecksTheTotal(t *testing.T) {

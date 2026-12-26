@@ -20,6 +20,7 @@ const (
 	CodeValueInvalid      = "value_invalid"
 	CodeCurrency          = "currency"
 	CodeTotalMismatch     = "total_mismatch"
+	CodeAmountRepeated    = "amount_repeated"
 	CodeEmployeeMissing   = "employee_missing"
 	CodeDepartmentMissing = "department_missing"
 	CodeMappingMissing    = "mapping_missing"
@@ -172,8 +173,15 @@ func (c *converter) rowCount() int {
 // cell is a widget of the main form or of one detail row.
 type cell struct {
 	feishu.Widget
-	label string // how messages call it
-	empty bool
+	label  string // how messages call it
+	empty  bool
+	column bool // of the detail table
+}
+
+// fits reports whether the widget can fill a field of this kind. A widget with
+// content but without a type cannot be checked, so it does not fit.
+func (found cell) fits(kind string) bool {
+	return found.empty && found.Type == "" || slices.Contains(WidgetTypes[kind], found.Type)
 }
 
 // find looks for a widget in this row and then in the main form. A column that
@@ -188,11 +196,17 @@ func (c *converter) find(id string, row int) (found cell, known bool) {
 		})
 		if column {
 			widget, ok := findWidget(c.rows[row-1], id)
-			return cell{Widget: widget, label: fmt.Sprintf("第 %d 行%s", row, name), empty: !ok || isEmpty(widget)}, true
+			return cell{Widget: widget, label: fmt.Sprintf("第 %d 行%s", row, name), empty: !ok || isEmpty(widget), column: true}, true
 		}
 	}
 	widget, ok := findWidget(c.instance.Widgets, id)
 	return cell{Widget: widget, label: name, empty: isEmpty(widget)}, ok
+}
+
+// repeats reports whether every detail row reads the same widget of the main
+// form.
+func (c *converter) repeats(found cell, row int) bool {
+	return row > 0 && c.config.DetailWidget != "" && !found.column
 }
 
 func isEmpty(widget feishu.Widget) bool { return len(widget.OpenIDs) == 0 && blank(widget.Value) }
@@ -239,8 +253,11 @@ func (c *converter) value(field Field, row int) (value, from string, err error) 
 	case !known:
 		c.report(CodeFieldChanged, "飞书表单里没有%s了，请在“审批表单”中重新选择“%s”的来源", c.widgetName(field.Value), field.Title)
 		return "", "", nil
-	case found.Type != "" && !slices.Contains(WidgetTypes[field.Kind], found.Type):
+	case !found.fits(field.Kind):
 		c.report(CodeFieldChanged, "%s的类型 %s 不能用于“%s”，内容的结构是 %s", found.label, found.Type, field.Title, shape(found.Value))
+		return "", "", nil
+	case field.Kind == KindAmount && c.repeats(found, row):
+		c.report(CodeAmountRepeated, "“%s”取的是主表的%s，每一行明细都会写入同一个金额，请改选明细里的金额栏位", field.Title, found.label)
 		return "", "", nil
 	case found.empty:
 		if field.Required {
@@ -326,7 +343,11 @@ func (c *converter) text(found cell, field Field) string {
 		fallthrough
 	case "number", "formula":
 		if value, ok := number(found.Value); ok {
-			return plainNumber(value)
+			if text, ok := plainNumber(value); ok {
+				return text
+			}
+			c.report(CodeValueInvalid, "%s超过 15 位，数字栏位会丢失后面的数字，请在飞书改用文本栏位", found.label)
+			return ""
 		}
 	default:
 		if list, ok := texts(found.Value); ok {
@@ -405,7 +426,7 @@ func (c *converter) checkTotal() {
 	}
 	read := func(id string, row int) (value int64, empty, ok bool) {
 		found, known := c.find(id, row)
-		if !known || found.Type != "" && !slices.Contains(WidgetTypes[KindAmount], found.Type) {
+		if !known || !found.fits(KindAmount) || c.repeats(found, row) {
 			c.report(CodeFieldChanged, "飞书表单里没有%s了，或者它不再是金额，请在“审批表单”中重新选择合计核对的栏位", c.widgetName(id))
 			return 0, false, false
 		}
