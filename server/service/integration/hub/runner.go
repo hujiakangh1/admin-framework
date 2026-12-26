@@ -210,6 +210,7 @@ func (r *Runner) runTask(queue *Queue, c *claim) error {
 		}
 		step := c.flow.Steps[i]
 		started := time.Now()
+		exec.note = ""
 		err = r.guard(c.flow.Name, r.limits.step, func(ctx context.Context) error { return step.Run(ctx, exec) })
 		took := time.Since(started)
 		if err != nil {
@@ -222,7 +223,7 @@ func (r *Runner) runTask(queue *Queue, c *claim) error {
 			}
 			return r.fail(queue, c, f, took)
 		}
-		done := logEntry{step: step.Name, result: integrationModel.HubResultSuccess, took: took}
+		done := logEntry{step: step.Name, result: integrationModel.HubResultSuccess, message: exec.note, took: took}
 		if i == len(c.flow.Steps)-1 {
 			return queue.finish(c, outcome{status: integrationModel.HubStatusSuccess, step: step.Name}, done)
 		}
