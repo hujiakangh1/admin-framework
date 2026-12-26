@@ -191,6 +191,29 @@ describe('widget options', () => {
     expect(names(widgetOptions(fixed, config(), [], types))).toEqual([])
   })
 
+  // A trial with this widget shows its format, which Feishu does not document.
+  it('offers payee accounts to text fields, marked as unsupported', () => {
+    const account = { id: 'w7', name: '收款账户', type: 'account' }
+    const list = [...widgets, { ...account, required: true }]
+    const item = field({ value: '' })
+    expect(widgetOptions(item, config(), list, types).at(-1)).toEqual({
+      id: 'w7',
+      name: '收款账户（暂不支持，只能试算）',
+      column: false
+    })
+    const supplier = field({ kind: 'expense_item', value: '' })
+    expect(names(widgetOptions(supplier, config(), list, types))).toEqual([
+      '类型'
+    ])
+    const chosen = config({ fields: [field({ value: 'w7' })] })
+    expect(
+      widgetOptions(chosen.fields[0], chosen, list, types).filter(
+        ({ id }) => id === 'w7'
+      )
+    ).toHaveLength(1)
+    expect(removedWidgets(chosen, list, types)).toEqual(['w7'])
+  })
+
   it('offers tables and amounts for the detail and the total', () => {
     expect(names(detailOptions(config(), widgets))).toEqual([
       '费用明细',

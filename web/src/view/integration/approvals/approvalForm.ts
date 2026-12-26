@@ -134,6 +134,17 @@ const withCurrent = (
   return [{ id: current, name: name + suffix, column: false }, ...options]
 }
 
+// Feishu does not document what a payee account holds. A trial that uses one
+// reports its structure, so it can be chosen although it is not supported.
+const accounts = (widgets: Widget[]): WidgetOption[] =>
+  widgets
+    .filter(({ type }) => type === 'account')
+    .map(({ id, name }) => ({
+      id,
+      name: `${name}（暂不支持，只能试算）`,
+      column: false
+    }))
+
 export const widgetOptions = (
   field: ConfigField,
   config: ApprovalConfig,
@@ -141,7 +152,10 @@ export const widgetOptions = (
   types: WidgetTypes
 ) =>
   withCurrent(
-    usable(field.kind, field.entry, config.detailWidget, widgets, types),
+    [
+      ...usable(field.kind, field.entry, config.detailWidget, widgets, types),
+      ...(field.kind === 'text' ? accounts(widgets) : [])
+    ],
     field.source === 'widget' ? field.value : '',
     config,
     widgets
