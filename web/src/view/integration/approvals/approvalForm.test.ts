@@ -229,6 +229,39 @@ describe('widget options', () => {
   })
 })
 
+describe('amounts of a main form with a detail table', () => {
+  const amount = (value: string) =>
+    field({ title: '费用金额', kind: 'amount', entry: true, value })
+
+  // Each detail row would get the whole amount.
+  it('are not offered to detail rows', () => {
+    const item = amount('')
+    expect(names(widgetOptions(item, config(), widgets, types))).toEqual([
+      '金额'
+    ])
+    const single = config({ detailWidget: '' })
+    expect(names(widgetOptions(item, single, widgets, types))).toEqual([
+      '总金额'
+    ])
+    const header = { ...item, entry: false }
+    expect(names(widgetOptions(header, config(), widgets, types))).toEqual([
+      '总金额'
+    ])
+  })
+
+  it('are reported and cleared when a table is chosen', () => {
+    const old = config({ fields: [amount('w2')] })
+    expect(removedWidgets(old, widgets, types)).toEqual(['w2'])
+    const single = config({
+      detailWidget: '',
+      detailAmount: '',
+      fields: [amount('w2')]
+    })
+    expect(removedWidgets(single, widgets, types)).toEqual([])
+    expect(changeDetail(single, 'w4', widgets).fields[0].value).toBe('')
+  })
+})
+
 describe('checks', () => {
   it('finds widgets that cannot be used any more', () => {
     expect(removedWidgets(config(), widgets, types)).toEqual([])
@@ -277,6 +310,11 @@ describe('changing the detail table', () => {
     expect(next.detailAmount).toBe('')
     expect(next.fields.map(({ value }) => value)).toEqual(['w1', '', 'w1'])
     expect(config().fields[1].value).toBe('w5')
+  })
+
+  it('forgets the total check with the table, as it is hidden then', () => {
+    expect(changeDetail(config(), 'w8', widgets).totalWidget).toBe('w2')
+    expect(changeDetail(config(), '', widgets).totalWidget).toBe('')
   })
 })
 

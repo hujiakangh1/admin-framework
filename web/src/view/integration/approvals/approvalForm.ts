@@ -114,9 +114,12 @@ const usable = (
 ): WidgetOption[] => {
   const fits = ({ type }: Widget) => (types[kind] ?? []).includes(type)
   const columns = entry ? columnsOf(detailWidget, widgets).filter(fits) : []
+  // Each detail row would get the whole amount of the main form.
+  const repeats = kind === 'amount' && entry && detailWidget
+  const main = repeats ? [] : widgets.filter(fits)
   return [
     ...columns.map(({ id, name }) => ({ id, name, column: true })),
-    ...widgets.filter(fits).map(({ id, name }) => ({ id, name, column: false }))
+    ...main.map(({ id, name }) => ({ id, name, column: false }))
   ]
 }
 
@@ -237,13 +240,17 @@ export const changeDetail = (
   detailWidget: string,
   widgets: Widget[]
 ): ApprovalConfig => {
-  const main = (id: string) => widgets.some((widget) => widget.id === id)
+  // Main form fields stay, except for amounts: see usable.
+  const stays = ({ kind, value }: ConfigField) =>
+    !(kind === 'amount' && detailWidget) &&
+    widgets.some((widget) => widget.id === value)
   return {
     ...config,
     detailWidget,
+    totalWidget: detailWidget ? config.totalWidget : '',
     detailAmount: '',
     fields: config.fields.map((field) =>
-      field.entry && field.source === 'widget' && !main(field.value)
+      field.entry && field.source === 'widget' && !stays(field)
         ? { ...field, value: '' }
         : field
     )

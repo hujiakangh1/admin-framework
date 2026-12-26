@@ -163,6 +163,11 @@
     Object.assign(added, blankField())
   }
 
+  // Closing while a save is pending would let its reply close the next dialog.
+  const beforeClose = (done: () => void) => {
+    if (!saving.value) done()
+  }
+
   async function submit() {
     saving.value = true
     try {
@@ -187,9 +192,10 @@
     width="960px"
     top="5vh"
     :close-on-click-modal="false"
+    :before-close="beforeClose"
     destroy-on-close
   >
-    <div class="approval-body">
+    <div v-loading="saving" class="approval-body">
       <el-form :model="form" label-width="110px" @submit.prevent>
         <el-form-item label="用途" required>
           <el-radio-group
@@ -287,6 +293,7 @@
           飞书明细表
           <el-select
             :model-value="form.config.detailWidget"
+            :disabled="!definition"
             clearable
             placeholder="没有明细表，用主表生成一行"
             no-data-text="没有明细表"
@@ -402,7 +409,7 @@
     </div>
 
     <template #footer>
-      <el-button @click="open = false">取消</el-button>
+      <el-button :disabled="saving" @click="open = false">取消</el-button>
       <el-button type="primary" :loading="saving" @click="submit">
         保存
       </el-button>

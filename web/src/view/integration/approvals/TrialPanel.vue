@@ -20,6 +20,7 @@
   const loading = ref(false)
   const running = ref(false)
   const trial = ref<ApprovalTrial>()
+  const failed = ref(false)
   const triedConfig = ref('')
   // Replies for an earlier approval code are dropped.
   let generation = 0
@@ -36,6 +37,7 @@
       recent.value = undefined
       instanceCode.value = ''
       trial.value = undefined
+      failed.value = false
       loading.value = false
       running.value = false
     }
@@ -72,9 +74,13 @@
       }
     )
 
-  const run = () => {
+  const run = async () => {
     const config = JSON.stringify(props.config)
-    return current(
+    const mine = generation
+    // An earlier result must not look like the answer to this trial.
+    trial.value = undefined
+    failed.value = false
+    await current(
       running,
       () =>
         runApprovalTrial({
@@ -87,11 +93,13 @@
         triedConfig.value = config
       }
     )
+    if (mine === generation) failed.value = !trial.value
   }
 
   // A result must not be read as the result of another approval.
   watch(instanceCode, () => {
     trial.value = undefined
+    failed.value = false
   })
 
   const place = (row: number) => (row === 0 ? '表头' : `第 ${row} 行`)
@@ -130,17 +138,32 @@
         <el-button
           type="primary"
           :loading="running"
-          :disabled="!instanceCode"
+          :disabled="!instanceCode || loading"
           @click="run"
         >
           试算
         </el-button>
-        <el-button link type="primary" :loading="loading" @click="loadRecent">
+        <el-button
+          link
+          type="primary"
+          :loading="loading"
+          :disabled="running"
+          @click="loadRecent"
+        >
           刷新列表
         </el-button>
       </template>
     </div>
+    <el-alert
+      v-if="failed"
+      title="试算没有完成，没有结果。请排除问题后重试。"
+      type="error"
+      :closable="false"
+    />
     <template v-if="trial">
+      <p class="integration-muted">
+        审批 {{ trial.serialNumber || instanceCode }} 的试算结果
+      </p>
       <el-alert
         v-if="outdated"
         title="配置已改动，请重新试算。下面是改动前的结果。"
@@ -162,7 +185,7 @@
       <el-alert
         v-else
         title="可以生成"
-        description="基础资料都找到了。金蝶保存时还会做自己的校验，所以上线前仍要在测试账套核对一次。"
+        description="配置里要查找的资料都有对应的编码。固定值（如组织、币别、结算方式）和员工编号没有到金蝶核对，上线前要在测试账套保存一次。"
         type="success"
         :closable="false"
       />
