@@ -33,6 +33,9 @@ type Widget struct {
 	Value   json.RawMessage `json:"value"`
 	Ext     json.RawMessage `json:"ext"`
 	OpenIDs []string        `json:"open_ids"` // contact fields only
+	// Currency belongs to amount fields. Feishu does not document how an
+	// approval states it, so any shape is kept.
+	Currency json.RawMessage `json:"currency"`
 }
 
 // Definition is the form that an approval uses now.
