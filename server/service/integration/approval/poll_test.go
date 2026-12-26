@@ -5,6 +5,7 @@ import (
 	"time"
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/hub"
 	"github.com/stretchr/testify/require"
 )
 
@@ -124,7 +125,7 @@ func TestPollTwice(t *testing.T) {
 	f.poll()
 	task := f.task("I1")
 	f.books.change(func() { f.books.documents[expenseDocument] = nil })
-	f.edit("I1", func(q *request) { q.serial = "S-NEW" })
+	f.edit("I1", func(q *request) { q.serial, q.ended = "S-NEW", q.ended.Add(time.Second) })
 	f.poll()
 	f.poll()
 	require.Len(t, f.tasks(), 2)
@@ -149,15 +150,37 @@ func TestPollSurvivesAFailedRecord(t *testing.T) {
 	require.Equal(t, []string{"success"}, f.history(f.task("I1").ID))
 }
 
-// Without an end time a person decides. Once Feishu gives one, the flow does.
+// Without an end time a person decides, and may have entered the document by
+// hand. An end time that comes later must not undo that.
 func TestPollWithoutAnEndTime(t *testing.T) {
-	f := newPollFixture(t)
-	f.edit("I1", func(q *request) { q.ended = time.Time{} })
-	f.poll()
-	require.Equal(t, "end_time_missing", f.task("I1").LastErrorCode)
-	f.edit("I1", func(q *request) { q.ended = flowStart.AddDate(0, 0, 1) })
-	f.poll()
-	f.requireSucceeded(f.task("I1"), expenseDocument)
+	without := func(t *testing.T) (*flowFixture, integrationModel.HubTask) {
+		f := newPollFixture(t)
+		f.edit("I1", func(q *request) { q.ended = time.Time{} })
+		f.poll()
+		require.Equal(t, "end_time_missing", f.task("I1").LastErrorCode)
+		return f, f.task("I1")
+	}
+	t.Run("ignored", func(t *testing.T) {
+		f, got := without(t)
+		_, err := hub.NewAdmin(f.db, f.flows).Act(hub.Action{Name: hub.ActionIgnore, IDs: []uint{got.ID}, Reason: "已手工录入", OperatorID: 1}, time.Now())
+		require.NoError(t, err)
+		f.edit("I1", func(q *request) { q.ended = flowStart.AddDate(0, 0, 1) })
+		f.poll()
+		require.Equal(t, integrationModel.HubStatusIgnored, f.task("I1").Status)
+		require.Empty(t, f.documents(expenseDocument))
+
+		f.edit("I1", func(q *request) { q.reverted = true })
+		f.poll()
+		require.True(t, f.item("I1").Reverted, "a revert is still noticed")
+	})
+	t.Run("retried", func(t *testing.T) {
+		f, got := without(t)
+		f.edit("I1", func(q *request) { q.ended = flowStart.AddDate(0, 0, 1) })
+		f.poll()
+		require.Equal(t, integrationModel.HubStatusManual, f.task("I1").Status)
+		f.retry(got.ID)
+		f.requireSucceeded(f.task("I1"), expenseDocument)
+	})
 }
 
 func TestPollReverts(t *testing.T) {
@@ -190,7 +213,7 @@ func TestPollReverts(t *testing.T) {
 		f.poll()
 		require.Equal(t, integrationModel.HubStatusSuccess, f.task("I1").Status)
 		history := f.history(f.task("I1").ID)
-		require.Equal(t, "success: 审批已撤销，金蝶里没有这张单据", history[len(history)-1])
+		require.Equal(t, "success: 审批已撤销，金蝶里没有带这个审批编号的单据。手工录过的请自行处理", history[len(history)-1])
 		require.Empty(t, f.documents(expenseDocument))
 	})
 	t.Run("only missing from the list", func(t *testing.T) {
@@ -249,20 +272,42 @@ func TestPollKeepsGoingAfterABadForm(t *testing.T) {
 	f.poll()
 }
 
+// Whoever replaces an approval switches its form off and may delete it in
+// Feishu. That must not hide real failures for the next 90 days.
+func TestPollForgetsAFormThatIsOffAndGone(t *testing.T) {
+	f := newPollFixture(t)
+	f.poll()
+	f.switchForm(f.formOf("A-1").ID, false, nil)
+	f.feishu.fail["A-1"] = `{"code":1390002,"msg":"approval code not found"}`
+	f.poll()
+	require.Equal(t, integrationModel.HubStatusSuccess, f.task("I1").Status)
+
+	f.feishu.fail["A-1"] = `{"code":1395001,"msg":"internal error"}`
+	f.round()
+	require.Equal(t, integrationModel.HubPollFailed, f.flowRow(expenseFlow).LastPollStatus, "this may pass, and reverts are waiting")
+}
+
 // One approval that cannot be read must not hide what happens to the others.
 func TestPollKeepsGoingAfterABadApproval(t *testing.T) {
-	f := newPollFixture(t)
-	f.addExpense("A-1", "I3", flowStart.AddDate(0, 0, 2))
-	f.poll()
-	f.edit("I1", func(q *request) { q.unlisted = true })
-	f.edit("I3", func(q *request) { q.reverted = true })
-	f.feishu.fail["I1"] = `{"code":1390003,"msg":"instance code not found"}`
-	f.round()
-	require.Equal(t, "approval_reverted", f.task("I3").LastErrorCode)
-	require.Equal(t, integrationModel.HubStatusSuccess, f.task("I1").Status)
-	row := f.flowRow(expenseFlow)
-	require.Equal(t, integrationModel.HubPollFailed, row.LastPollStatus)
-	require.Contains(t, row.LastPollMessage, "“日常报销”：读不到审批 S-I1_I1")
+	for name, reply := range map[string]string{
+		"refused":    `{"code":1390003,"msg":"instance code not found"}`,
+		"unreadable": `{"code":0,"data":{}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newPollFixture(t)
+			f.addExpense("A-1", "I3", flowStart.AddDate(0, 0, 2))
+			f.poll()
+			f.edit("I1", func(q *request) { q.unlisted = true })
+			f.edit("I3", func(q *request) { q.reverted = true })
+			f.feishu.fail["I1"] = reply
+			f.round()
+			require.Equal(t, "approval_reverted", f.task("I3").LastErrorCode)
+			require.Equal(t, integrationModel.HubStatusSuccess, f.task("I1").Status)
+			row := f.flowRow(expenseFlow)
+			require.Equal(t, integrationModel.HubPollFailed, row.LastPollStatus)
+			require.Contains(t, row.LastPollMessage, "“日常报销”：读不到审批 S-I1_I1")
+		})
+	}
 }
 
 func TestPollStopsWithoutAConnection(t *testing.T) {

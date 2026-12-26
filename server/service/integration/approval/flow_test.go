@@ -107,6 +107,26 @@ func TestCreateOnlyOnce(t *testing.T) {
 		f.round()
 		f.requireSucceeded(f.task("I1"), expenseDocument)
 	})
+	// Telling a person that there is no document would make them enter another.
+	for name, change := range map[string]func(f *flowFixture){
+		"the link cannot be saved, then the start moves": func(f *flowFixture) {
+			later := flowStart.AddDate(0, 0, 2)
+			f.switchForm(f.formOf("A-1").ID, true, &later)
+		},
+		"the link cannot be saved, then the form changes": func(f *flowFixture) {
+			f.edit("I1", func(q *request) { q.widgets = q.widgets[1:] })
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFlowFixture(t)
+			mend := f.breakTable("hub_doc_links")
+			f.expense("I1")
+			mend()
+			change(f)
+			f.round()
+			f.requireSucceeded(f.task("I1"), expenseDocument)
+		})
+	}
 	t.Run("the task runs again", func(t *testing.T) {
 		f := newFlowFixture(t)
 		f.expense("I1")
@@ -128,7 +148,7 @@ func TestCreateSkipsAndStops(t *testing.T) {
 	}{
 		"reverted, says the poll": {
 			in:     &task{ApprovalCode: "A-1", InstanceCode: "I1", Reverted: true},
-			status: "success", message: "审批已撤销，金蝶里没有这张单据",
+			status: "success", message: "审批已撤销，金蝶里没有带这个审批编号的单据。手工录过的请自行处理",
 		},
 		"no form": {
 			in:     &task{ApprovalCode: "A-9", InstanceCode: "I1"},
@@ -140,11 +160,11 @@ func TestCreateSkipsAndStops(t *testing.T) {
 		},
 		"reverted": {
 			change: func(_ *flowFixture, q *request) { q.reverted = true },
-			status: "success", message: "审批已撤销，金蝶里没有这张单据",
+			status: "success", message: "审批已撤销，金蝶里没有带这个审批编号的单据。手工录过的请自行处理",
 		},
 		"canceled": {
 			change: func(_ *flowFixture, q *request) { q.status = "CANCELED" },
-			status: "success", message: "审批已撤销，金蝶里没有这张单据",
+			status: "success", message: "审批已撤销，金蝶里没有带这个审批编号的单据。手工录过的请自行处理",
 		},
 		"pending": {
 			change: func(_ *flowFixture, q *request) { q.status = "PENDING" },
@@ -163,7 +183,7 @@ func TestCreateSkipsAndStops(t *testing.T) {
 				later := flowStart.AddDate(0, 0, 2)
 				f.switchForm(f.formOf("A-1").ID, true, &later)
 			},
-			status: "manual", code: "before_start", message: "审批在表单的起始时间之前通过，不会自动生成单据。已在金蝶录过的点“忽略”；要生成就把起始时间改早，再点“重试”",
+			status: "manual", code: "before_start", message: "审批在表单的起始时间之前通过，不会自动生成单据。请在金蝶核对，没有录过的手工录入，再点“忽略”",
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -222,7 +242,7 @@ func TestRevertedAfterCreation(t *testing.T) {
 	f.retry(got.ID)
 	require.Equal(t, integrationModel.HubStatusSuccess, f.task("I1").Status)
 	history := f.history(got.ID)
-	require.Equal(t, "success: 审批已撤销，金蝶里没有这张单据", history[len(history)-1])
+	require.Equal(t, "success: 审批已撤销，金蝶里没有带这个审批编号的单据。手工录过的请自行处理", history[len(history)-1])
 	require.Len(t, f.books.saves, 1)
 }
 

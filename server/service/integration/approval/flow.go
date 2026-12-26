@@ -83,9 +83,10 @@ func (f documentFlow) create(ctx context.Context, x *hub.Exec) error {
 		return err
 	}
 	instance, err := directory.Instance(ctx, in.InstanceCode)
-	switch {
-	case err != nil:
+	if err != nil {
 		return err
+	}
+	switch {
 	case instance.RevertedCode != "":
 		x.Note("这是一张撤销申请，不生成单据")
 		return nil
@@ -94,12 +95,27 @@ func (f documentFlow) create(ctx context.Context, x *hub.Exec) error {
 	case !strings.EqualFold(instance.Status, approved):
 		// The list of approved requests can be ahead of the detail.
 		return hub.Wait("飞书审批详情还不是“已通过”")
+	}
+
+	// An earlier run may have saved the document without getting to record it.
+	// Then it counts, whatever has been changed since: a person who is told that
+	// there is none would enter another.
+	target := f.documentForm()
+	saved, err := books.FindByExternalNo(ctx, target, noField, x.BizKey)
+	if err != nil {
+		return err
+	}
+	if saved != nil {
+		x.Note("金蝶里已有这张单据")
+		return x.SaveLink(x.BizKey, integrationModel.SystemTypeKingdee, target.ID, *saved)
+	}
+	switch {
 	case instance.ModifiedCode != "":
 		return hub.Manual("approval_modified", fmt.Sprintf("这张审批修改了一张已通过的审批（飞书实例 %s），原审批可能已生成单据。请在金蝶核对并手工处理，再点“忽略”", instance.ModifiedCode))
 	case instance.EndedAt.IsZero():
 		return hub.Manual("end_time_missing", "飞书没有给出这张审批的通过时间，不知道是否在起始时间之后。请在金蝶手工录入，再点“忽略”")
 	case form.StartAt == nil || instance.EndedAt.Before(*form.StartAt):
-		return hub.Manual("before_start", "审批在表单的起始时间之前通过，不会自动生成单据。已在金蝶录过的点“忽略”；要生成就把起始时间改早，再点“重试”")
+		return hub.Manual("before_start", "审批在表单的起始时间之前通过，不会自动生成单据。请在金蝶核对，没有录过的手工录入，再点“忽略”")
 	}
 
 	result, err := Convert(ctx, form.Config, instance, NewBaseData(x.DB(), directory, books))
@@ -109,7 +125,6 @@ func (f documentFlow) create(ctx context.Context, x *hub.Exec) error {
 	if len(result.Problems) > 0 {
 		return hub.Manual(result.Problems[0].Code, joinProblems(result.Problems))
 	}
-	target := f.documentForm()
 	ref, _, err := books.Create(ctx, kingdee.CreateRequest{Form: target, ExternalField: noField, ExternalNo: x.BizKey, Model: result.Model})
 	if err != nil {
 		return err
@@ -127,7 +142,7 @@ func (f documentFlow) checkReverted(ctx context.Context, x *hub.Exec, books *kin
 	if ref != nil {
 		return hub.Manual("approval_reverted", fmt.Sprintf("审批已撤销，但金蝶里已有单据 %s，请在金蝶处理后点“重试”或“忽略”", ref.Number))
 	}
-	x.Note("审批已撤销，金蝶里没有这张单据")
+	x.Note("审批已撤销，金蝶里没有带这个审批编号的单据。手工录过的请自行处理")
 	return nil
 }
 

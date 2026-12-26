@@ -90,6 +90,9 @@ func pollForm(ctx context.Context, p *hub.PollRun, directory *feishu.HTTPClient,
 		return nil
 	}
 	approvals, err := directory.ApprovedInstances(ctx, form.ApprovalCode, from, now)
+	if _, ok := refused(err); ok && !form.Enabled {
+		return nil // replaced, and then deleted in Feishu
+	}
 	if err != nil {
 		return err
 	}
@@ -105,32 +108,25 @@ func pollForm(ctx context.Context, p *hub.PollRun, directory *feishu.HTTPClient,
 	return findReverts(ctx, p, directory, items, listed)
 }
 
-// newItems lists the approvals that count for the form and are not in known
-// with this version. One without an end time goes to a person.
+// newItems lists the approvals that count for the form and are not known yet.
+// A known one never comes back, whatever changes about it: a person may have
+// entered its document by hand, or deleted it. One without an end time goes to
+// a person.
 func newItems(form Form, approvals []feishu.Approval, known []integrationModel.HubApprovalItem, now time.Time) []integrationModel.HubApprovalItem {
-	byCode := make(map[string]integrationModel.HubApprovalItem, len(known))
+	seen := make(map[string]bool, len(known))
 	for _, item := range known {
-		byCode[item.InstanceCode] = item
+		seen[item.InstanceCode] = true
 	}
 	var fresh []integrationModel.HubApprovalItem
 	for _, approval := range approvals {
-		if !approval.EndedAt.IsZero() && approval.EndedAt.Before(*form.StartAt) {
+		if seen[approval.InstanceCode] || !approval.EndedAt.IsZero() && approval.EndedAt.Before(*form.StartAt) {
 			continue
 		}
-		version := versionOf(approval)
-		item, found := byCode[approval.InstanceCode]
-		if found && version <= item.Version {
-			continue
-		}
-		if !found {
-			item = integrationModel.HubApprovalItem{
-				KeyHash:      integrationModel.HubKeyHash(form.ApprovalCode, approval.InstanceCode),
-				ApprovalCode: form.ApprovalCode, InstanceCode: approval.InstanceCode, BizKey: externalNo(approval),
-				StartedAt: startOf(approval, now),
-			}
-		}
-		item.Version, item.Reverted = version, false
-		fresh = append(fresh, item)
+		fresh = append(fresh, integrationModel.HubApprovalItem{
+			KeyHash:      integrationModel.HubKeyHash(form.ApprovalCode, approval.InstanceCode),
+			ApprovalCode: form.ApprovalCode, InstanceCode: approval.InstanceCode, BizKey: externalNo(approval),
+			StartedAt: startOf(approval, now), Version: versionOf(approval),
+		})
 	}
 	return fresh
 }
@@ -145,11 +141,11 @@ func findReverts(ctx context.Context, p *hub.PollRun, directory *feishu.HTTPClie
 		instance, err := directory.Instance(ctx, item.InstanceCode)
 		if err != nil {
 			err = fmt.Errorf("读不到审批 %s：%w", item.BizKey, err)
-			if _, ok := refused(err); !ok {
+			if ctx.Err() != nil || transport.ClassOf(err) == transport.ClassConnection {
 				return err
 			}
 			if unread == nil {
-				unread = err // of this approval only
+				unread = err // the others can still be read
 			}
 			continue
 		}
