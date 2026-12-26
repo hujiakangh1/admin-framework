@@ -4766,7 +4766,7 @@
                         "ApiKeyAuth": []
                     }
                 ],
-                "description": "没有 ID 时新增，有 ID 时整体替换。必填字段没有配置也能保存。现在保存后还不会自动生成单据。",
+                "description": "没有 ID 时新增，有 ID 时整体替换。是否启用和起始时间不会改变。停用的表单必填字段没有配置也能保存；启用过的表单不能改用途和审批定义代码。",
                 "consumes": [
                     "application/json"
                 ],
@@ -4785,6 +4785,60 @@
                         "required": true,
                         "schema": {
                             "$ref": "#/definitions/approval.Form"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "已保存的审批表单",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/approval.Form"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/approval/form/enabled": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "启用后，流程任务会给起始时间之后通过的审批生成金蝶单据。第一次启用不填起始时间时从现在算起，再次启用不填时沿用原来的。必填字段没有配置时不能启用。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "IntegrationApproval"
+                ],
+                "summary": "启用或停用审批表单",
+                "parameters": [
+                    {
+                        "description": "表单、是否启用和起始时间",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/approval.EnableRequest"
                         }
                     }
                 ],
@@ -11201,6 +11255,21 @@
                 }
             }
         },
+        "approval.EnableRequest": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "startAt": {
+                    "description": "StartAt only counts when Enabled is set. Without it a form keeps the time\nit had, and one that was never on starts now.",
+                    "type": "string"
+                }
+            }
+        },
         "approval.Field": {
             "type": "object",
             "properties": {
@@ -11243,10 +11312,17 @@
                 "createdAt": {
                     "type": "string"
                 },
+                "enabled": {
+                    "type": "boolean"
+                },
                 "name": {
                     "type": "string"
                 },
                 "purpose": {
+                    "type": "string"
+                },
+                "startAt": {
+                    "description": "StartAt is nil until the form is switched on for the first time.",
                     "type": "string"
                 },
                 "updatedAt": {
