@@ -2,7 +2,7 @@
 
 代码在 `server/service/integration/hub/`，由 `server/initialize/hub_timer.go` 每分钟触发一次。
 
-一个流程只需要写“怎么拉取”和“每一步做什么”。去重、重试、转人工、暂停和崩溃恢复由通用层负责。流程清单在 `server/service/integration/flows/flows.go`，目前有“北森部门同步”和“北森岗位同步”，见 `aiDoc/modules/beisen-hr-sync.md`。流程默认关闭，关闭时不访问外部系统。
+一个流程只需要写“怎么拉取”和“每一步做什么”。去重、重试、转人工、暂停和崩溃恢复由通用层负责。流程清单在 `server/service/integration/flows/flows.go`，目前有“北森部门同步”和“北森岗位同步”（`aiDoc/modules/beisen-hr-sync.md`），以及“飞书报销 → 费用报销单”和“飞书付款 → 付款申请单”（`aiDoc/modules/feishu-approval.md`）。流程默认关闭，关闭时不访问外部系统。
 
 现有的金蝶 ↔ 领星同步不经过这里，仍使用 `kdlx_*` 表。
 
@@ -14,6 +14,7 @@
 | `hub_tasks` | 每个业务对象在每个流程一行：当前步骤、状态、失败次数、来源数据密文 |
 | `hub_task_logs` | 每一步的结果和人工操作，保留 180 天 |
 | `hub_doc_links` | 来源单号对应的目标单据 |
+| `hub_approval_forms`、`hub_approval_items` | 只供飞书审批使用，见 `aiDoc/modules/feishu-approval.md` |
 | `hub_source_items` | 按快照拉取的流程：每个来源对象上次的状态（在册、停用、缺失），不含姓名和内容 |
 | `hub_api_usage` | 每个金蝶连接每天（北京时间）的调用次数，领星同步也计入 |
 
@@ -108,6 +109,8 @@ var orderFlow = hub.Flow{
 - **新增金蝶单据用 `Create`**，它先按外部单号查找，不会重复建单。
 - **要等别的数据先处理完时用 `hub.Wait`**，如上级部门还没有同步。它的文字同样会保存并显示。
 - **需要人处理的问题用 `hub.Manual`。** 它的文字会保存并显示，不要放敏感数据。用 `%w` 给错误补充的说明只写服务日志，不会保存。
+- **每一步可以用 `x.Kingdee()`、`x.Feishu()`、`x.DB()`**，拉取可以用 `p.Kingdee()`、`p.Beisen()`、`p.Feishu()`、`p.DB()`。连接用启用的默认连接，没有时整个流程暂停。`DB()` 用来读流程自己的配置和记录，不要直接改 `hub_flows`、`hub_tasks`。
+- **步骤成功但没有产生结果时，用 `x.Note(text)` 写明原因**，它会显示在任务详情的成功日志里。只保留最后一次的文字，不要放敏感数据。
 - **来源数据里不放每次读取都会变的字段**（如读取时间），否则每次都算有变化。
 - **`Version` 用来源的修改时间（毫秒）或版本号**，较旧的版本会被丢弃。
 - **`Emit` 的进度**：来源不按时间排序时，前面各页传零值，最后一页再传。
