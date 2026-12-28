@@ -12,6 +12,7 @@ async function loadPage() {
   vi.resetModules()
   return (await import('./visitReport')).reportVisit
 }
+const open = async (path: string) => (await loadPage())(path)
 function setReferrer(value: string) {
   Object.defineProperty(document, 'referrer', { value, configurable: true })
 }
@@ -29,8 +30,8 @@ describe('visit report', () => {
   })
 
   it('keeps one id per browser', async () => {
-    ;(await loadPage())('/')
-    ;(await loadPage())('/about')
+    await open('/')
+    await open('/about')
     const [first, second] = record.mock.calls.map(([data]) => data)
     expect(first.visitorId).toMatch(uuid)
     expect(second.visitorId).toBe(first.visitorId)
@@ -56,7 +57,7 @@ describe('visit report', () => {
   it('makes an id without randomUUID, which plain http pages lack', async () => {
     const getRandomValues = crypto.getRandomValues.bind(crypto)
     vi.stubGlobal('crypto', { getRandomValues })
-    ;(await loadPage())('/')
+    await open('/')
     expect(record.mock.calls[0][0].visitorId).toMatch(uuid)
   })
 
@@ -73,7 +74,7 @@ describe('visit report', () => {
 
   it('does not count the site itself as a source', async () => {
     setReferrer(`${window.location.origin}/about`)
-    ;(await loadPage())('/')
+    await open('/')
     expect(record.mock.calls[0][0].referrer).toBe('')
   })
 
@@ -91,20 +92,20 @@ describe('visit report', () => {
 
   it('never counts a browser that has signed in to the admin', async () => {
     window.localStorage.setItem('token', 'jwt')
-    ;(await loadPage())('/')
+    await open('/')
     window.localStorage.removeItem('token')
-    ;(await loadPage())('/')
+    await open('/')
     expect(record).not.toHaveBeenCalled()
 
     window.localStorage.clear()
     document.cookie = 'x-token=jwt'
-    ;(await loadPage())('/')
+    await open('/')
     expect(record).not.toHaveBeenCalled()
   })
 
   it('counts a visitor who only looked at the login page', async () => {
     window.localStorage.setItem('token', '')
-    ;(await loadPage())('/')
+    await open('/')
     expect(record).toHaveBeenCalledTimes(1)
   })
 
@@ -112,7 +113,7 @@ describe('visit report', () => {
     const unhandled = vi.fn()
     process.on('unhandledRejection', unhandled)
     record.mockRejectedValue(new Error('offline'))
-    ;(await loadPage())('/')
+    await open('/')
     await new Promise((resolve) => setTimeout(resolve, 10))
     process.off('unhandledRejection', unhandled)
     expect(record).toHaveBeenCalledTimes(1)
