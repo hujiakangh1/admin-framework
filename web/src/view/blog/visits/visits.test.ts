@@ -214,4 +214,51 @@ describe('Visitor records page', () => {
       requests.find((item) => item.name === 'post /blog/visitor-links')?.data
     ).toEqual({ name: '乙公司-简历' })
   })
+
+  it('renames a link, and clears the filter of a deleted one', async () => {
+    let name = '甲公司-简历'
+    replies['get /blog/visitor-links'] = () => ({
+      code: 0,
+      data: { list: name ? [link(7, name, 'abcd2345')] : [] }
+    })
+    replies['put /blog/visitor-links/7'] = () => {
+      name = '甲公司-二面'
+      return { code: 0, data: link(7, name, 'abcd2345') }
+    }
+    replies['delete /blog/visitor-links/7'] = () => {
+      name = ''
+      return { code: 0, data: {} }
+    }
+    mount()
+    await shows('首页 → 仓库集成')
+    click('专属链接')
+    click('查看记录')
+    await vi.waitFor(() => expect(lastListParams()?.linkId).toBe(7))
+
+    click('改名')
+    const input = await vi.waitFor(() => {
+      const found = document.querySelector<HTMLInputElement>(
+        '.el-dialog input[type="text"]'
+      )
+      expect(found?.value).toBe('甲公司-简历')
+      return found!
+    })
+    input.value = '甲公司-二面'
+    input.dispatchEvent(new Event('input'))
+    click('保存')
+    await vi.waitFor(() =>
+      expect(document.querySelector('#pane-links')?.textContent).toContain(
+        '甲公司-二面'
+      )
+    )
+    expect(lastListParams()?.linkId).toBe(7)
+
+    click('删除')
+    await shows('已有的访问记录会保留')
+    document
+      .querySelector<HTMLElement>('.el-message-box .el-button--primary')
+      ?.click()
+    await shows('还没有专属链接')
+    await vi.waitFor(() => expect(lastListParams()?.linkId).toBeUndefined())
+  })
 })
