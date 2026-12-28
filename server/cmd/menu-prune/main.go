@@ -1,5 +1,5 @@
 // Command menu-prune removes the retired navigation menus (编程辅助、插件系统、示例文件、
-// 服务器状态) from an existing database and moves the media library under 超级管理员.
+// 服务器状态) from an existing database and moves 媒体库 and 公告管理 under 超级管理员.
 // Fresh installs no longer seed these menus, so this is only needed once per deployment.
 package main
 
@@ -74,8 +74,12 @@ func report(output io.Writer, plan systemService.MenuPrunePlan, applied bool) {
 	for _, menu := range plan.Delete {
 		fmt.Fprintf(output, "  - %s (%s)\n", menu.Title, menu.Name)
 	}
-	if plan.MoveMedia != nil {
-		fmt.Fprintf(output, "Media library %q moved under superAdmin.\n", plan.MoveMedia.Title)
+	moveVerb := "Would move"
+	if applied {
+		moveVerb = "Moved"
+	}
+	for _, menu := range plan.Move {
+		fmt.Fprintf(output, "%s %s (%s) under superAdmin.\n", moveVerb, menu.Title, menu.Name)
 	}
 	if len(plan.ResetAuthorities) > 0 {
 		fmt.Fprintf(output, "Default page reset to dashboard for role(s): %v\n", plan.ResetAuthorities)
