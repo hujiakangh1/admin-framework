@@ -4707,6 +4707,152 @@
                 }
             }
         },
+        "/integration/alert/setting": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "机器人地址和签名密钥只返回有没有填写。lastError 是最近一次发送失败的原因，发送成功后清空。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "IntegrationAlert"
+                ],
+                "summary": "获取群提醒设置",
+                "responses": {
+                    "200": {
+                        "description": "群提醒设置",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/notify.View"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "enabled 必填。webhook 为空时保留原来的机器人地址，这时 secret 为空也保留原来的密钥；填写新地址时，secret 为空表示新机器人没有启用签名校验。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "IntegrationAlert"
+                ],
+                "summary": "修改群提醒设置",
+                "parameters": [
+                    {
+                        "description": "是否开启、机器人地址、签名密钥、后台链接",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.HubAlertReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "保存后的设置",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/notify.View"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/alert/test": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "用请求中的设置发送一条测试消息，不保存。留空的内容使用已保存的，规则和保存相同。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "IntegrationAlert"
+                ],
+                "summary": "发送群提醒测试消息",
+                "parameters": [
+                    {
+                        "description": "是否开启、机器人地址、签名密钥、后台链接",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.HubAlertReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "已发送",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/integration/approval/definition": {
             "get": {
                 "security": [
@@ -13507,6 +13653,33 @@
                 }
             }
         },
+        "notify.View": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "hasSecret": {
+                    "type": "boolean"
+                },
+                "hasWebhook": {
+                    "type": "boolean"
+                },
+                "lastError": {
+                    "description": "empty after a message got through",
+                    "type": "string"
+                },
+                "lastErrorAt": {
+                    "type": "string"
+                },
+                "lastSentAt": {
+                    "type": "string"
+                },
+                "pageUrl": {
+                    "type": "string"
+                }
+            }
+        },
         "request.AddMenuAuthorityInfo": {
             "type": "object",
             "properties": {
@@ -13936,6 +14109,26 @@
                 },
                 "reason": {
                     "description": "required to ignore",
+                    "type": "string"
+                }
+            }
+        },
+        "request.HubAlertReq": {
+            "type": "object",
+            "required": [
+                "enabled"
+            ],
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "pageUrl": {
+                    "type": "string"
+                },
+                "secret": {
+                    "type": "string"
+                },
+                "webhook": {
                     "type": "string"
                 }
             }
