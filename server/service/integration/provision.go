@@ -16,6 +16,7 @@ const (
 	integrationRoute    = "/integration/kingdeeLingxing"
 	hubRoute            = "/integration/hub"
 	approvalRoute       = "/integration/approval"
+	alertRoute          = "/integration/alert"
 )
 
 // IntegrationAPIs is the sole manifest for integration API metadata.
@@ -49,6 +50,9 @@ var IntegrationAPIs = []system.SysApi{
 	{ApiGroup: integrationAPIGroup, Method: "GET", Path: approvalRoute + "/definition", Description: "读取飞书审批表单的栏位"},
 	{ApiGroup: integrationAPIGroup, Method: "GET", Path: approvalRoute + "/recent", Description: "获取最近通过的审批"},
 	{ApiGroup: integrationAPIGroup, Method: "POST", Path: approvalRoute + "/trial", Description: "试算审批表单（能看到审批内容）"},
+	{ApiGroup: integrationAPIGroup, Method: "GET", Path: alertRoute + "/setting", Description: "获取群提醒设置"},
+	{ApiGroup: integrationAPIGroup, Method: "PUT", Path: alertRoute + "/setting", Description: "修改群提醒设置"},
+	{ApiGroup: integrationAPIGroup, Method: "POST", Path: alertRoute + "/test", Description: "发送群提醒测试消息"},
 }
 
 // IntegrationMenus is the sole manifest for integration navigation; the first
