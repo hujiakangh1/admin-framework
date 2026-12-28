@@ -112,6 +112,7 @@ func (p *Provisioner) Migrate(ctx context.Context) error {
 		&blogModel.Article{}, &blogModel.CaseStudy{},
 		&blogModel.SiteProfile{}, &blogModel.SlugReservation{},
 		&blogModel.GitHubProject{},
+		&blogModel.VisitorLink{}, &blogModel.Visit{}, &blogModel.VisitPage{},
 	)
 }
 

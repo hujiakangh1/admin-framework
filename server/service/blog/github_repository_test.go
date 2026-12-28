@@ -88,7 +88,7 @@ func TestMissingBlogSchemaReportsGitHubProjectsTable(t *testing.T) {
 	sqlDB, err := db.DB()
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = sqlDB.Close() })
-	require.NoError(t, db.AutoMigrate(&blogModel.Article{}, &blogModel.CaseStudy{}, &blogModel.SiteProfile{}, &blogModel.SlugReservation{}))
+	require.NoError(t, db.AutoMigrate(&blogModel.Article{}, &blogModel.CaseStudy{}, &blogModel.SiteProfile{}, &blogModel.SlugReservation{}, &blogModel.VisitorLink{}, &blogModel.Visit{}, &blogModel.VisitPage{}))
 
 	missing, err := MissingBlogSchema(db)
 	require.NoError(t, err)

@@ -15,5 +15,8 @@ func MissingBlogSchema(db *gorm.DB) ([]string, error) {
 		&blog.SiteProfile{},
 		&blog.SlugReservation{},
 		&blog.GitHubProject{},
+		&blog.VisitorLink{},
+		&blog.Visit{},
+		&blog.VisitPage{},
 	)
 }
