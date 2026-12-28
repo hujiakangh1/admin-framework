@@ -127,7 +127,8 @@
       <span
         >{{ profile?.brandName || '工程手记' }} ·
         将业务问题，写成工程答案。</span
-      ><span>本站会记录访问情况</span><span>© {{ new Date().getFullYear() }}</span>
+      ><span>本站会记录访问情况</span
+      ><span>© {{ new Date().getFullYear() }}</span>
     </footer>
   </div>
 </template>
