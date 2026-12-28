@@ -48,3 +48,7 @@ type VisitorLink struct {
 	LastVisitAt *time.Time `json:"lastVisitAt"` // 没有访问时为 null
 	CreatedAt   time.Time  `json:"createdAt"`
 }
+
+type VisitorLinkList struct {
+	List []VisitorLink `json:"list"`
+}

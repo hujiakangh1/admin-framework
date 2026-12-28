@@ -34,4 +34,10 @@ func TestInitAPIgnoreInitializesExactBlogPublicGETPaths(t *testing.T) {
 	want := blogService.PublicGETPaths()
 	sort.Strings(want)
 	require.Equal(t, want, paths)
+
+	paths = nil
+	require.NoError(t, db.Model(&sysModel.SysIgnoreApi{}).
+		Where("method = ? AND path LIKE ?", "POST", "/public/%").
+		Pluck("path", &paths).Error)
+	require.Equal(t, blogService.PublicPOSTPaths(), paths)
 }

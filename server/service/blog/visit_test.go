@@ -22,6 +22,9 @@ const (
 	chromeWin = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
 
+// Shared, because loading the data file takes a while.
+var testRegions = blogService.NewRegionFinder(filepath.Join("..", "..", blogService.RegionDataPath))
+
 type visitFixture struct {
 	t     *testing.T
 	db    *gorm.DB
@@ -42,7 +45,7 @@ func newVisitFixture(t *testing.T) *visitFixture {
 	}).Error)
 	f := &visitFixture{
 		t: t, db: db,
-		visit: blogService.NewVisitService(db, blogService.NewRegionFinder(filepath.Join("..", "..", blogService.RegionDataPath))),
+		visit: blogService.NewVisitService(db, testRegions),
 		links: blogService.NewVisitorLinkService(db),
 		now:   time.Date(2026, 12, 28, 2, 0, 0, 0, time.UTC),
 	}

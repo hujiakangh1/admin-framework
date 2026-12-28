@@ -135,17 +135,17 @@ func TestUpgradeAccessDoesNotReapplyUnchangedManifest(t *testing.T) {
 func TestManifestFingerprintUsesProjection(t *testing.T) {
 	apis := []system.SysApi{{ApiGroup: "g", Method: "GET", Path: "/a", Description: "d"}}
 	menus := []system.SysBaseMenu{{MenuLevel: 1, Name: "m", Path: "p", Component: "c", Sort: 1, Meta: system.Meta{Title: "t", Icon: "i"}}}
-	base, err := manifestFingerprint(accessProjection(apis, menus, nil, nil))
+	base, err := manifestFingerprint(accessProjection(apis, menus, nil, nil, nil))
 	require.NoError(t, err)
 
 	apis[0].ID = 99
 	menus[0].ID = 7
-	same, err := manifestFingerprint(accessProjection(apis, menus, nil, nil))
+	same, err := manifestFingerprint(accessProjection(apis, menus, nil, nil, nil))
 	require.NoError(t, err)
 	require.Equal(t, base, same)
 
 	menus[0].MenuLevel = 2
-	changed, err := manifestFingerprint(accessProjection(apis, menus, nil, nil))
+	changed, err := manifestFingerprint(accessProjection(apis, menus, nil, nil, nil))
 	require.NoError(t, err)
 	require.NotEqual(t, base, changed)
 }
