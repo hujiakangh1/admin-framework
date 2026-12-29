@@ -3,7 +3,7 @@ name: Sync to Gitee
 # 每次 master 有新提交时，把 master 同步到 Gitee 镜像仓库。
 # 需要在 GitHub 仓库 Settings -> Secrets and variables -> Actions 中配置 GITEE_TOKEN（Gitee 私人令牌）。
 # GitHub 是唯一的提交入口，Gitee 只作镜像：使用强推，以 GitHub 的 master 覆盖 Gitee 的 master。
-# 注意：Gitee master 由 Jenkins 轮询并自动发版到生产，本工作流每次成功运行都会触发一次生产发版。
+# 注意：生产发版由 Jenkins 直接轮询 GitHub master 触发，与本工作流无关；本工作流失败只影响镜像，不影响发版。
 # 不要在 Gitee 上直接提交，否则这些提交会在下次同步时被覆盖。
 
 on:

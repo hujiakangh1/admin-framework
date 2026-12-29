@@ -8,7 +8,7 @@
 ## 1. 架构总览
 
 ```
-Gitee master 提交
+GitHub master 提交（Gitee 仅为镜像，不触发发版）
    │
    │  Jenkins SCM Poll（H/5 * * * *，仅 Commit 变化时构建）
    ▼
@@ -79,7 +79,7 @@ release 包内不含上述任何内容，也不含密码、密钥、`node_module
 | `mysql-app.cnf` | `gva_app` 连接凭据 | svc-jenkins 只读 |
 | `mysql-backup.cnf` | `gva_backup` 备份凭据 | svc-jenkins 只读 |
 | `mysql-app.json` | 应用账号元数据（用于生成生产配置） | svc-jenkins 只读 |
-| `ssh\gitee_deploy_ed25519` | Gitee Deploy Key 私钥 | 无（导入 Jenkins Credentials 后应轮换） |
+| `ssh\gitee_deploy_ed25519` | Gitee Deploy Key 私钥（发版已不再使用） | 无（导入 Jenkins Credentials 后应轮换） |
 | `bootstrap-credentials.txt` | svc-jenkins / svc-gva 初始密码 | 无 |
 
 > **运维要求**：`bootstrap-credentials.txt` 中的密码在 Jenkins 与 Windows 服务配置完成后应立即轮换，
@@ -242,18 +242,22 @@ HTML 入口设置 `no-cache, no-store, must-revalidate`。
 | --- | --- |
 | 访问入口 | `http://127.0.0.1:8080/`（仅本机） |
 | 服务身份 | `CLOUDSVR\svc-jenkins` |
-| Job 名称 | `gva-production-pipeline` |
-| SCM Poll | `H/5 * * * *`（仅 Commit 变化时构建） |
+| Job 名称 | `gva-production` |
+| 源码地址 | `https://github.com/hujiakangh1/admin-framework.git`（公开仓库，无需凭据；浅克隆，深度 1） |
+| SCM Poll | `H/5 * * * *`（仅 Commit 变化时构建，默认 `ACTION=deploy`，即合入 `master` 就会自动发版） |
 | 发布分支 | `master` |
 | 并发 | `disableConcurrentBuilds()`，同环境仅 1 条流水线 |
 | 构建保留 | 最近 30 次 / 90 天 |
 | 工具路径 | Go `D:\gva\tools\go\bin`、pnpm `D:\gva\tools\pnpm`、Git `C:\Program Files\Git\cmd` |
 
+轮询由 Jenkinsfile 中的 `pollSCM` 登记，流水线每次运行都会重新写入；只在 Jenkins 页面上关闭轮询，下次运行后会恢复。
+已经用 `build-only` 构建过的 Commit 不会再被轮询触发，需要手动以 `ACTION=deploy` 构建才能上线。
+
 ### Credentials（仅名称，值不入库）
 
 | ID | 类型 | 用途 |
 | --- | --- | --- |
-| `gitee-ssh-deploy-key` | SSH Username with private key | 拉取仓库 |
+| `gitee-ssh-deploy-key` | SSH Username with private key | 原用于从 Gitee 拉取仓库；2026-12-29 起改用 GitHub，任务不再引用 |
 | `svc-gva-password` | Secret text | 服务身份（安装时使用） |
 | `smtp-notify` | Username with password | 构建通知（待提供） |
 
