@@ -149,7 +149,7 @@ describe('hub labels', () => {
       'other'
     ])
     const hr =
-      'source_missing parent_missing source_invalid target_exists target_repeated target_missing target_in_use organization_changed audit_lost'
+      'source_missing parent_missing source_invalid target_exists target_repeated target_missing target_in_use organization_changed audit_lost status_unknown number_changed account_unclear account_refused'
     expect(hr.split(' ').map(hubErrorLabel)).toEqual([
       '来源查不到',
       '缺少上级',
@@ -159,7 +159,11 @@ describe('hub labels', () => {
       '金蝶资料不存在',
       '金蝶资料已被使用',
       '所属组织变化',
-      '金蝶未恢复审核'
+      '金蝶未恢复审核',
+      '人员状态待确认',
+      '工号变化',
+      '登录账号不确定',
+      '登录账号未停用'
     ])
     expect(hubErrorLabel('rejected:11')).toBe('对方拒绝（11）')
     expect(hubErrorLabel('other:11')).toBe('other:11')

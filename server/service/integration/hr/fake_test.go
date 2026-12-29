@@ -1,6 +1,7 @@
 package hr
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -26,12 +27,15 @@ import (
 	"gorm.io/gorm/logger"
 )
 
-const sourceField = "F_BS_ID"
+const (
+	sourceField = "F_BS_ID"
+	leftStatus  = "8"
+)
 
 // record is one Kingdee document, by field name as in queries.
 type record map[string]string
 
-var keyFields = map[string]string{"BD_Department": "FDEPTID", "HR_ORG_HRPOST": "FPOSTID"}
+var keyFields = map[string]string{"BD_Department": "FDEPTID", "HR_ORG_HRPOST": "FPOSTID", "BD_Empinfo": "FID", "BD_NEWSTAFF": "FSTAFFID", "SEC_User": "FUserID"}
 
 // fakeKingdee keeps documents and answers the calls the flows make. It knows
 // only filters of the form A = 'x' AND B IN ('y',1).
@@ -49,8 +53,9 @@ type fakeKingdee struct {
 	refuseUnAudit bool   // e.g. used by other documents
 	refuseName    string // no document may get this name
 	refuseSubmit  bool
-	dropCreates   bool // creates are saved but never answered
-	dropUnAudit   bool // the network fails right after the next un-audit
+	refuseForbid  string // no document of this form can be switched off
+	dropCreates   bool   // creates are saved but never answered
+	dropUnAudit   bool   // the network fails right after the next un-audit
 	offline       bool
 	wrongKey      bool // updates create a document, as with a wrong key field
 }
@@ -247,7 +252,7 @@ func (f *fakeKingdee) operate(form, name string, ids []string) string {
 		f.t.Errorf("unexpected operation %q", name)
 		return refusal
 	}
-	if name == "UnAudit" && f.refuseUnAudit || name == "Submit" && f.refuseSubmit {
+	if name == "UnAudit" && f.refuseUnAudit || name == "Submit" && f.refuseSubmit || name == "Forbid" && f.refuseForbid == form {
 		return refusal
 	}
 	for _, rec := range f.forms[form] {
@@ -331,10 +336,12 @@ type fixture struct {
 	db            *gorm.DB
 	runner        *hub.Runner
 	kingdee       *fakeKingdee
+	all           []hub.Flow
 	flows         []string // switched on
 	organizations []beisen.Organization
 	employees     []beisen.Employee
 	positions     []beisen.Position
+	employments   []beisen.Employment // of people who are not at work
 }
 
 func newFixture(t *testing.T, kingdeeOptions, flow string) *fixture {
@@ -349,15 +356,17 @@ func newFixture(t *testing.T, kingdeeOptions, flow string) *fixture {
 	})
 	require.NoError(t, db.AutoMigrate(&integrationModel.HubFlow{}, &integrationModel.HubTask{}, &integrationModel.HubTaskLog{}, &integrationModel.HubDocLink{}, &integrationModel.HubSourceItem{}, &integrationModel.HubAPIUsage{}, &integrationModel.KingdeeLingxingConfig{}, &integrationModel.KingdeeLingxingMapping{}))
 
-	f := &fixture{t: t, db: db, kingdee: newFakeKingdee(t)}
+	fields := DefaultFields()
+	fields.LeftStatuses = []string{leftStatus}
+	f := &fixture{t: t, db: db, kingdee: newFakeKingdee(t), all: flowsWith(fields)}
 	beisenServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/token") {
 			fmt.Fprint(w, `{"access_token":"t"}`)
 			return
 		}
 		var request struct {
-			PositionOIDs []any `json:"oIds"`
-			Latest       bool  `json:"isGetLatestRecord"` // could be a transfer planned for later
+			OIDs   []any `json:"oIds"`
+			Latest bool  `json:"isGetLatestRecord"` // could be a transfer planned for later
 		}
 		if err := json.NewDecoder(r.Body).Decode(&request); err != nil {
 			t.Errorf("unreadable request: %v", err)
@@ -375,13 +384,20 @@ func newFixture(t *testing.T, kingdeeOptions, flow string) *fixture {
 			for _, e := range f.employees {
 				rows = append(rows, map[string]any{
 					"employeeInfo": map[string]any{"userID": e.UserID, "name": e.Name},
-					"recordInfo":   map[string]any{"userID": e.UserID, "jobNumber": e.JobNumber, "oIdDepartment": e.DepartmentOID, "oIdJobPosition": e.PositionOID},
+					"recordInfo":   map[string]any{"userID": e.UserID, "jobNumber": e.JobNumber, "oIdDepartment": e.DepartmentOID, "oIdJobPosition": e.PositionOID, "employeeStatus": cmp.Or(e.Status, "3"), "startDate": day(e.StartDate)},
 				})
 			}
 			reply["data"], reply["isLastData"], reply["total"] = rows, true, len(rows)
+		case strings.HasSuffix(r.URL.Path, "/GetServiceInfoByIds"):
+			for _, e := range f.employments {
+				if slices.Contains(request.OIDs, any(float64(e.UserID))) {
+					rows = append(rows, map[string]any{"userID": e.UserID, "employeeStatus": e.Status, "lastWorkDate": day(e.LastWorkDate)})
+				}
+			}
+			reply["data"] = rows
 		case strings.HasSuffix(r.URL.Path, "/GetByOIds"):
 			for _, p := range f.positions {
-				if slices.Contains(request.PositionOIDs, any(p.OID)) {
+				if slices.Contains(request.OIDs, any(p.OID)) {
 					rows = append(rows, map[string]any{"oId": p.OID, "name": p.Name, "status": status[p.Active]})
 				}
 			}
@@ -405,15 +421,23 @@ func newFixture(t *testing.T, kingdeeOptions, flow string) *fixture {
 		require.NoError(t, err)
 	}
 	f.enable(flow)
-	f.runner = hub.NewRunner(db, Flows(), zap.NewNop())
+	f.runner = hub.NewRunner(db, f.all, zap.NewNop())
 	return f
 }
 
 func (f *fixture) enable(flow string) {
 	f.t.Helper()
-	_, err := hub.UpdateFlow(f.db, Flows(), hub.FlowSettings{Flow: flow, Enabled: true, IntervalMinutes: 30}, time.Now())
+	_, err := hub.UpdateFlow(f.db, f.all, hub.FlowSettings{Flow: flow, Enabled: true, IntervalMinutes: 30}, time.Now())
 	require.NoError(f.t, err)
 	f.flows = append(f.flows, flow)
+}
+
+// day is how Beisen sends a date.
+func day(t time.Time) any {
+	if t.IsZero() {
+		return nil
+	}
+	return t.Format("2006-01-02T15:04:05")
 }
 
 // newDepartments is a fixture with the root company mapped to organization 100.
@@ -488,7 +512,7 @@ func (f *fixture) retry(oid int64) {
 
 func (f *fixture) retryOf(key string) {
 	f.t.Helper()
-	result, err := hub.NewAdmin(f.db, Flows()).Act(hub.Action{Name: hub.ActionRetry, IDs: []uint{f.taskOf(key).ID}}, time.Now())
+	result, err := hub.NewAdmin(f.db, f.all).Act(hub.Action{Name: hub.ActionRetry, IDs: []uint{f.taskOf(key).ID}}, time.Now())
 	require.NoError(f.t, err)
 	require.Equal(f.t, 1, result.Done)
 }

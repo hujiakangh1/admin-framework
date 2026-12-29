@@ -22,5 +22,5 @@ func TestFlowNames(t *testing.T) {
 	for _, flow := range All() {
 		names = append(names, flow.Name)
 	}
-	require.Equal(t, []string{"hr_department", "hr_position", "feishu_expense", "feishu_payment"}, names)
+	require.Equal(t, []string{"hr_department", "hr_position", "hr_employee", "feishu_expense", "feishu_payment"}, names)
 }

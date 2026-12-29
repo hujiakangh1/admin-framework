@@ -256,7 +256,7 @@ func newFixture(t *testing.T, polls bool) *flowFixture {
 	))
 	f := &flowFixture{t: t, db: db, now: flowStart.AddDate(0, 0, 20), feishu: &fakeFeishu{fail: map[string]string{}}}
 	f.books = &fakeBooks{t: t, documents: map[string][]document{}, rows: map[string]string{
-		"BD_NEWSTAFF": `[["1","N1","x","ORG","A","D01","P1"]]`,
+		"BD_NEWSTAFF": `[["1","N1","x","ORG","A","C","D01","P1"]]`,
 		"BD_Expense":  `[["1","6601","差旅费","A","C"]]`,
 		"BD_Supplier": `[["1","S01","甲公司","A","C"]]`,
 	}}

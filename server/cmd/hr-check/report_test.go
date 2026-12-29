@@ -82,3 +82,12 @@ func TestReportRefusesUnsafeFolders(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "keep", string(content))
 }
+
+func readAll(t *testing.T, path string) [][]string {
+	t.Helper()
+	content, err := os.ReadFile(path)
+	require.NoError(t, err)
+	records, err := csv.NewReader(bytes.NewReader(bytes.TrimPrefix(content, []byte("\uFEFF")))).ReadAll()
+	require.NoError(t, err)
+	return records
+}

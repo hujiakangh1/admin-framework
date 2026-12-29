@@ -1,4 +1,4 @@
-// Package hr syncs departments and positions from Beisen to Kingdee.
+// Package hr syncs departments, positions and employees from Beisen to Kingdee.
 package hr
 
 import (
@@ -27,11 +27,15 @@ var defaultFieldFile []byte
 
 // FieldMap names the Kingdee forms and fields to read.
 type FieldMap struct {
-	CompanyTypes []string   `json:"companyTypes"` // Beisen organization types that are companies
+	CompanyTypes []string `json:"companyTypes"` // Beisen organization types that are companies
+	// LeftStatuses are the Beisen employee statuses of people who have left.
+	// While it is empty, nobody is treated as having left.
+	LeftStatuses []string   `json:"leftStatuses"`
 	Department   FormFields `json:"department"`
 	Employee     FormFields `json:"employee"`
 	Assignment   FormFields `json:"assignment"` // who works in which department
 	Position     FormFields `json:"position"`   // a position belongs to one department
+	User         FormFields `json:"user"`       // who can log in
 }
 
 // FormFields leaves a field empty when the form does not have it.
@@ -48,9 +52,12 @@ type FormFields struct {
 	DepartmentField     string `json:"departmentField"`
 	PositionField       string `json:"positionField"`
 	SourceField         string `json:"sourceField"` // the Beisen ID; empty for the one of the connection
+	EmployeeField       string `json:"employeeField"`
 
-	// These two are only written.
+	// These are only written.
 	CreateOrgField string         `json:"createOrgField"`
+	UseOrgField    string         `json:"useOrgField"` // when OrgField is not read
+	StartDateField string         `json:"startDateField"`
 	CreateDefaults map[string]any `json:"createDefaults"` // more values of a new document
 }
 
@@ -64,7 +71,7 @@ func (f FormFields) WithSource(field string) FormFields {
 func (f FormFields) columns() []string {
 	return []string{
 		f.KeyField, f.NumberField, f.StaffNumberField, f.NameField, f.ParentField, f.OrgField, f.StatusField,
-		f.DocumentStatusField, f.DepartmentField, f.PositionField, f.SourceField,
+		f.DocumentStatusField, f.DepartmentField, f.PositionField, f.SourceField, f.EmployeeField,
 	}
 }
 
@@ -80,7 +87,7 @@ func (f FormFields) validate(required, unsupported []string) error {
 	if slices.ContainsFunc(unsupported, func(field string) bool { return field != "" }) {
 		return errors.New("填写了这种资料没有的字段")
 	}
-	for _, field := range append(f.columns(), f.CreateOrgField) {
+	for _, field := range append(f.columns(), f.CreateOrgField, f.UseOrgField, f.StartDateField) {
 		if field == "" {
 			continue
 		}
@@ -124,11 +131,17 @@ func ReadFields(path string) (FieldMap, error) {
 	if len(fields.CompanyTypes) == 0 || slices.Contains(fields.CompanyTypes, "") {
 		return fields, errors.New("companyTypes 必须填写")
 	}
+	if slices.Contains(fields.LeftStatuses, "") {
+		return fields, errors.New("leftStatuses 不能有空值")
+	}
 	if fields.Assignment.Form == "" && path != "" { // files written for the first hr-check
 		fields.Assignment = DefaultFields().Assignment
 	}
 	if fields.Position.Form == "" && path != "" {
 		fields.Position = DefaultFields().Position
+	}
+	if fields.User.Form == "" && path != "" {
+		fields.User = DefaultFields().User
 	}
 	d, e, a, p := fields.Department, fields.Employee, fields.Assignment, fields.Position
 	if err := d.validate([]string{d.KeyField, d.NumberField, d.NameField, d.ParentField, d.OrgField, d.StatusField}, []string{d.StaffNumberField, d.DepartmentField, d.PositionField}); err != nil {
@@ -143,6 +156,10 @@ func ReadFields(path string) (FieldMap, error) {
 	if err := p.validate([]string{p.KeyField, p.NumberField, p.NameField, p.OrgField, p.StatusField, p.DepartmentField}, []string{p.StaffNumberField, p.ParentField, p.PositionField}); err != nil {
 		return fields, fmt.Errorf("position：%w", err)
 	}
+	u := fields.User
+	if err := u.validate([]string{u.KeyField, u.NumberField, u.NameField, u.StatusField, u.EmployeeField}, []string{u.StaffNumberField, u.ParentField, u.OrgField, u.DepartmentField, u.PositionField, u.SourceField}); err != nil {
+		return fields, fmt.Errorf("user：%w", err)
+	}
 	return fields, nil
 }
 
@@ -155,7 +172,7 @@ type Querier interface {
 type Item struct {
 	ID, Number, StaffNumber, Name                  string
 	ParentNumber, DepartmentNumber, PositionNumber string
-	Org, SourceID                                  string
+	Org, SourceID, EmployeeNumber                  string
 	Audited, Disabled                              bool
 }
 
@@ -192,7 +209,7 @@ func Load(ctx context.Context, client Querier, f FormFields, filter string) ([]I
 		items = append(items, Item{
 			ID: cell(0), Number: cell(1), StaffNumber: cell(2), Name: cell(3), ParentNumber: cell(4), Org: cell(5),
 			Disabled: cell(6) == forbidden, Audited: cell(7) == audited,
-			DepartmentNumber: cell(8), PositionNumber: cell(9), SourceID: cell(10),
+			DepartmentNumber: cell(8), PositionNumber: cell(9), SourceID: cell(10), EmployeeNumber: cell(11),
 		})
 	}
 	return items, nil

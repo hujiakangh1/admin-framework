@@ -19,7 +19,12 @@ func TestArguments(t *testing.T) {
 		"missing fields file":     {"--compare", "x", "--kingdee-fields", "none.json"},
 		"extra argument":          {"--probe", "extra"},
 		"negative user":           {"--probe", "--user", "-1"},
-		"unknown flag":            {"--stamp", "x"},
+		"unknown flag":            {"--unknown", "x"},
+		"compare and stamp":       {"--compare", "x", "--stamp", "x", "--confirm-account", "a"},
+		"stamp without account":   {"--stamp", "x"},
+		"account without stamp":   {"--compare", "x", "--confirm-account", "a"},
+		"stamp with Beisen":       {"--stamp", "x", "--confirm-account", "a", "--beisen", "1"},
+		"missing stamp file":      {"--stamp", "none.csv", "--confirm-account", "a"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var output bytes.Buffer

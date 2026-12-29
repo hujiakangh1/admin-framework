@@ -171,7 +171,7 @@ func TestEmployee(t *testing.T) {
 
 func TestPostedDepartment(t *testing.T) {
 	posting := func(forbidden, department string) []any {
-		return []any{"1", "N1", "x", "ORG", forbidden, department, "P1"}
+		return []any{"1", "N1", "x", "ORG", forbidden, "C", department, "P1"}
 	}
 	for name, test := range map[string]struct {
 		rows    [][]any

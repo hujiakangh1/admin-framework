@@ -138,39 +138,39 @@ func (s departmentSync) save(ctx context.Context, x *hub.Exec) error {
 	return change(ctx, client, fields, *item, values)
 }
 
-// usableDepartment returns a department that others can refer to, or waits for
-// it. label tells what it is to them.
-func usableDepartment(ctx context.Context, client *kingdee.HTTPClient, fields FormFields, oid int64, label string) (Item, error) {
-	found, err := bySource(ctx, client, fields, departmentKey(oid))
+// usable returns a document that others can refer to, or waits for it. label
+// tells what it is to them.
+func usable(ctx context.Context, client *kingdee.HTTPClient, fields FormFields, sourceID, label string) (Item, error) {
+	found, err := bySource(ctx, client, fields, sourceID)
 	switch {
 	case err != nil:
 		return Item{}, err
 	case len(found) == 0:
-		return Item{}, waitFor(label, oid, "金蝶里没有")
+		return Item{}, waitFor(label, sourceID, "金蝶里没有")
 	case len(found) > 1:
-		return Item{}, waitFor(label, oid, "金蝶有多条资料写了它的北森 ID")
+		return Item{}, waitFor(label, sourceID, "金蝶有多条资料写了它的北森 ID")
 	case found[0].Disabled:
-		return Item{}, waitFor(label, oid, "金蝶里已禁用")
+		return Item{}, waitFor(label, sourceID, "金蝶里已禁用")
 	case !found[0].Audited:
-		return Item{}, waitFor(label, oid, "金蝶里未审核")
+		return Item{}, waitFor(label, sourceID, "金蝶里未审核")
 	}
 	return found[0], nil
 }
 
-func waitFor(label string, oid int64, reason string) error {
-	return hub.Wait(fmt.Sprintf("%s %d 还没有同步完成：%s", label, oid, reason))
+func waitFor(label, sourceID, reason string) error {
+	return hub.Wait(fmt.Sprintf("%s %s 还没有同步完成：%s", label, sourceID, reason))
 }
 
 // usableParent returns the parent's number in Kingdee, or waits until item can
 // be put under it. item is nil for a new department.
 func usableParent(ctx context.Context, client *kingdee.HTTPClient, fields FormFields, oid int64, org string, item *Item) (string, error) {
 	const label = "上级部门"
-	parent, err := usableDepartment(ctx, client, fields, oid, label)
+	parent, err := usable(ctx, client, fields, departmentKey(oid), label)
 	switch {
 	case err != nil:
 		return "", err
 	case !strings.EqualFold(parent.Org, org):
-		return "", waitFor(label, oid, fmt.Sprintf("在金蝶属于组织 %s，应为 %s", parent.Org, org))
+		return "", waitFor(label, departmentKey(oid), fmt.Sprintf("在金蝶属于组织 %s，应为 %s", parent.Org, org))
 	case item == nil || item.ParentNumber == parent.Number:
 		return parent.Number, nil
 	}
@@ -181,7 +181,7 @@ func usableParent(ctx context.Context, client *kingdee.HTTPClient, fields FormFi
 			break
 		}
 		if strings.EqualFold(above.ParentNumber, item.Number) {
-			return "", waitFor(label, oid, "在金蝶里还是这个部门的下级")
+			return "", waitFor(label, departmentKey(oid), "在金蝶里还是这个部门的下级")
 		}
 		next, err := Load(ctx, client, fields, equals(fields.NumberField, above.ParentNumber)+" AND "+equals(fields.OrgField, org))
 		if err != nil {

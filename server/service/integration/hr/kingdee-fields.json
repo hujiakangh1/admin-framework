@@ -1,5 +1,6 @@
 {
   "companyTypes": ["1"],
+  "leftStatuses": [],
   "department": {
     "form": "BD_Department",
     "keyField": "FDEPTID",
@@ -19,19 +20,28 @@
     "numberField": "FNumber",
     "staffNumberField": "FStaffNumber",
     "nameField": "FName",
+    "createOrgField": "FCreateOrgId.FNumber",
+    "useOrgField": "FUseOrgId.FNumber",
     "statusField": "FForbidStatus",
-    "sourceField": ""
+    "documentStatusField": "FDocumentStatus",
+    "sourceField": "",
+    "createDefaults": {}
   },
   "assignment": {
     "form": "BD_NEWSTAFF",
     "keyField": "FSTAFFID",
     "numberField": "FNumber",
     "nameField": "FName",
+    "employeeField": "FEmpInfoId.FNumber",
     "departmentField": "FDept.FNumber",
     "positionField": "FPosition.FNumber",
+    "startDateField": "FStartDate",
     "orgField": "FUseOrgId.FNumber",
+    "createOrgField": "FCreateOrgId.FNumber",
     "statusField": "FForbidStatus",
-    "sourceField": ""
+    "documentStatusField": "FDocumentStatus",
+    "sourceField": "",
+    "createDefaults": {}
   },
   "position": {
     "form": "HR_ORG_HRPOST",
@@ -45,5 +55,13 @@
     "documentStatusField": "FDocumentStatus",
     "sourceField": "",
     "createDefaults": {}
+  },
+  "user": {
+    "form": "SEC_User",
+    "keyField": "FUserID",
+    "numberField": "FNumber",
+    "nameField": "FName",
+    "employeeField": "FLinkObject.FNumber",
+    "statusField": "FForbidStatus"
   }
 }

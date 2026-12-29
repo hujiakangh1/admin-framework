@@ -14,9 +14,10 @@ import (
 const interval = 30 * time.Minute
 
 // Flows lists the flows from Beisen to Kingdee in the order to switch them on.
-func Flows() []hub.Flow {
-	fields := DefaultFields()
-	return []hub.Flow{departmentSync{fields}.flow(), positionSync{fields}.flow()}
+func Flows() []hub.Flow { return flowsWith(DefaultFields()) }
+
+func flowsWith(fields FieldMap) []hub.Flow {
+	return []hub.Flow{departmentSync{fields}.flow(), positionSync{fields}.flow(), employeeSync{fields}.flow()}
 }
 
 // organizationTree reads the organizations and refuses a tree without any

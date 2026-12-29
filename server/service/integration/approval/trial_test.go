@@ -85,7 +85,7 @@ func newRemote(t *testing.T) *remote {
 			form(reasonWidget, totalWidget, table(row("差旅费", "300.5"))) + `}}`,
 		"users/ou_1": `{"code":0,"data":{"user":{"employee_no":"E001"}}}`,
 	}, kingdee: map[string]string{
-		"BD_NEWSTAFF": `[["1","N1","x","ORG","A","D01","P1"]]`,
+		"BD_NEWSTAFF": `[["1","N1","x","ORG","A","C","D01","P1"]]`,
 		"BD_Expense":  `[["1","6601","差旅费","A","C"]]`,
 	}}
 	require.NoError(t, r.db.AutoMigrate(&integrationModel.KingdeeLingxingConfig{}, &integrationModel.HubAPIUsage{}))
@@ -195,7 +195,7 @@ func TestTrialRefusals(t *testing.T) {
 	require.ErrorContains(t, err, "请选择一张审批")
 
 	require.NoError(t, r.db.Migrator().DropTable(&integrationModel.KingdeeLingxingMapping{}))
-	r.kingdee["BD_NEWSTAFF"] = `[["1","N1","x","ORG","A","D01","P1"]]`
+	r.kingdee["BD_NEWSTAFF"] = `[["1","N1","x","ORG","A","C","D01","P1"]]`
 	_, err = r.trial(expense(t))
 	require.Error(t, err)
 	var shown *ReadError
