@@ -43,7 +43,7 @@ func menuNames(t *testing.T, db *gorm.DB) map[string]uint {
 	return names
 }
 
-func TestPruneRetiredMenusRemovesSubtreesAndKeepsMediaLibrary(t *testing.T) {
+func TestPruneRetiredMenusRemovesSubtreesAndKeepsMediaAndAnnouncements(t *testing.T) {
 	db := newMenuPruneDB(t)
 	dashboard := createMenu(t, db, "dashboard", 0)
 	superAdmin := createMenu(t, db, "superAdmin", 0)
@@ -55,14 +55,15 @@ func TestPruneRetiredMenusRemovesSubtreesAndKeepsMediaLibrary(t *testing.T) {
 	autoCode := createMenu(t, db, "autoCode", tools.ID)
 	createMenu(t, db, "deepChild", autoCode.ID)
 	plugin := createMenu(t, db, "plugin", 0)
-	createMenu(t, db, "anInfo", plugin.ID)
+	anInfo := createMenu(t, db, "anInfo", plugin.ID)
+	createMenu(t, db, "installPlugin", plugin.ID)
 	state := createMenu(t, db, "state", 0)
 
 	admin := system.SysAuthority{AuthorityId: 888, AuthorityName: "admin", DefaultRouter: "dashboard"}
 	viewer := system.SysAuthority{AuthorityId: 8881, AuthorityName: "viewer", DefaultRouter: "state"}
 	require.NoError(t, db.Create(&admin).Error)
 	require.NoError(t, db.Create(&viewer).Error)
-	require.NoError(t, db.Model(&admin).Association("SysBaseMenus").Append([]system.SysBaseMenu{dashboard, upload, customer, autoCode}))
+	require.NoError(t, db.Model(&admin).Association("SysBaseMenus").Append([]system.SysBaseMenu{dashboard, upload, customer, autoCode, anInfo}))
 	require.NoError(t, db.Model(&viewer).Association("SysBaseMenus").Append([]system.SysBaseMenu{dashboard, state}))
 	btn := system.SysBaseMenuBtn{Name: "add", SysBaseMenuID: customer.ID}
 	require.NoError(t, db.Create(&btn).Error)
@@ -72,21 +73,31 @@ func TestPruneRetiredMenusRemovesSubtreesAndKeepsMediaLibrary(t *testing.T) {
 	preview, err := PlanRetiredMenuPrune(db)
 	require.NoError(t, err)
 	require.Len(t, preview.Delete, 8)
-	require.Len(t, menuNames(t, db), 12, "preview must not write")
+	require.Len(t, menuNames(t, db), 13, "preview must not write")
 
 	plan, err := PruneRetiredMenus(db)
 	require.NoError(t, err)
 	require.Len(t, plan.Delete, 8)
-	require.NotNil(t, plan.MoveMedia)
+	require.Len(t, plan.Move, 2)
+	require.Equal(t, "upload", plan.Move[0].Name)
+	require.Equal(t, "anInfo", plan.Move[1].Name)
 	require.Equal(t, []uint{8881}, plan.ResetAuthorities)
 
 	require.Equal(t, map[string]uint{
 		"dashboard": 0, "superAdmin": 0, "authority": superAdmin.ID, "upload": superAdmin.ID,
+		"anInfo": superAdmin.ID,
 	}, menuNames(t, db))
+
+	var moved system.SysBaseMenu
+	require.NoError(t, db.First(&moved, upload.ID).Error)
+	require.Equal(t, 13, moved.Sort)
+	moved = system.SysBaseMenu{}
+	require.NoError(t, db.First(&moved, anInfo.ID).Error)
+	require.Equal(t, 14, moved.Sort)
 
 	var adminMenus []system.SysBaseMenu
 	require.NoError(t, db.Model(&admin).Association("SysBaseMenus").Find(&adminMenus))
-	require.Len(t, adminMenus, 2, "only dashboard and upload links remain")
+	require.Len(t, adminMenus, 3, "only dashboard, upload and anInfo links remain")
 	var count int64
 	require.NoError(t, db.Model(&system.SysBaseMenuBtn{}).Count(&count).Error)
 	require.Zero(t, count)
@@ -100,17 +111,19 @@ func TestPruneRetiredMenusRemovesSubtreesAndKeepsMediaLibrary(t *testing.T) {
 	again, err := PruneRetiredMenus(db)
 	require.NoError(t, err)
 	require.Empty(t, again.Delete)
-	require.Nil(t, again.MoveMedia)
+	require.Empty(t, again.Move)
 }
 
-func TestPruneRetiredMenusDeletesMediaLibraryWithoutSuperAdmin(t *testing.T) {
+func TestPruneRetiredMenusDeletesKeptMenusWithoutSuperAdmin(t *testing.T) {
 	db := newMenuPruneDB(t)
 	example := createMenu(t, db, "example", 0)
 	createMenu(t, db, "upload", example.ID)
+	plugin := createMenu(t, db, "plugin", 0)
+	createMenu(t, db, "anInfo", plugin.ID)
 
 	plan, err := PruneRetiredMenus(db)
 	require.NoError(t, err)
-	require.Nil(t, plan.MoveMedia)
-	require.Len(t, plan.Delete, 2)
+	require.Empty(t, plan.Move)
+	require.Len(t, plan.Delete, 4)
 	require.Empty(t, menuNames(t, db))
 }

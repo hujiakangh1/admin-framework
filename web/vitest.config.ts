@@ -15,6 +15,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['src/**/*.test.ts'],
+    setupFiles: ['./vitest.setup.ts'],
     // Loaded by Node directly, Element Plus gets the wrong async-validator
     // export and every form check silently passes.
     server: { deps: { inline: ['element-plus'] } }

@@ -36,10 +36,17 @@ func bizModels() []interface{} {
 		integration.HubDocLink{},
 		integration.HubAPIUsage{},
 		integration.HubSourceItem{},
+		integration.HubApprovalForm{},
+		integration.HubApprovalItem{},
+		integration.HubAlertChannel{},
+		integration.HubAlertState{},
 		blog.Article{},
 		blog.CaseStudy{},
 		blog.SiteProfile{},
 		blog.SlugReservation{},
 		blog.GitHubProject{},
+		blog.VisitorLink{},
+		blog.Visit{},
+		blog.VisitPage{},
 	}
 }

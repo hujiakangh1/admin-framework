@@ -10,6 +10,7 @@
   } from '@/types/integrationHub'
   import { formatDateTime } from '../labels'
   import { usePagedList } from '../usePagedList'
+  import AlertDialog from './AlertDialog.vue'
   import FlowCards from './FlowCards.vue'
   import TaskDrawer from './TaskDrawer.vue'
   import {
@@ -48,6 +49,7 @@
   const drawer = ref<InstanceType<typeof TaskDrawer>>()
   const drawerOpen = ref(false)
   const drawerTaskId = ref<number>()
+  const alertsOpen = ref(false)
 
   function showCount(flow: string, status: string) {
     Object.assign(filters, defaults, { flow, status })
@@ -166,11 +168,14 @@
 
 <template>
   <div class="integration-page">
-    <div class="integration-heading">
-      <h1>流程任务</h1>
-      <p>
-        查看每张单据处理到哪一步，并处理失败的任务。失败会自动重试，仍不成功的转为“待人工”：排除原因后点“重试”，不再需要的点“忽略”。
-      </p>
+    <div class="integration-heading hub-heading">
+      <div>
+        <h1>流程任务</h1>
+        <p>
+          查看每张单据处理到哪一步，并处理失败的任务。失败会自动重试，仍不成功的转为“待人工”：排除原因后点“重试”，不再需要的点“忽略”。
+        </p>
+      </div>
+      <el-button icon="bell" @click="alertsOpen = true">群提醒</el-button>
     </div>
 
     <FlowCards
@@ -343,10 +348,19 @@
       :busy="busy"
       @action="(name, task) => act(name, [task])"
     />
+    <AlertDialog v-model="alertsOpen" />
   </div>
 </template>
 
 <style lang="scss">
+  .hub-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
   .hub-skipped {
     max-height: 240px;
     margin: 8px 0 0;

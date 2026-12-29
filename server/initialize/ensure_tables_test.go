@@ -36,6 +36,9 @@ func TestEnsureTablesCreatesAndRequiresBlogTables(t *testing.T) {
 		{name: "case studies", model: &blog.CaseStudy{}},
 		{name: "site profiles", model: &blog.SiteProfile{}},
 		{name: "slug reservations", model: &blog.SlugReservation{}},
+		{name: "visitor links", model: &blog.VisitorLink{}},
+		{name: "visits", model: &blog.Visit{}},
+		{name: "visit pages", model: &blog.VisitPage{}},
 	}
 
 	for _, table := range blogTables {

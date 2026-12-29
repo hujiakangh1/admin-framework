@@ -13,8 +13,9 @@ import (
 )
 
 const (
-	httpMethodGET = "GET"
-	blogAPIGroups = "个人品牌站"
+	httpMethodGET  = "GET"
+	httpMethodPOST = "POST"
+	blogAPIGroups  = "个人品牌站"
 )
 
 var blogPublicGETPaths = []string{
@@ -33,6 +34,9 @@ var blogPublicGETPaths = []string{
 func PublicGETPaths() []string {
 	return append([]string(nil), blogPublicGETPaths...)
 }
+
+// PublicPOSTPaths returns the only paths anonymous visitors may write to.
+func PublicPOSTPaths() []string { return []string{"/public/visits"} }
 
 // BlogAPIs is the sole manifest for Blog private API metadata.
 var BlogAPIs = []system.SysApi{
@@ -59,6 +63,12 @@ var BlogAPIs = []system.SysApi{
 	{ApiGroup: blogAPIGroups, Method: "DELETE", Path: "/blog/projects/:id", Description: "删除开源项目"},
 	{ApiGroup: blogAPIGroups, Method: "POST", Path: "/blog/projects/:id/sync", Description: "同步开源项目"},
 	{ApiGroup: blogAPIGroups, Method: "POST", Path: "/blog/projects/sync", Description: "同步全部开源项目"},
+	{ApiGroup: blogAPIGroups, Method: "GET", Path: "/blog/visits", Description: "获取访客记录"},
+	{ApiGroup: blogAPIGroups, Method: "GET", Path: "/blog/visits/summary", Description: "获取访客汇总"},
+	{ApiGroup: blogAPIGroups, Method: "GET", Path: "/blog/visitor-links", Description: "获取专属链接列表"},
+	{ApiGroup: blogAPIGroups, Method: "POST", Path: "/blog/visitor-links", Description: "新建专属链接"},
+	{ApiGroup: blogAPIGroups, Method: "PUT", Path: "/blog/visitor-links/:id", Description: "修改专属链接名字"},
+	{ApiGroup: blogAPIGroups, Method: "DELETE", Path: "/blog/visitor-links/:id", Description: "删除专属链接"},
 }
 
 // BlogMenus is the sole manifest for Blog management navigation.
@@ -68,6 +78,7 @@ var BlogMenus = []system.SysBaseMenu{
 	{MenuLevel: 1, Path: "cases", Name: "blogCase", Component: "view/blog/cases/index.vue", Sort: 2, Meta: system.Meta{Title: "案例管理", Icon: "briefcase"}},
 	{MenuLevel: 1, Path: "profile", Name: "blogProfile", Component: "view/blog/profile/index.vue", Sort: 3, Meta: system.Meta{Title: "站点资料", Icon: "user"}},
 	{MenuLevel: 1, Path: "projects", Name: "blogProject", Component: "view/blog/projects/index.vue", Sort: 4, Meta: system.Meta{Title: "开源项目", Icon: "link"}},
+	{MenuLevel: 1, Path: "visits", Name: "blogVisit", Component: "view/blog/visits/index.vue", Sort: 5, Meta: system.Meta{Title: "访客记录", Icon: "data-analysis"}},
 }
 
 // BlogPolicies returns the exact private access rules for one authority.
@@ -112,6 +123,7 @@ func (p *Provisioner) Migrate(ctx context.Context) error {
 		&blogModel.Article{}, &blogModel.CaseStudy{},
 		&blogModel.SiteProfile{}, &blogModel.SlugReservation{},
 		&blogModel.GitHubProject{},
+		&blogModel.VisitorLink{}, &blogModel.Visit{}, &blogModel.VisitPage{},
 	)
 }
 
@@ -176,16 +188,18 @@ func upsertBlogAPIs(tx *gorm.DB) error {
 }
 
 func upsertPublicIgnores(tx *gorm.DB) error {
-	for _, path := range PublicGETPaths() {
-		var existing system.SysIgnoreApi
-		err := tx.Where("method = ? AND path = ?", httpMethodGET, path).First(&existing).Error
-		switch {
-		case errors.Is(err, gorm.ErrRecordNotFound):
-			if err := tx.Create(&system.SysIgnoreApi{Method: httpMethodGET, Path: path}).Error; err != nil {
+	for method, paths := range map[string][]string{httpMethodGET: PublicGETPaths(), httpMethodPOST: PublicPOSTPaths()} {
+		for _, path := range paths {
+			var existing system.SysIgnoreApi
+			err := tx.Where("method = ? AND path = ?", method, path).First(&existing).Error
+			switch {
+			case errors.Is(err, gorm.ErrRecordNotFound):
+				if err := tx.Create(&system.SysIgnoreApi{Method: method, Path: path}).Error; err != nil {
+					return err
+				}
+			case err != nil:
 				return err
 			}
-		case err != nil:
-			return err
 		}
 	}
 	return nil

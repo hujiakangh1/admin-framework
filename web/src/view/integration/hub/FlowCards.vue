@@ -11,6 +11,7 @@
   import { formatDateTime, intervalLabel, runStatusTag } from '../labels'
   import {
     approvalText,
+    enableQuestion,
     heldItemsText,
     hubStatusTag,
     usageText
@@ -94,7 +95,7 @@
     if (!flow.enabled) {
       try {
         await ElMessageBox.confirm(
-          '开启后系统会自动处理任务，可能在金蝶新增或修改单据。请确认已完成联调和映射配置。',
+          enableQuestion(flow.flow),
           `开启“${flow.title}”`,
           {
             type: 'warning',

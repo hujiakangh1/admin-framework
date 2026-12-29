@@ -93,7 +93,7 @@
 
 ## 对照工具 `hr-check`
 
-`server/cmd/hr-check/`，不写北森和金蝶，不在发布包里。操作步骤见 `docs/integration-joint-test.md` 第 9 步。
+`server/cmd/hr-check/`，不写北森和金蝶，不在发布包里。操作步骤见 `docs/integration-joint-test.md` 第 9 步，发给 IT 的简版是 `docs/integration-it-checklist.md`。
 
 - `--probe`：核对北森接口的真实行为，只显示数量和代码。
 - `--compare <目录>`：对照部门和员工，输出 CSV。规则在 `compare.go` 的 `match`，不访问网络。

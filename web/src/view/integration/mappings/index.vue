@@ -16,7 +16,7 @@
     systemOptions
   } from '../labels'
   import { usePagedList } from '../usePagedList'
-  import { otherSystem } from './mappingForm'
+  import { otherSystem, typeFor } from './mappingForm'
   import '../integration.scss'
 
   defineOptions({ name: 'IntegrationMappings' })
@@ -67,6 +67,7 @@
 
   function onSourceSystemChange(value: SystemType) {
     form.value.targetSystem = otherSystem(value)
+    form.value.mappingType = typeFor(value, form.value.mappingType)
   }
 
   function resetFilters() {
@@ -108,7 +109,7 @@
     <div class="integration-heading">
       <h1>基础资料映射</h1>
       <p>
-        把一个系统里的客户、物料、仓库、币别、组织等编码对应到另一个系统。同步时缺少必需的映射，该单据会以“缺少映射”失败，补齐后在同步中心重试即可。
+        把一个系统里的客户、物料、仓库、币别、组织等编码对应到另一个系统。同步时缺少必需的映射，该单据会以“缺少映射”失败，补齐后在同步中心重试即可。飞书审批的费用项目、供应商、部门和金蝶名称不一致时，也在这里对应，来源编码填飞书里的选项文字或名称。
       </p>
     </div>
     <div class="gva-search-box">

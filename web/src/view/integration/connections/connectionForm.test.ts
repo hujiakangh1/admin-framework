@@ -225,6 +225,38 @@ describe('connection form', () => {
     expect(form.employTypes).toBe('1')
     expect(toPayload(form).extraConfigJson).toBe(extraConfigJson)
   })
+
+  it('builds feishu payloads', () => {
+    expect(emptyForm('kingdee').baseUrl).toBe('')
+    const form = emptyForm('feishu')
+    expect(form.baseUrl).toBe('https://open.feishu.cn')
+    form.name = '飞书'
+    form.appKey = ' cli_test_app '
+    form.appSecret = 'secret'
+    form.initialLookbackHours = 48
+    form.externalOrderNoField = 'F_X'
+    expect(validateForm(form)).toBeNull()
+    expect(toPayload(form)).toMatchObject({
+      systemType: 'feishu',
+      appKey: 'cli_test_app',
+      extraConfigJson: '{}'
+    })
+  })
+
+  it('asks for the feishu address without a path', () => {
+    const form = emptyForm('feishu')
+    form.name = '飞书'
+    for (const url of [
+      'https://open.feishu.cn/open-apis',
+      'https://open.feishu.cn/open-apis/',
+      ' https://open.feishu.cn/open-apis/approval/v4 '
+    ]) {
+      form.baseUrl = url
+      expect(validateForm(form)).toBe('飞书接口地址只填域名，不要带 /open-apis')
+    }
+    form.baseUrl = 'https://open.feishu.cn/'
+    expect(validateForm(form)).toBeNull()
+  })
 })
 
 describe('Beisen ID field', () => {
@@ -258,5 +290,39 @@ describe('Beisen ID field', () => {
     const lingxing = emptyForm('lingxing')
     lingxing.beisenIdField = field
     expect(toPayload(lingxing).extraConfigJson).toBe('{}')
+  })
+})
+
+describe('Feishu approval number field', () => {
+  const field = 'F_ABC_FeishuNo'
+
+  it('survives editing a Kingdee connection', () => {
+    const form = formFromConfig({
+      ...saved,
+      extraConfigJson: `{"authMode":"app","approvalNoField":"${field}"}`
+    })
+    expect(form.approvalNoField).toBe(field)
+    expect(JSON.parse(toPayload(form).extraConfigJson)).toEqual({
+      authMode: 'app',
+      approvalNoField: field
+    })
+  })
+
+  it('is checked and only sent for Kingdee', () => {
+    const form = emptyForm('kingdee')
+    form.name = '金蝶'
+    form.baseUrl = 'https://erp.example.com/K3Cloud'
+    form.approvalNoField = 'x'
+    expect(validateForm(form)).toBe(
+      '飞书审批编号字段标识须以 F 开头，只含字母、数字、下划线'
+    )
+    form.approvalNoField = ` ${field} `
+    expect(validateForm(form)).toBeNull()
+    expect(JSON.parse(toPayload(form).extraConfigJson).approvalNoField).toBe(
+      field
+    )
+    const feishu = emptyForm('feishu')
+    feishu.approvalNoField = field
+    expect(toPayload(feishu).extraConfigJson).toBe('{}')
   })
 })

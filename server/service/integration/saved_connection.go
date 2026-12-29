@@ -6,6 +6,7 @@ import (
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/beisen"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/feishu"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/kingdee"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
 	"gorm.io/gorm"
@@ -28,6 +29,15 @@ func NewBeisenClient(db *gorm.DB, configID uint) (*beisen.HTTPClient, integratio
 		return nil, config, err
 	}
 	return beisen.NewHTTPClient(config, nil, credentials), config, nil
+}
+
+// NewFeishuClient is NewKingdeeClient for Feishu.
+func NewFeishuClient(db *gorm.DB, configID uint) (*feishu.HTTPClient, integrationModel.KingdeeLingxingConfig, error) {
+	config, credentials, err := loadConnection(db, configID, integrationModel.SystemTypeFeishu)
+	if err != nil {
+		return nil, config, err
+	}
+	return feishu.NewHTTPClient(config, nil, credentials), config, nil
 }
 
 // loadConnection reads a saved connection of one system and decrypts its

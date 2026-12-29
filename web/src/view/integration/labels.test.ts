@@ -16,6 +16,7 @@ import {
 describe('integration labels', () => {
   it('translates known values', () => {
     expect(systemLabel('kingdee')).toBe('金蝶云星空')
+    expect(systemLabel('feishu')).toBe('飞书')
     expect(syncTypeLabel('warehouse_kingdee_to_lingxing')).toBe(
       '仓库（金蝶 → 领星）'
     )
@@ -26,6 +27,9 @@ describe('integration labels', () => {
     })
     expect(triggerTypeLabel('retry')).toBe('重试')
     expect(mappingTypeLabel('currency')).toBe('币别')
+    expect(mappingTypeLabel('expense_item')).toBe('费用项目')
+    expect(mappingTypeLabel('supplier')).toBe('供应商')
+    expect(mappingTypeLabel('department')).toBe('部门')
     expect(errorCodeLabel('mapping_missing')).toBe('缺少映射')
     expect(errorCodeLabel('interrupted')).toBe('处理中断')
   })

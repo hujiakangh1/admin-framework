@@ -14,16 +14,18 @@ import (
 var RetiredMenuRoots = []string{"systemTools", "plugin", "example", "state"}
 
 const (
-	keptMediaMenuName   = "upload"
-	keptMediaMenuParent = "superAdmin"
-	keptMediaMenuSort   = 13
-	fallbackRouter      = "dashboard"
+	keptMenuParent = "superAdmin"
+	fallbackRouter = "dashboard"
 )
+
+// keptMenuSorts lists the menus under a retired root that stay available, with the
+// sort value they get under superAdmin: 媒体库 and 公告管理.
+var keptMenuSorts = map[string]int{"upload": 13, "anInfo": 14}
 
 // MenuPrunePlan describes what PruneRetiredMenus changes in an existing database.
 type MenuPrunePlan struct {
 	Delete           []system.SysBaseMenu // retired roots and all their descendants
-	MoveMedia        *system.SysBaseMenu  // media library moved under superAdmin, if applicable
+	Move             []system.SysBaseMenu // kept menus moved under superAdmin, if applicable
 	ResetAuthorities []uint               // roles whose default router points at a deleted menu
 }
 
@@ -39,7 +41,7 @@ func PlanRetiredMenuPrune(db *gorm.DB) (plan MenuPrunePlan, err error) {
 	for _, menu := range menus {
 		byID[menu.ID] = menu
 		children[menu.ParentId] = append(children[menu.ParentId], menu.ID)
-		if menu.ParentId == 0 && menu.Name == keptMediaMenuParent {
+		if menu.ParentId == 0 && menu.Name == keptMenuParent {
 			superAdminID = menu.ID
 		}
 	}
@@ -60,10 +62,9 @@ func PlanRetiredMenuPrune(db *gorm.DB) (plan MenuPrunePlan, err error) {
 		id := queue[0]
 		queue = queue[1:]
 		menu := byID[id]
-		// Keep the media library (and anything under it) when it can be re-homed.
-		if menu.Name == keptMediaMenuName && menu.ParentId != 0 && superAdminID != 0 {
-			moved := menu
-			plan.MoveMedia = &moved
+		// Keep these menus (and anything under them) when they can be re-homed.
+		if _, kept := keptMenuSorts[menu.Name]; kept && menu.ParentId != 0 && superAdminID != 0 {
+			plan.Move = append(plan.Move, menu)
 			continue
 		}
 		if deleteIDs[id] {
@@ -73,6 +74,7 @@ func PlanRetiredMenuPrune(db *gorm.DB) (plan MenuPrunePlan, err error) {
 		plan.Delete = append(plan.Delete, menu)
 		queue = append(queue, children[id]...)
 	}
+	sort.Slice(plan.Move, func(i, j int) bool { return plan.Move[i].ID < plan.Move[j].ID })
 	sort.Slice(plan.Delete, func(i, j int) bool { return plan.Delete[i].ID < plan.Delete[j].ID })
 
 	if len(plan.Delete) > 0 {
@@ -98,14 +100,16 @@ func PruneRetiredMenus(db *gorm.DB) (plan MenuPrunePlan, err error) {
 		if err != nil {
 			return err
 		}
-		if plan.MoveMedia != nil {
+		if len(plan.Move) > 0 {
 			var parent system.SysBaseMenu
-			if err := tx.Where("parent_id = ? AND name = ?", 0, keptMediaMenuParent).First(&parent).Error; err != nil {
+			if err := tx.Where("parent_id = ? AND name = ?", 0, keptMenuParent).First(&parent).Error; err != nil {
 				return err
 			}
-			if err := tx.Model(&system.SysBaseMenu{}).Where("id = ?", plan.MoveMedia.ID).
-				Updates(map[string]interface{}{"parent_id": parent.ID, "sort": keptMediaMenuSort}).Error; err != nil {
-				return err
+			for _, menu := range plan.Move {
+				if err := tx.Model(&system.SysBaseMenu{}).Where("id = ?", menu.ID).
+					Updates(map[string]interface{}{"parent_id": parent.ID, "sort": keptMenuSorts[menu.Name]}).Error; err != nil {
+					return err
+				}
 			}
 		}
 		if len(plan.ResetAuthorities) > 0 {

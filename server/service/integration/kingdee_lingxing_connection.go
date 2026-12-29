@@ -6,6 +6,7 @@ import (
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/beisen"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/feishu"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/kingdee"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/lingxing"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
@@ -34,6 +35,8 @@ func (t *savedConnectionTester) TestConnection(ctx context.Context, config integ
 		return lingxing.NewHTTPClient(config, nil, credentials).TestConnection(ctx)
 	case integrationModel.SystemTypeBeisen:
 		return beisen.NewHTTPClient(config, nil, credentials).TestConnection(ctx)
+	case integrationModel.SystemTypeFeishu:
+		return feishu.NewHTTPClient(config, nil, credentials).TestConnection(ctx)
 	default:
 		return errors.New("configuration_error: unsupported systemType")
 	}

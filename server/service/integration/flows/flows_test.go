@@ -15,3 +15,12 @@ func TestAllFlowsAreValid(t *testing.T) {
 	hub.NewRunner(nil, All(), zap.New(core))
 	require.Empty(t, logs.All())
 }
+
+// The names are stored with every task.
+func TestFlowNames(t *testing.T) {
+	var names []string
+	for _, flow := range All() {
+		names = append(names, flow.Name)
+	}
+	require.Equal(t, []string{"hr_department", "hr_position", "feishu_expense", "feishu_payment"}, names)
+}

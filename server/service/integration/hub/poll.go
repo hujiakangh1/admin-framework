@@ -12,6 +12,7 @@ import (
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
 	integration "github.com/flipped-aurora/gin-vue-admin/server/service/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/feishu"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/kingdee"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
@@ -45,6 +46,12 @@ type PollRun struct {
 
 // Kingdee returns the client of the default connection.
 func (p *PollRun) Kingdee() (*kingdee.HTTPClient, error) { return p.connections.kingdee() }
+
+// Feishu returns the client of the default connection.
+func (p *PollRun) Feishu() (*feishu.HTTPClient, error) { return p.connections.feishu() }
+
+// DB is for the flow's own tables. The hub's tables belong to the hub.
+func (p *PollRun) DB() *gorm.DB { return p.queue.db }
 
 // Emit saves one page of changes. Everything before cursor must have been
 // emitted by then: if the source is not sorted by time, pass a zero cursor

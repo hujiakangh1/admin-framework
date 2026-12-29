@@ -23,16 +23,20 @@
   const form = ref<ConnectionForm>(emptyForm(props.systemType))
   const saving = ref(false)
   const isKingdee = computed(() => form.value.systemType === 'kingdee')
+  const isLingxing = computed(() => form.value.systemType === 'lingxing')
   const isBeisen = computed(() => form.value.systemType === 'beisen')
+  const isFeishu = computed(() => form.value.systemType === 'feishu')
   const urlPlaceholders: Record<SystemType, string> = {
     kingdee: 'https://erp.example.com/K3Cloud（包含站点路径）',
     lingxing: 'https://openapi.lingxing.com',
-    beisen: 'https://openapi.italent.cn'
+    beisen: 'https://openapi.italent.cn',
+    feishu: 'https://open.feishu.cn'
   }
   const secretLabels: Record<SystemType, string> = {
     kingdee: '应用密钥',
     lingxing: 'AppSecret',
-    beisen: 'App Secret'
+    beisen: 'App Secret',
+    feishu: 'App Secret'
   }
   const title = computed(
     () =>
@@ -93,7 +97,7 @@
     :close-on-click-modal="false"
     destroy-on-close
   >
-    <el-form :model="form" label-width="120px">
+    <el-form :model="form" label-width="130px">
       <el-form-item label="连接名称" required>
         <el-input
           v-model="form.name"
@@ -132,8 +136,11 @@
       <el-form-item v-else-if="isBeisen" label="App Key">
         <el-input v-model="form.appKey" placeholder="北森开放平台 App Key" />
       </el-form-item>
-      <el-form-item v-else label="AppId">
+      <el-form-item v-else-if="isLingxing" label="AppId">
         <el-input v-model="form.appKey" placeholder="领星开放平台 AppId" />
+      </el-form-item>
+      <el-form-item v-else-if="isFeishu" label="App ID">
+        <el-input v-model="form.appKey" placeholder="cli_ 开头的 App ID" />
       </el-form-item>
 
       <template v-if="isKingdee">
@@ -186,6 +193,17 @@
             的自定义字段标识，四个表单须相同。不同步北森时留空。
           </div>
         </el-form-item>
+        <el-divider content-position="left">飞书审批</el-divider>
+        <el-form-item label="飞书审批编号字段">
+          <el-input
+            v-model="form.approvalNoField"
+            placeholder="如 F_ABC_FeishuNo"
+          />
+          <div class="integration-hint">
+            费用报销单和付款申请单上保存飞书审批编号的文本字段标识，两种单据须相同，长度至少
+            100。不用飞书审批时留空。
+          </div>
+        </el-form-item>
         <el-divider content-position="left">接口调用</el-divider>
         <el-form-item label="每日调用上限">
           <el-input-number
@@ -215,7 +233,7 @@
           </div>
         </el-form-item>
       </template>
-      <template v-else>
+      <template v-else-if="isLingxing">
         <el-divider content-position="left">订单拉取</el-divider>
         <el-form-item label="首次回看小时数">
           <el-input-number
@@ -253,6 +271,9 @@
           :disabled="secretsLocked"
           :placeholder="secretPlaceholder('appSecret')"
         />
+        <div v-if="isFeishu" class="integration-hint">
+          “测试连接”只检查 App ID 和 App Secret，不检查审批和通讯录权限。
+        </div>
       </el-form-item>
       <template v-if="isKingdee">
         <el-form-item label="集成用户">

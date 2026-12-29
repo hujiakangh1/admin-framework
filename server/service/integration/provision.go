@@ -15,6 +15,8 @@ const (
 	integrationAPIGroup = "系统集成"
 	integrationRoute    = "/integration/kingdeeLingxing"
 	hubRoute            = "/integration/hub"
+	approvalRoute       = "/integration/approval"
+	alertRoute          = "/integration/alert"
 )
 
 // IntegrationAPIs is the sole manifest for integration API metadata.
@@ -42,6 +44,15 @@ var IntegrationAPIs = []system.SysApi{
 	{ApiGroup: integrationAPIGroup, Method: "GET", Path: hubRoute + "/taskList", Description: "获取流程任务列表"},
 	{ApiGroup: integrationAPIGroup, Method: "GET", Path: hubRoute + "/task", Description: "获取流程任务详情"},
 	{ApiGroup: integrationAPIGroup, Method: "POST", Path: hubRoute + "/task/action", Description: "重试或忽略流程任务"},
+	{ApiGroup: integrationAPIGroup, Method: "GET", Path: approvalRoute + "/formList", Description: "获取审批表单列表"},
+	{ApiGroup: integrationAPIGroup, Method: "POST", Path: approvalRoute + "/form", Description: "保存审批表单"},
+	{ApiGroup: integrationAPIGroup, Method: "POST", Path: approvalRoute + "/form/enabled", Description: "启用或停用审批表单（启用后会自动生成金蝶单据）"},
+	{ApiGroup: integrationAPIGroup, Method: "GET", Path: approvalRoute + "/definition", Description: "读取飞书审批表单的栏位"},
+	{ApiGroup: integrationAPIGroup, Method: "GET", Path: approvalRoute + "/recent", Description: "获取最近通过的审批"},
+	{ApiGroup: integrationAPIGroup, Method: "POST", Path: approvalRoute + "/trial", Description: "试算审批表单（能看到审批内容）"},
+	{ApiGroup: integrationAPIGroup, Method: "GET", Path: alertRoute + "/setting", Description: "获取群提醒设置"},
+	{ApiGroup: integrationAPIGroup, Method: "PUT", Path: alertRoute + "/setting", Description: "修改群提醒设置"},
+	{ApiGroup: integrationAPIGroup, Method: "POST", Path: alertRoute + "/test", Description: "发送群提醒测试消息"},
 }
 
 // IntegrationMenus is the sole manifest for integration navigation; the first
@@ -52,6 +63,7 @@ var IntegrationMenus = []system.SysBaseMenu{
 	{MenuLevel: 1, Path: "mappings", Name: "integrationMappings", Component: "view/integration/mappings/index.vue", Sort: 2, Meta: system.Meta{Title: "基础资料映射", Icon: "switch"}},
 	{MenuLevel: 1, Path: "sync", Name: "integrationSync", Component: "view/integration/sync/index.vue", Sort: 3, Meta: system.Meta{Title: "同步中心", Icon: "refresh"}},
 	{MenuLevel: 1, Path: "hub", Name: "integrationHub", Component: "view/integration/hub/index.vue", Sort: 4, Meta: system.Meta{Title: "流程任务", Icon: "tickets"}},
+	{MenuLevel: 1, Path: "approvals", Name: "integrationApprovals", Component: "view/integration/approvals/index.vue", Sort: 5, Meta: system.Meta{Title: "审批表单", Icon: "document-checked"}},
 }
 
 // IntegrationPolicies returns the access rules for one authority.

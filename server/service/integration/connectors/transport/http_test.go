@@ -114,3 +114,35 @@ func TestDoSendsBearerToken(t *testing.T) {
 	}
 	require.Equal(t, []string{"Bearer abc", ""}, got)
 }
+
+func refusingServer(t *testing.T, body string) *httptest.Server {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		fmt.Fprint(w, body)
+	}))
+	t.Cleanup(server.Close)
+	return server
+}
+
+func TestDoKeepsTheBodyOfARefusedRequest(t *testing.T) {
+	const body = `{"code":1,"msg":"private"}`
+	server := refusingServer(t, body)
+	for _, keep := range []bool{true, false} {
+		resp, err := Do(context.Background(), server.Client(), Request{BaseURL: server.URL, Operation: "x", ErrorBody: keep})
+		require.EqualError(t, err, "remote_error: x endpoint returned HTTP 403")
+		require.Equal(t, http.StatusForbidden, StatusOf(err))
+		require.Equal(t, ClassConnection, ClassOf(err))
+		if keep {
+			require.Equal(t, body, string(resp.Body))
+		} else {
+			require.Empty(t, resp.Body)
+		}
+	}
+}
+
+func TestDoDropsAnOversizedErrorBody(t *testing.T) {
+	server := refusingServer(t, "12345")
+	resp, err := Do(context.Background(), server.Client(), Request{BaseURL: server.URL, Operation: "x", ErrorBody: true, MaxBytes: 4})
+	require.EqualError(t, err, "remote_error: x endpoint returned HTTP 403")
+	require.Empty(t, resp.Body)
+}

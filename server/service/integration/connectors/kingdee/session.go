@@ -45,6 +45,16 @@ func (c *HTTPClient) BeisenIDField() (string, error) {
 	return options.BeisenIDField, err
 }
 
+// ApprovalNoField is the custom field that holds the Feishu approval number on
+// every form that is created from an approval.
+func (c *HTTPClient) ApprovalNoField() (string, error) {
+	options, err := c.options()
+	if err == nil && options.ApprovalNoField == "" {
+		err = transport.WithClass(transport.ClassConnection, errors.New("configuration_error: 金蝶连接没有填写“飞书审批编号字段”"))
+	}
+	return options.ApprovalNoField, err
+}
+
 // login authenticates and keeps the session cookies for later calls. The
 // caller must have its turn.
 func (c *HTTPClient) login(ctx context.Context) error {

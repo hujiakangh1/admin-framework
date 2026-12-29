@@ -33,6 +33,8 @@ export interface ConnectionForm {
   useOrgNumber: string
   // Custom Kingdee field that holds the Beisen ID on every form.
   beisenIdField: string
+  // Custom Kingdee field that holds the Feishu approval number.
+  approvalNoField: string
   // Kingdee calls per day to warn about.
   dailyCallLimit?: number
   // Lingxing first-pull window when no cursor exists.
@@ -56,7 +58,7 @@ const secretLabels: Record<SecretField, string> = {
 export const emptyForm = (systemType: SystemType): ConnectionForm => ({
   name: '',
   systemType,
-  baseUrl: '',
+  baseUrl: systemType === 'feishu' ? 'https://open.feishu.cn' : '',
   originalBaseUrl: '',
   tenantId: '',
   accountId: '',
@@ -76,6 +78,7 @@ export const emptyForm = (systemType: SystemType): ConnectionForm => ({
   taxRate: undefined,
   useOrgNumber: '',
   beisenIdField: '',
+  approvalNoField: '',
   dailyCallLimit: undefined,
   initialLookbackHours: undefined,
   rootOrgId: '',
@@ -96,6 +99,7 @@ type StoredOptions = Pick<
   | 'taxRate'
   | 'useOrgNumber'
   | 'beisenIdField'
+  | 'approvalNoField'
   | 'dailyCallLimit'
   | 'initialLookbackHours'
   | 'rootOrgId'
@@ -125,6 +129,7 @@ function parseOptions(raw: string): StoredOptions {
     taxRate: num(parsed.taxRate),
     useOrgNumber: text(parsed.useOrgNumber),
     beisenIdField: text(parsed.beisenIdField),
+    approvalNoField: text(parsed.approvalNoField),
     dailyCallLimit: num(parsed.dailyCallLimit),
     initialLookbackHours: num(parsed.initialLookbackHours),
     rootOrgId: String(num(parsed.rootOrgId) ?? ''),
@@ -195,6 +200,10 @@ function validateOptions(form: ConnectionForm): string | null {
     if (idField && !fieldKeyPattern.test(idField)) {
       return '北森 ID 字段标识须以 F 开头，只含字母、数字、下划线'
     }
+    const approvalField = form.approvalNoField.trim()
+    if (approvalField && !fieldKeyPattern.test(approvalField)) {
+      return '飞书审批编号字段标识须以 F 开头，只含字母、数字、下划线'
+    }
     if (form.taxRate != null && (form.taxRate < 0 || form.taxRate > 100)) {
       return '税率须在 0 到 100 之间'
     }
@@ -208,6 +217,11 @@ function validateOptions(form: ConnectionForm): string | null {
     if (!rootOrgId(form)) return '根组织 ID 须为大于 0 的整数'
     if (!employTypes(form)) return '雇佣类型须为不重复的数字，用逗号分隔'
     return null
+  }
+  if (form.systemType === 'feishu') {
+    return /\/open-apis(\/|$)/i.test(form.baseUrl.trim())
+      ? '飞书接口地址只填域名，不要带 /open-apis'
+      : null
   }
   const hours = form.initialLookbackHours
   if (hours != null && (!Number.isInteger(hours) || hours < 1 || hours > 720)) {
@@ -247,7 +261,8 @@ export function toPayload(form: ConnectionForm): SaveConfigPayload {
       salesOrderBillType: form.salesOrderBillType,
       salerNumber: form.salerNumber,
       saleDeptNumber: form.saleDeptNumber,
-      beisenIdField: form.beisenIdField
+      beisenIdField: form.beisenIdField,
+      approvalNoField: form.approvalNoField
     }
     for (const [key, value] of Object.entries(texts)) {
       if (value.trim()) options[key] = value.trim()
@@ -261,7 +276,7 @@ export function toPayload(form: ConnectionForm): SaveConfigPayload {
     const types = employTypes(form)
     if (id) options.rootOrgId = id
     if (types?.length) options.employTypes = types
-  } else if (form.initialLookbackHours) {
+  } else if (form.systemType === 'lingxing' && form.initialLookbackHours) {
     options.initialLookbackHours = form.initialLookbackHours
   }
   const extraConfigJson = JSON.stringify(options)

@@ -36,6 +36,17 @@ func ClearTable(db *gorm.DB) error {
 		Interval:     "4320h",
 	})
 
+	// The names of personal links are kept; only visits expire.
+	ClearTableDetail = append(ClearTableDetail, common.ClearDB{
+		TableName:    "blog_visit_pages",
+		CompareField: "viewed_at",
+		Interval:     "4320h",
+	}, common.ClearDB{
+		TableName:    "blog_visits",
+		CompareField: "last_seen_at",
+		Interval:     "4320h",
+	})
+
 	if db == nil {
 		return errors.New("db Cannot be empty")
 	}

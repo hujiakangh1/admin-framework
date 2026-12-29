@@ -46,3 +46,19 @@
 | 数据库出错 | `获取失败` 或 `保存失败`，原文只写服务日志 |
 
 `skipped[].reason`：`任务不存在`、`任务不是待人工状态`、`流程已不存在，只能忽略`、`保存失败，请稍后重试`。
+
+## 群提醒
+
+前缀 `/integration/alert`，后端在 `server/api/v1/integration/alert.go`，前端类型在 `web/src/types/integrationAlert.ts`。
+
+| 接口 | 参数 | `data` |
+|---|---|---|
+| `GET /setting` | 无 | `{ enabled, hasWebhook, hasSecret, pageUrl, lastSentAt, lastError, lastErrorAt }` |
+| `PUT /setting` | `{ enabled, webhook, secret, pageUrl }` | 保存后的设置，格式同上 |
+| `POST /test` | 同 `PUT /setting` | 无；只发测试消息，不保存 |
+
+- **不返回机器人地址和密钥**，只返回有没有填写。两个写接口的操作日志不含请求正文。
+- **`webhook` 为空**：保留原来的地址，`secret` 为空时也保留原来的密钥。
+- **`webhook` 不为空**：密钥一起更换，`secret` 为空表示新机器人没有签名校验。
+- `enabled` 必填。没有地址时不能开启。
+- 被拒绝时 `msg` 为 `群提醒设置错误：` 或 `发送失败：` 加原因。

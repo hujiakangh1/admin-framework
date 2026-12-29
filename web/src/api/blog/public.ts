@@ -8,7 +8,8 @@ import type {
   PublicCaseDetail,
   PublicSiteProfile,
   PublicListParams,
-  PublicGitHubProject
+  PublicGitHubProject,
+  RecordVisitPayload
 } from '@/types/blog'
 
 const config = {
@@ -49,4 +50,11 @@ export const getPublicProjects = (params: PublicListParams = {}) =>
     ...config,
     url: '/public/projects',
     params
+  })
+export const recordPublicVisit = (data: RecordVisitPayload) =>
+  request<ApiResponse>({
+    ...config,
+    method: 'post',
+    url: '/public/visits',
+    data
   })

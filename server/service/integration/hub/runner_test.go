@@ -11,6 +11,7 @@ import (
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
 	integration "github.com/flipped-aurora/gin-vue-admin/server/service/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/feishu"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/kingdee"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
 	"github.com/stretchr/testify/require"
@@ -481,6 +482,60 @@ func TestKingdeeClientIsReused(t *testing.T) {
 	require.NoError(t, f.db.Model(&config).Updates(map[string]any{"account_id": "other", "updated_at": time.Now().Add(time.Second)}).Error)
 	run("E2")
 	require.NotSame(t, clients[0], clients[2])
+}
+
+// Both ways to the client share its token and its one-request-at-a-time rule.
+func TestFlowsShareOneFeishuClient(t *testing.T) {
+	var fromStep *feishu.HTTPClient
+	flow := flowOf("f", func(_ context.Context, x *Exec) (err error) {
+		fromStep, err = x.Feishu()
+		return err
+	})
+	f := newRunnerFixture(t, flow)
+	poll := &PollRun{flow: flow, queue: f.queue, connections: f.runner.connections}
+	_, err := poll.Feishu()
+	require.Equal(t, transport.ClassConnection, transport.ClassOf(err))
+
+	secret, err := testCodec(t, testKey).Encrypt("secret-value")
+	require.NoError(t, err)
+	config := integrationModel.KingdeeLingxingConfig{Name: "f", SystemType: integrationModel.SystemTypeFeishu, BaseURL: "https://example.test", AppKey: "app", AppSecretEncrypted: secret, IsActive: true, IsDefault: true}
+	require.NoError(t, f.db.Create(&config).Error)
+	first, err := poll.Feishu()
+	require.NoError(t, err)
+	f.enqueue(flow, "E1", 1, "a")
+	f.runner.runTasks(flow)
+	require.NotNil(t, first)
+	require.Same(t, first, fromStep)
+
+	require.NoError(t, f.db.Model(&config).Updates(map[string]any{"app_key": "other", "updated_at": time.Now().Add(time.Second)}).Error)
+	second, err := poll.Feishu()
+	require.NoError(t, err)
+	require.NotSame(t, first, second)
+}
+
+func TestFlowsReachTheirOwnTables(t *testing.T) {
+	var fromStep *gorm.DB
+	flow := flowOf("f", func(_ context.Context, x *Exec) error { fromStep = x.DB(); return nil })
+	f := newRunnerFixture(t, flow)
+	f.enqueue(flow, "E1", 1, "a")
+	f.runner.runTasks(flow)
+	require.Same(t, f.db, fromStep)
+	require.Same(t, f.db, (&PollRun{queue: f.queue}).DB())
+}
+
+func TestNoteIsShownInTheTaskLog(t *testing.T) {
+	flow := flowOf("f",
+		func(_ context.Context, x *Exec) error { x.Note("没有生成单据"); return nil },
+		okStep,
+		func(_ context.Context, x *Exec) error { x.Note("忽略"); return Manual("m", "请处理") })
+	f := newRunnerFixture(t, flow)
+	f.enqueue(flow, "E1", 1, "a")
+	f.runner.runTasks(flow)
+	var messages []string
+	for _, log := range loadLogs(t, f.db, loadTask(t, f.db, "E1").ID) {
+		messages = append(messages, log.Message)
+	}
+	require.Equal(t, []string{"没有生成单据", "", "请处理"}, messages)
 }
 
 func TestWaitDoesNotCountAsFailure(t *testing.T) {

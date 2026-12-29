@@ -1,4 +1,151 @@
 definitions:
+  approval.Config:
+    properties:
+      detailAmount:
+        type: string
+      detailWidget:
+        description: |-
+          DetailWidget is the detail table whose rows become entry rows. Without
+          one, the main form becomes a single row.
+        type: string
+      entryKey:
+        type: string
+      fields:
+        items:
+          $ref: '#/definitions/approval.Field'
+        type: array
+      totalWidget:
+        description: TotalWidget and DetailAmount are compared when both are set.
+        type: string
+      widgetNames:
+        additionalProperties:
+          type: string
+        description: WidgetNames holds the names of the used widgets by ID, for messages.
+        type: object
+    type: object
+  approval.Document:
+    properties:
+      entryKey:
+        type: string
+      fields:
+        items:
+          $ref: '#/definitions/approval.Field'
+        type: array
+      form:
+        type: string
+      purpose:
+        type: string
+      title:
+        type: string
+    type: object
+  approval.EnableRequest:
+    properties:
+      enabled:
+        type: boolean
+      id:
+        type: integer
+      startAt:
+        description: |-
+          StartAt only counts when Enabled is set. Without it a form keeps the time
+          it had, and one that was never on starts now.
+        type: string
+    type: object
+  approval.Field:
+    properties:
+      entry:
+        type: boolean
+      key:
+        type: string
+      kind:
+        type: string
+      required:
+        type: boolean
+      source:
+        type: string
+      title:
+        type: string
+      value:
+        description: Value is a widget ID, one of the Info values or the fixed value.
+        type: string
+    type: object
+  approval.Form:
+    properties:
+      ID:
+        type: integer
+      approvalCode:
+        type: string
+      config:
+        $ref: '#/definitions/approval.Config'
+      createdAt:
+        type: string
+      enabled:
+        type: boolean
+      name:
+        type: string
+      purpose:
+        type: string
+      startAt:
+        description: StartAt is nil until the form is switched on for the first time.
+        type: string
+      updatedAt:
+        type: string
+      updatedBy:
+        type: integer
+    type: object
+  approval.Line:
+    properties:
+      from:
+        description: what Feishu calls the base data
+        type: string
+      key:
+        type: string
+      row:
+        description: 0 is the header, entry rows start at 1
+        type: integer
+      title:
+        type: string
+      value:
+        type: string
+    type: object
+  approval.Problem:
+    properties:
+      code:
+        type: string
+      message:
+        type: string
+    type: object
+  approval.Recent:
+    properties:
+      endedAt:
+        description: null when Feishu gives none
+        type: string
+      instanceCode:
+        type: string
+      serialNumber:
+        type: string
+    type: object
+  approval.Trial:
+    properties:
+      lines:
+        items:
+          $ref: '#/definitions/approval.Line'
+        type: array
+      problems:
+        items:
+          $ref: '#/definitions/approval.Problem'
+        type: array
+      serialNumber:
+        type: string
+    type: object
+  approval.TrialRequest:
+    properties:
+      approvalCode:
+        type: string
+      config:
+        $ref: '#/definitions/approval.Config'
+      instanceCode:
+        type: string
+    type: object
   blog.Certification:
     properties:
       certificateNumber:
@@ -949,6 +1096,33 @@ definitions:
     required:
     - fileIds
     type: object
+  feishu.Definition:
+    properties:
+      active:
+        type: boolean
+      fields:
+        items:
+          $ref: '#/definitions/feishu.Field'
+        type: array
+      name:
+        type: string
+    type: object
+  feishu.Field:
+    properties:
+      children:
+        description: fieldList only
+        items:
+          $ref: '#/definitions/feishu.Field'
+        type: array
+      id:
+        type: string
+      name:
+        type: string
+      required:
+        type: boolean
+      type:
+        type: string
+    type: object
   github_com_flipped-aurora_gin-vue-admin_server_config.Email:
     properties:
       from:
@@ -1137,6 +1311,23 @@ definitions:
         type: integer
       warning:
         type: boolean
+    type: object
+  integration.ApprovalForms:
+    properties:
+      documents:
+        items:
+          $ref: '#/definitions/approval.Document'
+        type: array
+      list:
+        items:
+          $ref: '#/definitions/approval.Form'
+        type: array
+      widgetTypes:
+        additionalProperties:
+          items:
+            type: string
+          type: array
+        type: object
     type: object
   integration.HubDocLink:
     properties:
@@ -1399,6 +1590,24 @@ definitions:
       userID:
         description: 作者
         type: integer
+    type: object
+  notify.View:
+    properties:
+      enabled:
+        type: boolean
+      hasSecret:
+        type: boolean
+      hasWebhook:
+        type: boolean
+      lastError:
+        description: empty after a message got through
+        type: string
+      lastErrorAt:
+        type: string
+      lastSentAt:
+        type: string
+      pageUrl:
+        type: string
     type: object
   request.AddMenuAuthorityInfo:
     properties:
@@ -1712,6 +1921,19 @@ definitions:
         description: required to ignore
         type: string
     type: object
+  request.HubAlertReq:
+    properties:
+      enabled:
+        type: boolean
+      pageUrl:
+        type: string
+      secret:
+        type: string
+      webhook:
+        type: string
+    required:
+    - enabled
+    type: object
   request.HubApproveReq:
     properties:
       count:
@@ -1855,6 +2077,21 @@ definitions:
   request.PublishReq:
     properties:
       publishedAt:
+        type: string
+    type: object
+  request.RecordVisitReq:
+    properties:
+      path:
+        description: 公开页面路径，如 /articles/bos-plugin
+        type: string
+      ref:
+        description: 专属链接代码，可为空
+        type: string
+      referrer:
+        description: 来源网站域名，可为空
+        type: string
+      visitorId:
+        description: 浏览器随机编号（UUID）
         type: string
     type: object
   request.Register:
@@ -2046,6 +2283,12 @@ definitions:
       professionalFocus:
         type: string
       roleDescription:
+        type: string
+    type: object
+  request.SaveVisitorLinkReq:
+    properties:
+      name:
+        description: 1–50 字，如“XX公司-简历”
         type: string
     type: object
   request.SearchApiParams:
@@ -2450,6 +2693,15 @@ definitions:
           $ref: '#/definitions/request.CasbinInfo'
         type: array
     type: object
+  response.PopularPage:
+    properties:
+      path:
+        type: string
+      title:
+        type: string
+      views:
+        type: integer
+    type: object
   response.PublicCertification:
     properties:
       certificateNumber:
@@ -2659,6 +2911,92 @@ definitions:
     properties:
       user:
         $ref: '#/definitions/system.SysUser'
+    type: object
+  response.Visit:
+    properties:
+      browser:
+        type: string
+      device:
+        type: string
+      id:
+        type: integer
+      ip:
+        type: string
+      lastSeenAt:
+        type: string
+      linkId:
+        description: 0 表示不是专属链接带来的
+        type: integer
+      linkName:
+        description: 链接删除后仍保留名字
+        type: string
+      pages:
+        items:
+          $ref: '#/definitions/response.VisitPage'
+        type: array
+      region:
+        description: 大概地区，未知时为空
+        type: string
+      source:
+        description: 来源网站或应用
+        type: string
+      startedAt:
+        type: string
+    type: object
+  response.VisitCount:
+    properties:
+      views:
+        type: integer
+      visitors:
+        type: integer
+    type: object
+  response.VisitPage:
+    properties:
+      path:
+        type: string
+      title:
+        type: string
+      viewedAt:
+        type: string
+    type: object
+  response.VisitSummary:
+    properties:
+      last7Days:
+        $ref: '#/definitions/response.VisitCount'
+      last30Days:
+        $ref: '#/definitions/response.VisitCount'
+      popular:
+        description: 近 30 天浏览最多的文章和案例
+        items:
+          $ref: '#/definitions/response.PopularPage'
+        type: array
+      today:
+        $ref: '#/definitions/response.VisitCount'
+    type: object
+  response.VisitorLink:
+    properties:
+      code:
+        description: 加在公开页面地址后面：?ref=代码
+        type: string
+      createdAt:
+        type: string
+      id:
+        type: integer
+      lastVisitAt:
+        description: 没有访问时为 null
+        type: string
+      name:
+        type: string
+      visits:
+        description: 最近 180 天的访问次数
+        type: integer
+    type: object
+  response.VisitorLinkList:
+    properties:
+      list:
+        items:
+          $ref: '#/definitions/response.VisitorLink'
+        type: array
     type: object
   system.Condition:
     properties:
@@ -5077,6 +5415,164 @@ paths:
       summary: 保存站点资料
       tags:
       - Blog
+  /blog/visitor-links:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.VisitorLinkList'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 查询全部专属链接
+      tags:
+      - Blog
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 专属链接
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.SaveVisitorLinkReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.VisitorLink'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 新建专属链接
+      tags:
+      - Blog
+  /blog/visitor-links/{id}:
+    delete:
+      description: 之后不再识别这个链接；已有访问记录保留名字
+      parameters:
+      - description: 专属链接ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 删除专属链接
+      tags:
+      - Blog
+    put:
+      consumes:
+      - application/json
+      description: 链接代码不变；返回内容不含访问统计
+      parameters:
+      - description: 专属链接ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 专属链接
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.SaveVisitorLinkReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.VisitorLink'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 修改专属链接的名字
+      tags:
+      - Blog
+  /blog/visits:
+    get:
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: pageSize
+        type: integer
+      - description: 只看某个专属链接带来的访问
+        in: query
+        name: linkId
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/response.PageResult'
+                  - properties:
+                      list:
+                        items:
+                          $ref: '#/definitions/response.Visit'
+                        type: array
+                    type: object
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 分页查询访客记录
+      tags:
+      - Blog
+  /blog/visits/summary:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.VisitSummary'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 访客汇总：今日、近 7 天、近 30 天和热门内容
+      tags:
+      - Blog
   /casbin/UpdateCasbin:
     post:
       consumes:
@@ -5939,6 +6435,269 @@ paths:
       summary: 初始化用户数据库
       tags:
       - InitDB
+  /integration/alert/setting:
+    get:
+      consumes:
+      - application/json
+      description: 机器人地址和签名密钥只返回有没有填写。lastError 是最近一次发送失败的原因，发送成功后清空。
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 群提醒设置
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/notify.View'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取群提醒设置
+      tags:
+      - IntegrationAlert
+    put:
+      consumes:
+      - application/json
+      description: enabled 必填。webhook 为空时保留原来的机器人地址，这时 secret 为空也保留原来的密钥；填写新地址时，secret
+        为空表示新机器人没有启用签名校验。
+      parameters:
+      - description: 是否开启、机器人地址、签名密钥、后台链接
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.HubAlertReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 保存后的设置
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/notify.View'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 修改群提醒设置
+      tags:
+      - IntegrationAlert
+  /integration/alert/test:
+    post:
+      consumes:
+      - application/json
+      description: 用请求中的设置发送一条测试消息，不保存。留空的内容使用已保存的，规则和保存相同。
+      parameters:
+      - description: 是否开启、机器人地址、签名密钥、后台链接
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.HubAlertReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 已发送
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 发送群提醒测试消息
+      tags:
+      - IntegrationAlert
+  /integration/approval/definition:
+    get:
+      consumes:
+      - application/json
+      description: 使用默认飞书连接，返回表单现在的名称、是否启用和栏位；明细表的列在 children 中。
+      parameters:
+      - description: 审批定义代码
+        in: query
+        name: approvalCode
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 飞书审批表单
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/feishu.Definition'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 读取飞书审批表单的栏位
+      tags:
+      - IntegrationApproval
+  /integration/approval/form:
+    post:
+      consumes:
+      - application/json
+      description: 没有 ID 时新增，有 ID 时整体替换。是否启用和起始时间不会改变。停用的表单必填字段没有配置也能保存；启用过的表单不能改用途和审批定义代码。
+      parameters:
+      - description: 审批表单
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/approval.Form'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 已保存的审批表单
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/approval.Form'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 保存审批表单
+      tags:
+      - IntegrationApproval
+  /integration/approval/form/enabled:
+    post:
+      consumes:
+      - application/json
+      description: 启用后，流程任务会给起始时间之后通过的审批生成金蝶单据。第一次启用不填起始时间时从现在算起，再次启用不填时沿用原来的。必填字段没有配置时不能启用。
+      parameters:
+      - description: 表单、是否启用和起始时间
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/approval.EnableRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 已保存的审批表单
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/approval.Form'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 启用或停用审批表单
+      tags:
+      - IntegrationApproval
+  /integration/approval/formList:
+    get:
+      consumes:
+      - application/json
+      description: 返回全部审批表单、每种用途的金蝶字段预设，以及每种字段类型能用的飞书栏位类型。
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 审批表单列表
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/integration.ApprovalForms'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取审批表单列表
+      tags:
+      - IntegrationApproval
+  /integration/approval/recent:
+    get:
+      consumes:
+      - application/json
+      description: 最近 90 天内发起并已通过的审批，按通过时间从新到旧，最多 10 张，只有编号和时间。
+      parameters:
+      - description: 审批定义代码
+        in: query
+        name: approvalCode
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 最近通过的审批
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  items:
+                    $ref: '#/definitions/approval.Recent'
+                  type: array
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取最近通过的审批
+      tags:
+      - IntegrationApproval
+  /integration/approval/trial:
+    post:
+      consumes:
+      - application/json
+      description: 用提交的配置换算一张已通过的审批，返回将要写入金蝶的内容和要处理的问题。只读取，不写入金蝶；结果含表单内容，不保存，也不写操作日志。
+      parameters:
+      - description: 审批和配置
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/approval.TrialRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 试算结果
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/approval.Trial'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 试算审批表单
+      tags:
+      - IntegrationApproval
   /integration/hub/flow:
     put:
       consumes:
@@ -7265,6 +8024,28 @@ paths:
           schema:
             type: string
       summary: 获取站点地图
+      tags:
+      - PublicBlog
+  /public/visits:
+    post:
+      consumes:
+      - application/json
+      description: 无论是否记录都返回成功。爬虫、不存在的页面、格式不对的内容，以及同一 IP 每分钟超过 60 次的部分不记录
+      parameters:
+      - description: 访问
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.RecordVisitReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: 上报一次公开页面访问
       tags:
       - PublicBlog
   /sysDictionary/createSysDictionary:

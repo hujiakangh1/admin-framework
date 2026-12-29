@@ -11,7 +11,8 @@ export interface StatusTag {
 const systems: Record<string, string> = {
   kingdee: '金蝶云星空',
   lingxing: '领星 ERP',
-  beisen: '北森 HR'
+  beisen: '北森 HR',
+  feishu: '飞书'
 }
 
 const syncTypes: Record<string, string> = {
@@ -73,7 +74,10 @@ export const mappingTypeOptions = [
   { value: 'currency', label: '币别' },
   { value: 'organization', label: '组织' },
   { value: 'unit', label: '计量单位' },
-  { value: 'category', label: '物料分类' }
+  { value: 'category', label: '物料分类' },
+  { value: 'expense_item', label: '费用项目' },
+  { value: 'supplier', label: '供应商' },
+  { value: 'department', label: '部门' }
 ]
 
 const errorCodes: Record<string, string> = {

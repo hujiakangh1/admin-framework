@@ -7,6 +7,7 @@ import (
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
 	integration "github.com/flipped-aurora/gin-vue-admin/server/service/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/feishu"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/kingdee"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
 	"gorm.io/gorm"
@@ -23,6 +24,7 @@ type Exec struct {
 	flow        string
 	db          *gorm.DB
 	connections *connections
+	note        string // of the current step
 }
 
 // Decode reads the source data into v.
@@ -36,6 +38,16 @@ func (x *Exec) Decode(v any) error {
 
 // Kingdee returns the client of the default connection.
 func (x *Exec) Kingdee() (*kingdee.HTTPClient, error) { return x.connections.kingdee() }
+
+// Feishu returns the client of the default connection.
+func (x *Exec) Feishu() (*feishu.HTTPClient, error) { return x.connections.feishu() }
+
+// DB is for the flow's own tables. The hub's tables belong to the hub.
+func (x *Exec) DB() *gorm.DB { return x.db }
+
+// Note says something about a step that succeeds, e.g. why there was nothing to
+// do. It is stored and shown like the texts of Manual.
+func (x *Exec) Note(text string) { x.note = text }
 
 // Mapping translates a source code. Without a mapping the task goes to a
 // person, because retrying cannot help.
