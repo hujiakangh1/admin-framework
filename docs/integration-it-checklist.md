@@ -215,7 +215,7 @@
 
 ### 1. 服务器和后台（运维）
 
-- [ ] 把最新的 `dev` 版本部署到测试后台，数据库用 MySQL
+- [ ] 按 `docs/operations/test-environment.md` 装好测试后台，数据库用 MySQL
 - [ ] 放行服务器访问 `open.feishu.cn` 和 `accounts.feishu.cn`
 - [ ] 确认研发人员的手机和电脑都能打开测试后台的 `https` 地址。只能在公司内网打开时，手机要先连公司网络
 
