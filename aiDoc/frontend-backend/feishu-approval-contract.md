@@ -23,9 +23,9 @@
 
 - **表单的 `enabled`、`startAt`**：`startAt` 为 `null` 表示从来没有启用过。只能用 `POST /form/enabled` 修改，`POST /form` 会忽略它们。
 - **`POST /form/enabled`**：启用时 `startAt` 不传就沿用原来的，从来没有启用过时用现在；停用时忽略 `startAt`。必填字段没有配置完时拒绝启用。启用中的表单可以再次启用，用来改起始时间。
-- **`documents[]`**：每种用途的预设 `{ purpose, title, form, entryKey, fields }`。`purpose` 为 `expense` 或 `payment`。
+- **`documents[]`**：每种用途的预设 `{ purpose, title, form, entryKey, fields }`。`purpose` 为 `expense`、`payment` 或 `contract`。
 - **`widgetTypes`**：字段类型 → 能用的飞书栏位类型。前端用它筛选下拉框。每种字段类型能选的来源不下发，前端 `approvalForm.ts` 的 `sources` 要和后端 `kindRules` 一致。
-- **`config`**：`{ entryKey, detailWidget, totalWidget, detailAmount, widgetNames, fields }`。`detailWidget` 为空表示没有明细表，用主表生成一行。`totalWidget` 和 `detailAmount` 都有值才核对合计。
+- **`config`**：`{ entryKey, detailWidget, totalWidget, detailAmount, widgetNames, fields }`。`detailWidget` 为空表示没有明细表，用主表生成一行。`totalWidget` 和 `detailAmount` 都有值才核对合计。明细里有 `kind` 为 `price` 的字段时，`detailWidget` 和 `totalWidget` 必填，按“数量 × 含税单价”核对。
 - **`config.fields[]`**：`{ key, title, kind, entry, required, source, value }`。`source` 为空表示不填；`value` 是飞书栏位 ID 或固定值。
 - **`config.widgetNames`**：保存时所用栏位的名称，没有读取表单时用来显示。
 - **`POST /form` 有 `ID` 时整体替换**，页面在编辑时不让改用途。启用过的表单不能改用途和审批定义代码。必填字段没有配置也能保存，启用中的表单除外；标识、来源、取值不合规则，或审批定义代码已配置过时拒绝。
