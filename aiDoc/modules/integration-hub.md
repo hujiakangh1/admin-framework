@@ -16,6 +16,7 @@
 | `hub_doc_links` | 来源单号对应的目标单据 |
 | `hub_approval_forms`、`hub_approval_items` | 只供飞书审批使用，见 `aiDoc/modules/feishu-approval.md` |
 | `hub_source_items` | 按快照拉取的流程：每个来源对象上次的状态（在册、停用、缺失），不含姓名和内容 |
+| `hub_alert_channels`、`hub_alert_states` | 群提醒的设置（地址和密钥为密文），以及每个还没结束的问题 |
 | `hub_api_usage` | 每个金蝶连接每天（北京时间）的调用次数，领星同步也计入 |
 
 唯一索引建在摘要 `key_hash` 上，因为 MySQL 默认不区分大小写。查询单个任务或单据时用 `integrationModel.HubKeyHash`。
@@ -74,6 +75,24 @@
 - **忽略**：不再处理，必须填写原因。来源有新版本时仍会重新处理。“等待前置数据”的任务也可以在任务详情里忽略，只在确定前置数据不会再有时使用：以后前置数据补上了，来源没有变化时不会自动恢复。
 
 流程关闭时，重试的任务会变成待处理，但要等流程开启后才会执行，页面会提示。
+
+## 群提醒
+
+代码在 `server/service/integration/notify/`，由 `server/initialize/alert_timer.go` 每分钟第 30 秒触发一次。它只读取流程数据，流程代码不依赖它。设计见 `docs/superpowers/specs/2026-12-28-feishu-group-alerts-design.md`，设置步骤见 `docs/integration-connections.md`，接口见 `aiDoc/frontend-backend/integration-hub-contract.md`。
+
+| 文件 | 内容 |
+|---|---|
+| `checks.go` | 检查哪些问题，消息里怎么写 |
+| `notifier.go` | 与 `hub_alert_states` 比较，决定发什么、什么时候发 |
+| `settings.go`、`robot.go` | 设置的保存和测试；飞书机器人的地址检查、签名和错误说明 |
+
+- **新流程不用改这里**，`Overview` 里的提醒会自动发到群里。新增一种提醒（`alerts.go`）时，要在 `flowChecks` 加一项，否则只显示在页面上。
+- **消息里只能有流程名和数量**，不能有单号、姓名、金额，也不能有连接错误的原文。
+- `check.key` 已存库，不要改。
+- 连接暂停、连续拉取失败、长时间没有拉取成功合为一个问题，因为它们往往是同一次断线。
+- 关闭流程或自动计划后不再检查它，已记录的问题直接清除，不发“已恢复”。
+- 领星同步的“部分失败”不单独提醒，失败 5 次、不再自动重试的记录会提醒。“失败重试”计划不单独检查。
+- 发送失败时不更新问题的状态，所以下次会把同样的内容再发一遍。
 
 ## 新增一个流程
 

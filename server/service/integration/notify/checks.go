@@ -1,0 +1,131 @@
+package notify
+
+import (
+	"fmt"
+	"time"
+
+	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/hub"
+	"gorm.io/gorm"
+)
+
+const (
+	// blipDelay keeps a short loss of connection quiet: a held flow tries
+	// again after five minutes.
+	blipDelay = 10 * time.Minute
+	// failedOften is when a sync record is no longer retried automatically, see
+	// ListDueRetryRecords.
+	failedOften = 5
+)
+
+type checkState int
+
+const (
+	stateOK checkState = iota
+	stateProblem
+	stateUnknown // leaves everything as it is
+)
+
+// check is one thing that is watched. What is switched off has no check.
+type check struct {
+	key       string // stored, do not change
+	state     checkState
+	text      string        // the problem
+	recovered string        // empty: its end is not worth a message
+	delay     time.Duration // how long it must last to be reported
+}
+
+// The texts go to a group, so they hold names of flows and numbers only.
+func collect(db *gorm.DB, flows []hub.Flow, now time.Time) ([]check, error) {
+	overview, err := hub.NewAdmin(db, flows).Overview(now)
+	if err != nil {
+		return nil, err
+	}
+	var checks []check
+	for _, flow := range overview.Flows {
+		checks = append(checks, flowChecks(flow)...)
+	}
+	if usage := overview.Usage; usage != nil {
+		c := check{key: "usage", text: fmt.Sprintf("金蝶今天已调用 %d 次，达到每日上限 %d 次的 70%%", usage.Calls, usage.Limit)}
+		if usage.Warning {
+			c.state = stateProblem
+		}
+		checks = append(checks, c)
+	}
+	sync, err := syncChecks(db)
+	return append(checks, sync...), err
+}
+
+func flowChecks(flow hub.FlowView) []check {
+	alerts := map[string]string{}
+	for _, alert := range flow.Alerts {
+		alerts[alert.Code] = alert.Message
+	}
+	build := func(name, recovered string, codes ...string) check {
+		c := check{key: "flow:" + flow.Flow + ":" + name, recovered: flow.Title + "：" + recovered}
+		for _, code := range codes {
+			if message, found := alerts[code]; found {
+				c.state, c.text = stateProblem, flow.Title+"："+message
+				break
+			}
+		}
+		return c
+	}
+	checks := []check{build("manual", "待人工的任务已处理", hub.AlertManualOverdue)}
+	if !flow.Enabled {
+		return checks
+	}
+	// One broken connection causes all three of these.
+	poll := build("poll", "连接和拉取恢复正常", hub.AlertPollFailing, hub.AlertPollStale)
+	if _, held := alerts[hub.AlertHeld]; held && poll.state == stateOK {
+		// The alert's own text quotes the remote system.
+		poll.state, poll.text, poll.delay = stateProblem, flow.Title+"：连接有问题，流程已暂停", blipDelay
+	}
+	return append(checks, poll,
+		build("removals", "等待确认的停用已处理", hub.AlertRemovalsPending),
+		build("waiting", "没有等待超过 24 小时的任务了", hub.AlertWaitingLong),
+	)
+}
+
+var syncTitles = map[string]string{
+	integrationModel.SyncTypeSalesOrderLingxingToKingdee: "销售订单",
+	integrationModel.SyncTypeWarehouseKingdeeToLingxing:  "仓库",
+	integrationModel.SyncTypeMaterialKingdeeToLingxing:   "物料",
+}
+
+// syncChecks watches the automatic Kingdee and Lingxing syncs. Records that
+// keep failing are counted instead of runs that partly failed, because the
+// runs in between succeed.
+func syncChecks(db *gorm.DB) ([]check, error) {
+	var plans []integrationModel.KingdeeLingxingSchedule
+	if err := db.Where("enabled = ?", true).Order("id").Find(&plans).Error; err != nil || len(plans) == 0 {
+		return nil, err
+	}
+	var checks []check
+	for _, plan := range plans {
+		name, found := syncTitles[plan.ScheduleType]
+		if !found {
+			continue // the retry plan: its failures are the records below
+		}
+		title := "金蝶与领星同步（" + name + "）"
+		c := check{key: "sync:" + plan.ScheduleType, recovered: title + "：恢复正常", delay: blipDelay}
+		switch plan.LastStatus {
+		case integrationModel.ScheduleStatusFailed:
+			c.state, c.text = stateProblem, title+"：自动同步失败"
+		case integrationModel.ScheduleStatusSkippedNotConfigured:
+			c.state, c.text = stateProblem, title+"：没有可用的连接，自动同步没有运行"
+		case integrationModel.ScheduleStatusSkippedRunning:
+			c.state = stateUnknown
+		}
+		checks = append(checks, c)
+	}
+	var failed int64
+	err := db.Model(&integrationModel.KingdeeLingxingRecord{}).
+		Where("status IN ? AND retry_count >= ?", []string{integrationModel.SyncStatusFailed, integrationModel.SyncStatusRetrying}, failedOften).
+		Count(&failed).Error
+	records := check{key: "sync:records", recovered: "金蝶与领星同步：失败的记录已处理"}
+	if failed > 0 {
+		records.state, records.text = stateProblem, fmt.Sprintf("金蝶与领星同步：%d 条记录已失败 %d 次，不再自动重试", failed, failedOften)
+	}
+	return append(checks, records), err
+}

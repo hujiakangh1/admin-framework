@@ -15,6 +15,7 @@ func initBizRouter(privateGroup, publicGroup *gin.RouterGroup) {
 	router.RouterGroupApp.Integration.InitKingdeeLingxingRouter(privateGroup)
 	router.RouterGroupApp.Integration.InitHubRouter(privateGroup)
 	router.RouterGroupApp.Integration.InitApprovalRouter(privateGroup)
+	router.RouterGroupApp.Integration.InitAlertRouter(privateGroup)
 	router.RouterGroupApp.Blog.InitBlogRouter(privateGroup, publicGroup)
 
 }

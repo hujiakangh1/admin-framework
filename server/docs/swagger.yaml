@@ -1591,6 +1591,24 @@ definitions:
         description: 作者
         type: integer
     type: object
+  notify.View:
+    properties:
+      enabled:
+        type: boolean
+      hasSecret:
+        type: boolean
+      hasWebhook:
+        type: boolean
+      lastError:
+        description: empty after a message got through
+        type: string
+      lastErrorAt:
+        type: string
+      lastSentAt:
+        type: string
+      pageUrl:
+        type: string
+    type: object
   request.AddMenuAuthorityInfo:
     properties:
       authorityId:
@@ -1902,6 +1920,19 @@ definitions:
       reason:
         description: required to ignore
         type: string
+    type: object
+  request.HubAlertReq:
+    properties:
+      enabled:
+        type: boolean
+      pageUrl:
+        type: string
+      secret:
+        type: string
+      webhook:
+        type: string
+    required:
+    - enabled
     type: object
   request.HubApproveReq:
     properties:
@@ -6404,6 +6435,90 @@ paths:
       summary: 初始化用户数据库
       tags:
       - InitDB
+  /integration/alert/setting:
+    get:
+      consumes:
+      - application/json
+      description: 机器人地址和签名密钥只返回有没有填写。lastError 是最近一次发送失败的原因，发送成功后清空。
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 群提醒设置
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/notify.View'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取群提醒设置
+      tags:
+      - IntegrationAlert
+    put:
+      consumes:
+      - application/json
+      description: enabled 必填。webhook 为空时保留原来的机器人地址，这时 secret 为空也保留原来的密钥；填写新地址时，secret
+        为空表示新机器人没有启用签名校验。
+      parameters:
+      - description: 是否开启、机器人地址、签名密钥、后台链接
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.HubAlertReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 保存后的设置
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/notify.View'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 修改群提醒设置
+      tags:
+      - IntegrationAlert
+  /integration/alert/test:
+    post:
+      consumes:
+      - application/json
+      description: 用请求中的设置发送一条测试消息，不保存。留空的内容使用已保存的，规则和保存相同。
+      parameters:
+      - description: 是否开启、机器人地址、签名密钥、后台链接
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.HubAlertReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 已发送
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 发送群提醒测试消息
+      tags:
+      - IntegrationAlert
   /integration/approval/definition:
     get:
       consumes:

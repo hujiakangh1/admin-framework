@@ -38,6 +38,8 @@ func bizModels() []interface{} {
 		integration.HubSourceItem{},
 		integration.HubApprovalForm{},
 		integration.HubApprovalItem{},
+		integration.HubAlertChannel{},
+		integration.HubAlertState{},
 		blog.Article{},
 		blog.CaseStudy{},
 		blog.SiteProfile{},

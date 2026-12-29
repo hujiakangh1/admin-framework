@@ -4,4 +4,5 @@ type RouterGroup struct {
 	KingdeeLingxingRouter
 	HubRouter
 	ApprovalRouter
+	AlertRouter
 }
