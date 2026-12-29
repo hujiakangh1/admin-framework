@@ -94,6 +94,25 @@
 - 领星同步的“部分失败”不单独提醒，失败 5 次、不再自动重试的记录会提醒。“失败重试”计划不单独检查。
 - 发送失败时不更新问题的状态，所以下次会把同样的内容再发一遍。
 
+## 每日对账
+
+代码在 `server/service/integration/reconcile/`，由 `server/initialize/reconcile_timer.go` 每分钟第 15 秒检查是否到时间。设计见 `docs/superpowers/specs/2026-12-29-daily-reconciliation-design.md`。
+
+| 文件 | 内容 |
+|---|---|
+| `reconcile/check.go` | `Check` 的定义、差异类型、共用的连接，错误怎样显示 |
+| `reconcile/service.go` | 设置、每天只运行一次、保存差异、忽略 |
+| `reconcile/orders.go` | 领星订单 |
+| `approval/reconcile.go`、`hr/reconcile.go` | 审批、北森资料；与各自的流程放在一起 |
+
+表：`hub_reconcile_settings`（只有一行）、`hub_reconcile_checks`（每个项目的上次结果）、`hub_reconcile_items`（还存在的差异，消失后删除）。
+
+- **只能读取外部系统**，不能在 `Check.Run` 里写入。
+- 新增一个项目：写一个 `reconcile.Check`，加到 `flows.Checks()`。`Check.Name` 和差异类型已存库，不要改；差异类型的中文在 `web/src/view/integration/reconcile/reconcileView.ts`。
+- 任何一步读不全都要返回错误，不能返回部分结果，否则会误报，或把已有的差异清掉。要显示给人看的原因用 `reconcile.Problem`。
+- 与流程比较前先调用 `Sources.Polled`，只报告任务状态为成功的对象。
+- 差异的说明不能有姓名和金额。
+
 ## 新增一个流程
 
 ```go

@@ -62,3 +62,19 @@
 - **`webhook` 不为空**：密钥一起更换，`secret` 为空表示新机器人没有签名校验。
 - `enabled` 必填。没有地址时不能开启。
 - 被拒绝时 `msg` 为 `群提醒设置错误：` 或 `发送失败：` 加原因。
+
+## 每日对账
+
+前缀 `/integration/reconcile`，后端在 `server/api/v1/integration/reconcile.go`，前端类型在 `web/src/types/integrationReconcile.ts`。
+
+| 接口 | 参数 | `data` |
+|---|---|---|
+| `GET /overview` | 无 | `{ enabled, runAt, nextRunAt, lastRunAt, running, checks }` |
+| `PUT /setting` | `{ enabled, runAt }`，`runAt` 如 `06:30`，北京时间 | 无 |
+| `POST /run` | 无 | 无；1 分钟内开始，完成前 `running` 为 `true` |
+| `GET /itemList` | `check`、`status`（`open`、`ignored`）、`kind`、`bizKey`（开头几位）、`page`、`pageSize` | 分页的差异 |
+| `POST /item/action` | `{ action, ids, reason }`，`action` 为 `ignore` 或 `restore`，每次 1 到 100 条 | 处理的数量 |
+
+- `checks[].active` 为 `false`：对应的流程或自动同步没有开启，不对账。
+- `checks[].status`：空（还没有对账）、`success`、`failed`（原因在 `message`，差异是上次完成时的）、`skipped`。
+- 被拒绝时 `msg` 为 `对账参数错误：` 加原因。
