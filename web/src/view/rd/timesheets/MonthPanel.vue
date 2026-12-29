@@ -11,6 +11,7 @@
     getRdProjects,
     lockRdMonth
   } from '@/api/rdProject'
+  import { saveFile } from '@/utils/excelDownload'
   import type { RdAdjustment, RdMonth, RdPerson } from '@/types/rdProject'
   import { formatDateTime } from '../../integration/labels'
   import { beijingToday, lastMonth } from '../rdView'
@@ -80,12 +81,7 @@
   async function download() {
     busy.value = true
     try {
-      const { blob, name } = await exportRdMonth(month.value)
-      const link = document.createElement('a')
-      link.href = URL.createObjectURL(blob)
-      link.download = name
-      link.click()
-      setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+      saveFile(await exportRdMonth(month.value))
     } catch (error) {
       ElMessage.error((error as Error).message || '导出失败，请重试')
     } finally {
