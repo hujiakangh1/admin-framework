@@ -1,5 +1,5 @@
 // Package feishu reads approvals, employee numbers and departments from the
-// Feishu open platform. It never writes to Feishu.
+// Feishu open platform and signs people in. It never writes to Feishu.
 package feishu
 
 import (
