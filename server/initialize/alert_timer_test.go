@@ -10,6 +10,7 @@ import (
 
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/model/standardcost"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/hub"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/notify"
 	"github.com/robfig/cron/v3"
@@ -22,7 +23,7 @@ func (f alertTransport) RoundTrip(r *http.Request) (*http.Response, error) { ret
 
 func TestAlertTimerReportsProblems(t *testing.T) {
 	db := useHubFlow(t, func(context.Context, *hub.Exec) error { return nil })
-	require.NoError(t, db.AutoMigrate(&integrationModel.HubAlertChannel{}, &integrationModel.HubAlertState{}, &integrationModel.HubReconcileSetting{}, &integrationModel.HubReconcileCheck{}, &integrationModel.HubReconcileItem{}, &integrationModel.KingdeeLingxingConfig{}, &integrationModel.KingdeeLingxingRecord{}))
+	require.NoError(t, db.AutoMigrate(&integrationModel.HubAlertChannel{}, &integrationModel.HubAlertState{}, &integrationModel.HubReconcileSetting{}, &integrationModel.HubReconcileCheck{}, &integrationModel.HubReconcileItem{}, &standardcost.Month{}, &integrationModel.KingdeeLingxingConfig{}, &integrationModel.KingdeeLingxingRecord{}))
 	sent := 0
 	previous := hubAlertClient
 	hubAlertClient = &http.Client{Transport: alertTransport(func(r *http.Request) (*http.Response, error) {

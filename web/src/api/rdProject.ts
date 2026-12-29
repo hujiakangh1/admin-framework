@@ -1,4 +1,4 @@
-import type { AxiosResponse } from 'axios'
+import { fetchExcel } from '@/utils/excelDownload'
 import { request } from '@/utils/request'
 import type { ApiResponse } from '@/types/api'
 import type {
@@ -64,23 +64,5 @@ export const getRdAdjustments = (month: string) =>
 export const addRdAdjustment = (data: RdAdjustmentInput) =>
   send('post', '/timesheet/adjustment', data)
 
-// A refused export is JSON inside the blob.
-export async function exportRdMonth(month: string) {
-  const response = await request<AxiosResponse<Blob>>({
-    url: '/rd/timesheet/export',
-    method: 'get',
-    params: { month },
-    responseType: 'blob'
-  })
-  if (response.data.type.includes('json')) {
-    const reply = JSON.parse(await response.data.text()) as ApiResponse
-    throw new Error(reply.msg)
-  }
-  const name = String(response.headers['content-disposition'] ?? '').split(
-    "UTF-8''"
-  )[1]
-  return {
-    blob: response.data,
-    name: name ? decodeURIComponent(name) : `${month}.xlsx`
-  }
-}
+export const exportRdMonth = (month: string) =>
+  fetchExcel('/rd/timesheet/export', { month })
