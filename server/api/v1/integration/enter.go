@@ -5,4 +5,5 @@ type ApiGroup struct {
 	HubApi
 	ApprovalApi
 	AlertApi
+	ReconcileApi
 }

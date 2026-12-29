@@ -17,6 +17,7 @@ const (
 	hubRoute            = "/integration/hub"
 	approvalRoute       = "/integration/approval"
 	alertRoute          = "/integration/alert"
+	reconcileRoute      = "/integration/reconcile"
 )
 
 // IntegrationAPIs is the sole manifest for integration API metadata.
@@ -53,6 +54,11 @@ var IntegrationAPIs = []system.SysApi{
 	{ApiGroup: integrationAPIGroup, Method: "GET", Path: alertRoute + "/setting", Description: "获取群提醒设置"},
 	{ApiGroup: integrationAPIGroup, Method: "PUT", Path: alertRoute + "/setting", Description: "修改群提醒设置"},
 	{ApiGroup: integrationAPIGroup, Method: "POST", Path: alertRoute + "/test", Description: "发送群提醒测试消息"},
+	{ApiGroup: integrationAPIGroup, Method: "GET", Path: reconcileRoute + "/overview", Description: "获取每日对账的设置和结果"},
+	{ApiGroup: integrationAPIGroup, Method: "PUT", Path: reconcileRoute + "/setting", Description: "修改每日对账的开关和时间"},
+	{ApiGroup: integrationAPIGroup, Method: "POST", Path: reconcileRoute + "/run", Description: "立即对账"},
+	{ApiGroup: integrationAPIGroup, Method: "GET", Path: reconcileRoute + "/itemList", Description: "获取对账差异列表"},
+	{ApiGroup: integrationAPIGroup, Method: "POST", Path: reconcileRoute + "/item/action", Description: "忽略或恢复对账差异"},
 }
 
 // IntegrationMenus is the sole manifest for integration navigation; the first
@@ -64,6 +70,7 @@ var IntegrationMenus = []system.SysBaseMenu{
 	{MenuLevel: 1, Path: "sync", Name: "integrationSync", Component: "view/integration/sync/index.vue", Sort: 3, Meta: system.Meta{Title: "同步中心", Icon: "refresh"}},
 	{MenuLevel: 1, Path: "hub", Name: "integrationHub", Component: "view/integration/hub/index.vue", Sort: 4, Meta: system.Meta{Title: "流程任务", Icon: "tickets"}},
 	{MenuLevel: 1, Path: "approvals", Name: "integrationApprovals", Component: "view/integration/approvals/index.vue", Sort: 5, Meta: system.Meta{Title: "审批表单", Icon: "document-checked"}},
+	{MenuLevel: 1, Path: "reconcile", Name: "integrationReconcile", Component: "view/integration/reconcile/index.vue", Sort: 6, Meta: system.Meta{Title: "每日对账", Icon: "finished"}},
 }
 
 // IntegrationPolicies returns the access rules for one authority.

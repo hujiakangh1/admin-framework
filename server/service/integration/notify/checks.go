@@ -2,6 +2,7 @@ package notify
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
@@ -53,7 +54,35 @@ func collect(db *gorm.DB, flows []hub.Flow, now time.Time) ([]check, error) {
 		checks = append(checks, c)
 	}
 	sync, err := syncChecks(db)
-	return append(checks, sync...), err
+	if err != nil {
+		return nil, err
+	}
+	reconciled, err := reconcileChecks(db)
+	return slices.Concat(checks, sync, reconciled), err
+}
+
+// reconcileChecks watches the daily comparison with Kingdee.
+func reconcileChecks(db *gorm.DB) ([]check, error) {
+	var daily, open, failed int64
+	err := db.Model(&integrationModel.HubReconcileSetting{}).Where("enabled = ?", true).Count(&daily).Error
+	if err != nil || daily == 0 {
+		return nil, err
+	}
+	if err := db.Model(&integrationModel.HubReconcileItem{}).Where("status = ?", integrationModel.ReconcileItemOpen).Count(&open).Error; err != nil {
+		return nil, err
+	}
+	if err := db.Model(&integrationModel.HubReconcileCheck{}).Where("status = ?", integrationModel.ReconcileCheckFailed).Count(&failed).Error; err != nil {
+		return nil, err
+	}
+	differences := check{key: "reconcile:items", recovered: "每日对账：没有待处理的差异了"}
+	if open > 0 {
+		differences.state, differences.text = stateProblem, fmt.Sprintf("每日对账：有 %d 条差异待处理", open)
+	}
+	unfinished := check{key: "reconcile:failed", recovered: "每日对账：恢复正常"}
+	if failed > 0 {
+		unfinished.state, unfinished.text = stateProblem, fmt.Sprintf("每日对账：有 %d 个项目没有完成", failed)
+	}
+	return []check{differences, unfinished}, nil
 }
 
 func flowChecks(flow hub.FlowView) []check {

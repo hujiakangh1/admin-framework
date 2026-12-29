@@ -49,6 +49,7 @@ func Timer() {
 		registerIntegrationScheduler(option)
 		registerHub(option)
 		registerHubAlerts(option)
+		registerReconcile(option)
 		registerBlogProjectSync(option)
 	}()
 }

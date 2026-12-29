@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -146,7 +147,7 @@ type fakeBooks struct {
 	offline   bool
 }
 
-var externalNoFilter = regexp.MustCompile(`^` + approvalNoField + ` = '(.*)'$`)
+var externalNoFilter = regexp.MustCompile(`^` + approvalNoField + ` (?:=|IN) \(?'(.*)'\)?$`)
 
 func (b *fakeBooks) serve(w http.ResponseWriter, r *http.Request) {
 	b.mu.Lock()
@@ -188,7 +189,10 @@ func (b *fakeBooks) serve(w http.ResponseWriter, r *http.Request) {
 		}
 		rows := [][]string{}
 		for _, d := range b.documents[form] {
-			if strings.EqualFold(d.externalNo, filter[1]) {
+			if fmt.Sprint(body.Data["StartRow"]) != "0" {
+				break
+			}
+			if slices.ContainsFunc(strings.Split(filter[1], "','"), func(no string) bool { return strings.EqualFold(d.externalNo, no) }) {
 				rows = append(rows, []string{d.id, d.number, d.externalNo})
 			}
 		}
