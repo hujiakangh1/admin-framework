@@ -5,4 +5,5 @@ type RouterGroup struct {
 	HubRouter
 	ApprovalRouter
 	AlertRouter
+	ReconcileRouter
 }

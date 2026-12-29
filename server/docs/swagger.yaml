@@ -1609,6 +1609,57 @@ definitions:
       pageUrl:
         type: string
     type: object
+  reconcile.CheckView:
+    properties:
+      active:
+        description: what it compares is switched on
+        type: boolean
+      checkedAt:
+        type: string
+      compared:
+        type: integer
+      ignored:
+        type: integer
+      message:
+        type: string
+      name:
+        type: string
+      okAt:
+        type: string
+      open:
+        type: integer
+      status:
+        description: empty before the first run
+        type: string
+      title:
+        type: string
+    type: object
+  reconcile.Overview:
+    properties:
+      ID:
+        type: integer
+      checks:
+        items:
+          $ref: '#/definitions/reconcile.CheckView'
+        type: array
+      createdAt:
+        type: string
+      enabled:
+        type: boolean
+      lastRunAt:
+        type: string
+      nextRunAt:
+        type: string
+      requestedAt:
+        type: string
+      runAt:
+        type: string
+      running:
+        description: Running is true from the request until the run is over.
+        type: boolean
+      updatedAt:
+        type: string
+    type: object
   request.AddMenuAuthorityInfo:
     properties:
       authorityId:
@@ -2078,6 +2129,31 @@ definitions:
     properties:
       publishedAt:
         type: string
+    type: object
+  request.ReconcileActionReq:
+    properties:
+      action:
+        description: ignore or restore
+        type: string
+      ids:
+        description: 1 to 100 differences
+        items:
+          type: integer
+        type: array
+      reason:
+        description: required to ignore
+        type: string
+    type: object
+  request.ReconcileSettingReq:
+    properties:
+      enabled:
+        type: boolean
+      runAt:
+        description: 06:30, Beijing time
+        type: string
+    required:
+    - enabled
+    - runAt
     type: object
   request.RecordVisitReq:
     properties:
@@ -7490,6 +7566,162 @@ paths:
       summary: 手动触发仓库同步（金蝶 → 领星）
       tags:
       - KingdeeLingxing
+  /integration/reconcile/item/action:
+    post:
+      consumes:
+      - application/json
+      description: action 为 ignore（必须填写原因，最多 200 字）或 restore，每次 1 到 100 条。忽略的差异不再提醒，直到它消失后又重新出现。返回处理的数量。
+      parameters:
+      - description: 操作、差异ID、原因
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.ReconcileActionReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 处理的数量
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  type: integer
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 忽略或恢复对账差异
+      tags:
+      - IntegrationReconcile
+  /integration/reconcile/itemList:
+    get:
+      consumes:
+      - application/json
+      description: 只返回业务键、单号和内码。差异消失后，下一次对账会把它从列表中去掉。
+      parameters:
+      - description: beginning of the key
+        in: query
+        name: bizKey
+        type: string
+      - in: query
+        name: check
+        type: string
+      - description: 关键字
+        in: query
+        name: keyword
+        type: string
+      - in: query
+        name: kind
+        type: string
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页大小
+        in: query
+        name: pageSize
+        type: integer
+      - description: open or ignored
+        in: query
+        name: status
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 对账差异列表
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.PageResult'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取对账差异列表
+      tags:
+      - IntegrationReconcile
+  /integration/reconcile/overview:
+    get:
+      consumes:
+      - application/json
+      description: 返回开关、每天开始的时间（北京时间）、是否正在对账，以及每个对账项目的上次结果和差异数量。active 为 false 表示对应的流程或自动同步没有开启，不对账。
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 对账设置和结果
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/reconcile.Overview'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取每日对账的设置和结果
+      tags:
+      - IntegrationReconcile
+  /integration/reconcile/run:
+    post:
+      consumes:
+      - application/json
+      description: 1 分钟内开始，没有开启每日对账时也可以用。只读取金蝶、飞书和领星，不修改任何数据。
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 已安排
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 立即对账
+      tags:
+      - IntegrationReconcile
+  /integration/reconcile/setting:
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: 是否开启、每天开始的时间（如 06:30，北京时间）
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.ReconcileSettingReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 保存成功
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 修改每日对账的开关和时间
+      tags:
+      - IntegrationReconcile
   /jwt/jsonInBlacklist:
     post:
       consumes:

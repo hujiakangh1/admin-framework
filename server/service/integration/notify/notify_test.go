@@ -71,7 +71,7 @@ func newFixture(t *testing.T) *fixture {
 		require.NoError(t, err)
 		require.NoError(t, sqlDB.Close())
 	})
-	require.NoError(t, db.AutoMigrate(&integrationModel.HubFlow{}, &integrationModel.HubTask{}, &integrationModel.HubAPIUsage{}, &integrationModel.HubAlertChannel{}, &integrationModel.HubAlertState{},
+	require.NoError(t, db.AutoMigrate(&integrationModel.HubFlow{}, &integrationModel.HubTask{}, &integrationModel.HubAPIUsage{}, &integrationModel.HubAlertChannel{}, &integrationModel.HubAlertState{}, &integrationModel.HubReconcileSetting{}, &integrationModel.HubReconcileCheck{}, &integrationModel.HubReconcileItem{},
 		&integrationModel.KingdeeLingxingConfig{}, &integrationModel.KingdeeLingxingSchedule{}, &integrationModel.KingdeeLingxingRecord{}))
 	f := &fixture{t: t, db: db, robot: &fakeRobot{status: 200, reply: accepted}, now: start}
 	f.service = NewService(db, &http.Client{Transport: f.robot})
@@ -396,4 +396,23 @@ func TestAutomaticSync(t *testing.T) {
 	require.NoError(t, f.db.Model(&record).Update("retry_count", 4).Error)
 	require.Empty(t, f.after(time.Minute))
 	require.Contains(t, f.after(15*time.Minute), "失败的记录已处理")
+}
+
+func TestReconcileDifferences(t *testing.T) {
+	f := newFixture(t).on()
+	setting := integrationModel.HubReconcileSetting{Name: "default", RunAt: "06:30"}
+	require.NoError(t, f.db.Create(&setting).Error)
+	item := integrationModel.HubReconcileItem{KeyHash: "h", CheckName: "c", BizKey: "marker", Kind: "k", Detail: "marker", Status: integrationModel.ReconcileItemOpen, FirstSeenAt: start, LastSeenAt: start}
+	require.NoError(t, f.db.Create(&item).Error)
+	require.NoError(t, f.db.Create(&integrationModel.HubReconcileCheck{CheckName: "c", Status: integrationModel.ReconcileCheckFailed, Message: "marker"}).Error)
+	require.Empty(t, f.after(time.Minute), "not switched on")
+
+	require.NoError(t, f.db.Model(&setting).Update("enabled", true).Error)
+	text := f.after(time.Minute)
+	require.Contains(t, text, "每日对账：有 1 条差异待处理")
+	require.Contains(t, text, "每日对账：有 1 个项目没有完成")
+	require.NotContains(t, text, "marker")
+	require.NoError(t, f.db.Model(&item).Update("status", integrationModel.ReconcileItemIgnored).Error)
+	require.Empty(t, f.after(time.Minute))
+	require.Contains(t, f.after(15*time.Minute), "没有待处理的差异了")
 }

@@ -83,6 +83,31 @@ func (c *HTTPClient) ListShippedOrCompletedSalesOrders(ctx context.Context, upda
 		end = *endTime
 	}
 
+	orders, err := c.listOrders(ctx, start, end)
+	if err != nil {
+		return nil, err
+	}
+	if err := c.fillOrderDetails(ctx, orders); err != nil {
+		return nil, err
+	}
+	return orders, nil
+}
+
+// ListShippedOrderNos returns the numbers of the orders that
+// ListShippedOrCompletedSalesOrders returns, without asking for their details.
+func (c *HTTPClient) ListShippedOrderNos(ctx context.Context, start, end time.Time) ([]string, error) {
+	orders, err := c.listOrders(ctx, start, end)
+	if err != nil {
+		return nil, err
+	}
+	numbers := make([]string, len(orders))
+	for i, order := range orders {
+		numbers[i] = order.OrderNo
+	}
+	return numbers, nil
+}
+
+func (c *HTTPClient) listOrders(ctx context.Context, start, end time.Time) ([]SalesOrder, error) {
 	var orders []SalesOrder
 	seen := map[string]bool{}
 	for from := start; from.Before(end); from = from.Add(orderWindow) {
@@ -105,9 +130,6 @@ func (c *HTTPClient) ListShippedOrCompletedSalesOrders(ctx context.Context, upda
 			}
 			orders = append(orders, order)
 		}
-	}
-	if err := c.fillOrderDetails(ctx, orders); err != nil {
-		return nil, err
 	}
 	return orders, nil
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/beisen"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/feishu"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/kingdee"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/lingxing"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
 	"gorm.io/gorm"
 )
@@ -29,6 +30,15 @@ func NewBeisenClient(db *gorm.DB, configID uint) (*beisen.HTTPClient, integratio
 		return nil, config, err
 	}
 	return beisen.NewHTTPClient(config, nil, credentials), config, nil
+}
+
+// NewLingxingClient is NewKingdeeClient for Lingxing.
+func NewLingxingClient(db *gorm.DB, configID uint) (*lingxing.HTTPClient, integrationModel.KingdeeLingxingConfig, error) {
+	config, credentials, err := loadConnection(db, configID, integrationModel.SystemTypeLingxing)
+	if err != nil {
+		return nil, config, err
+	}
+	return lingxing.NewHTTPClient(config, nil, credentials), config, nil
 }
 
 // NewFeishuClient is NewKingdeeClient for Feishu.

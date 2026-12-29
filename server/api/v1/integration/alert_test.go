@@ -21,7 +21,7 @@ func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f
 
 func TestAlertSettingKeepsSecretsPrivate(t *testing.T) {
 	_, db := syncRouter(t)
-	require.NoError(t, db.AutoMigrate(&integrationModel.HubAlertChannel{}, &integrationModel.HubAlertState{}))
+	require.NoError(t, db.AutoMigrate(&integrationModel.HubAlertChannel{}, &integrationModel.HubAlertState{}, &integrationModel.HubReconcileSetting{}, &integrationModel.HubReconcileCheck{}, &integrationModel.HubReconcileItem{}))
 	reply := `{"code":0}`
 	t.Cleanup(integrationApi.SetAlertClient(&http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(reply)), Request: r}, nil
