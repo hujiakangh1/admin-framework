@@ -62,10 +62,15 @@ func TestProvisionerApplyIsIdempotentAndKeepsUnrelatedAccess(t *testing.T) {
 	var profile blogModel.SiteProfile
 	require.NoError(t, db.Where("id = ?", 1).First(&profile).Error)
 	for _, public := range blogPublicGETPaths {
-		require.Equal(t, int64(1), countIgnore(t, db, public))
+		require.Equal(t, int64(1), countIgnore(t, db, httpMethodGET, public))
 		require.Zero(t, countAPI(t, db, httpMethodGET, public))
 		require.Zero(t, countPolicy(t, db, "888", public, httpMethodGET))
 	}
+	require.Equal(t, int64(1), countIgnore(t, db, httpMethodPOST, "/public/visits"))
+	require.Zero(t, countIgnore(t, db, httpMethodGET, "/public/visits"))
+	require.Equal(t, int64(1), countPolicy(t, db, "888", "/blog/visits", httpMethodGET))
+	require.Zero(t, countPolicy(t, db, "888", "/public/visits", httpMethodPOST))
+	require.True(t, authorityHasMenu(t, db, 888, "blogVisit"))
 }
 
 func TestProvisionerApplyCorrectsKnownBlogMetadata(t *testing.T) {
@@ -98,7 +103,7 @@ func TestProvisionerMigrateCreatesOnlyBlogTables(t *testing.T) {
 	t.Cleanup(func() { _ = sqlDB.Close() })
 
 	require.NoError(t, NewProvisioner(db, 888).Migrate(context.Background()))
-	for _, model := range []interface{}{&blogModel.Article{}, &blogModel.CaseStudy{}, &blogModel.SiteProfile{}, &blogModel.SlugReservation{}, &blogModel.GitHubProject{}} {
+	for _, model := range []interface{}{&blogModel.Article{}, &blogModel.CaseStudy{}, &blogModel.SiteProfile{}, &blogModel.SlugReservation{}, &blogModel.GitHubProject{}, &blogModel.VisitorLink{}, &blogModel.Visit{}, &blogModel.VisitPage{}} {
 		require.True(t, db.Migrator().HasTable(model))
 	}
 	for _, model := range []interface{}{&system.SysApi{}, &system.SysIgnoreApi{}, &system.SysBaseMenu{}, &system.SysAuthority{}, &gormadapter.CasbinRule{}} {
@@ -147,11 +152,13 @@ func TestProvisionerManifestContainsOnlyPrivateBlogMetadata(t *testing.T) {
 	for _, policy := range BlogPolicies(888) {
 		require.NotContains(t, policy.V1, "/public/")
 	}
-	require.Len(t, BlogAPIs, 23)
-	require.Len(t, BlogPolicies(888), 23)
-	require.Len(t, BlogMenus, 5)
+	require.Len(t, BlogAPIs, 29)
+	require.Len(t, BlogPolicies(888), 29)
+	require.Len(t, BlogMenus, 6)
 	require.Equal(t, "blogProject", BlogMenus[4].Name)
 	require.Equal(t, "view/blog/projects/index.vue", BlogMenus[4].Component)
+	require.Equal(t, "blogVisit", BlogMenus[5].Name)
+	require.Equal(t, "view/blog/visits/index.vue", BlogMenus[5].Component)
 	require.Contains(t, PublicGETPaths(), "/public/projects")
 }
 
@@ -181,10 +188,10 @@ func countAPI(t *testing.T, db *gorm.DB, method, path string) int64 {
 	return count
 }
 
-func countIgnore(t *testing.T, db *gorm.DB, path string) int64 {
+func countIgnore(t *testing.T, db *gorm.DB, method, path string) int64 {
 	t.Helper()
 	var count int64
-	require.NoError(t, db.Model(&system.SysIgnoreApi{}).Where("method = ? AND path = ?", httpMethodGET, path).Count(&count).Error)
+	require.NoError(t, db.Model(&system.SysIgnoreApi{}).Where("method = ? AND path = ?", method, path).Count(&count).Error)
 	return count
 }
 

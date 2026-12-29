@@ -38,10 +38,11 @@ type accessResult struct {
 // provisioners write, so a new field on SysApi/SysBaseMenu/CasbinRule or a
 // changed JSON tag does not trigger a re-apply on its own.
 type accessManifest struct {
-	APIs           []accessAPI    `json:"apis"`
-	Menus          []accessMenu   `json:"menus"`
-	Policies       []accessPolicy `json:"policies"`
-	PublicGETPaths []string       `json:"publicGetPaths,omitempty"`
+	APIs            []accessAPI    `json:"apis"`
+	Menus           []accessMenu   `json:"menus"`
+	Policies        []accessPolicy `json:"policies"`
+	PublicGETPaths  []string       `json:"publicGetPaths,omitempty"`
+	PublicPOSTPaths []string       `json:"publicPostPaths,omitempty"`
 }
 
 type accessAPI struct {
@@ -70,8 +71,8 @@ type accessPolicy struct {
 	V2    string `json:"v2"`
 }
 
-func accessProjection(apis []system.SysApi, menus []system.SysBaseMenu, policies []gormadapter.CasbinRule, publicGETPaths []string) accessManifest {
-	m := accessManifest{PublicGETPaths: publicGETPaths}
+func accessProjection(apis []system.SysApi, menus []system.SysBaseMenu, policies []gormadapter.CasbinRule, publicGETPaths, publicPOSTPaths []string) accessManifest {
+	m := accessManifest{PublicGETPaths: publicGETPaths, PublicPOSTPaths: publicPOSTPaths}
 	for _, a := range apis {
 		m.APIs = append(m.APIs, accessAPI{Method: a.Method, Path: a.Path, Group: a.ApiGroup, Description: a.Description})
 	}
@@ -107,7 +108,7 @@ func defaultAccessStepsWith(db *gorm.DB, reload func() error) []accessStep {
 				integrationService.IntegrationAPIs,
 				integrationService.IntegrationMenus,
 				integrationService.IntegrationPolicies(autoUpgradeAuthorityID),
-				nil,
+				nil, nil,
 			),
 			Apply: integration.Apply,
 		},
@@ -118,6 +119,7 @@ func defaultAccessStepsWith(db *gorm.DB, reload func() error) []accessStep {
 				blogService.BlogMenus,
 				blogService.BlogPolicies(autoUpgradeAuthorityID),
 				blogService.PublicGETPaths(),
+				blogService.PublicPOSTPaths(),
 			),
 			Apply: blog.Apply,
 		},

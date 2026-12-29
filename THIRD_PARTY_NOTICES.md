@@ -19,3 +19,7 @@ The following third-party build-time dependencies have been removed and replaced
 - `web/vitePlugin/secret/index.js` (local helper that fed placeholder license keys to the SVG plugin) — deleted.
 
 Neither removed package's code is bundled in, or distributed with, this project's build output. Their license notices are recorded here for attribution of the prior dependency history. All other notices and license terms above remain unchanged and in force.
+
+## IP Region Data (2026-12-28)
+
+- `server/resource/ip2region/ip2region_v4.xdb` is the unmodified IPv4 data file of [ip2region](https://github.com/lionsoul2014/ip2region) v3.18.0, dual-licensed under the Apache License 2.0 and the MIT License. It is redistributed here under the Apache License 2.0. The backend reads it with the project's Go binding, `github.com/lionsoul2014/ip2region/binding/golang`, under the same license.

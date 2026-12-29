@@ -2079,6 +2079,21 @@ definitions:
       publishedAt:
         type: string
     type: object
+  request.RecordVisitReq:
+    properties:
+      path:
+        description: 公开页面路径，如 /articles/bos-plugin
+        type: string
+      ref:
+        description: 专属链接代码，可为空
+        type: string
+      referrer:
+        description: 来源网站域名，可为空
+        type: string
+      visitorId:
+        description: 浏览器随机编号（UUID）
+        type: string
+    type: object
   request.Register:
     properties:
       authorityId:
@@ -2268,6 +2283,12 @@ definitions:
       professionalFocus:
         type: string
       roleDescription:
+        type: string
+    type: object
+  request.SaveVisitorLinkReq:
+    properties:
+      name:
+        description: 1–50 字，如“XX公司-简历”
         type: string
     type: object
   request.SearchApiParams:
@@ -2672,6 +2693,15 @@ definitions:
           $ref: '#/definitions/request.CasbinInfo'
         type: array
     type: object
+  response.PopularPage:
+    properties:
+      path:
+        type: string
+      title:
+        type: string
+      views:
+        type: integer
+    type: object
   response.PublicCertification:
     properties:
       certificateNumber:
@@ -2881,6 +2911,92 @@ definitions:
     properties:
       user:
         $ref: '#/definitions/system.SysUser'
+    type: object
+  response.Visit:
+    properties:
+      browser:
+        type: string
+      device:
+        type: string
+      id:
+        type: integer
+      ip:
+        type: string
+      lastSeenAt:
+        type: string
+      linkId:
+        description: 0 表示不是专属链接带来的
+        type: integer
+      linkName:
+        description: 链接删除后仍保留名字
+        type: string
+      pages:
+        items:
+          $ref: '#/definitions/response.VisitPage'
+        type: array
+      region:
+        description: 大概地区，未知时为空
+        type: string
+      source:
+        description: 来源网站或应用
+        type: string
+      startedAt:
+        type: string
+    type: object
+  response.VisitCount:
+    properties:
+      views:
+        type: integer
+      visitors:
+        type: integer
+    type: object
+  response.VisitPage:
+    properties:
+      path:
+        type: string
+      title:
+        type: string
+      viewedAt:
+        type: string
+    type: object
+  response.VisitSummary:
+    properties:
+      last7Days:
+        $ref: '#/definitions/response.VisitCount'
+      last30Days:
+        $ref: '#/definitions/response.VisitCount'
+      popular:
+        description: 近 30 天浏览最多的文章和案例
+        items:
+          $ref: '#/definitions/response.PopularPage'
+        type: array
+      today:
+        $ref: '#/definitions/response.VisitCount'
+    type: object
+  response.VisitorLink:
+    properties:
+      code:
+        description: 加在公开页面地址后面：?ref=代码
+        type: string
+      createdAt:
+        type: string
+      id:
+        type: integer
+      lastVisitAt:
+        description: 没有访问时为 null
+        type: string
+      name:
+        type: string
+      visits:
+        description: 最近 180 天的访问次数
+        type: integer
+    type: object
+  response.VisitorLinkList:
+    properties:
+      list:
+        items:
+          $ref: '#/definitions/response.VisitorLink'
+        type: array
     type: object
   system.Condition:
     properties:
@@ -5297,6 +5413,164 @@ paths:
       security:
       - ApiKeyAuth: []
       summary: 保存站点资料
+      tags:
+      - Blog
+  /blog/visitor-links:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.VisitorLinkList'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 查询全部专属链接
+      tags:
+      - Blog
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 专属链接
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.SaveVisitorLinkReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.VisitorLink'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 新建专属链接
+      tags:
+      - Blog
+  /blog/visitor-links/{id}:
+    delete:
+      description: 之后不再识别这个链接；已有访问记录保留名字
+      parameters:
+      - description: 专属链接ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      security:
+      - ApiKeyAuth: []
+      summary: 删除专属链接
+      tags:
+      - Blog
+    put:
+      consumes:
+      - application/json
+      description: 链接代码不变；返回内容不含访问统计
+      parameters:
+      - description: 专属链接ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 专属链接
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.SaveVisitorLinkReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.VisitorLink'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 修改专属链接的名字
+      tags:
+      - Blog
+  /blog/visits:
+    get:
+      parameters:
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页数量
+        in: query
+        name: pageSize
+        type: integer
+      - description: 只看某个专属链接带来的访问
+        in: query
+        name: linkId
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  allOf:
+                  - $ref: '#/definitions/response.PageResult'
+                  - properties:
+                      list:
+                        items:
+                          $ref: '#/definitions/response.Visit'
+                        type: array
+                    type: object
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 分页查询访客记录
+      tags:
+      - Blog
+  /blog/visits/summary:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/response.VisitSummary'
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 访客汇总：今日、近 7 天、近 30 天和热门内容
       tags:
       - Blog
   /casbin/UpdateCasbin:
@@ -7750,6 +8024,28 @@ paths:
           schema:
             type: string
       summary: 获取站点地图
+      tags:
+      - PublicBlog
+  /public/visits:
+    post:
+      consumes:
+      - application/json
+      description: 无论是否记录都返回成功。爬虫、不存在的页面、格式不对的内容，以及同一 IP 每分钟超过 60 次的部分不记录
+      parameters:
+      - description: 访问
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/request.RecordVisitReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/response.Response'
+      summary: 上报一次公开页面访问
       tags:
       - PublicBlog
   /sysDictionary/createSysDictionary:

@@ -12,7 +12,11 @@ import type {
   AdminListParams,
   AdminGitHubProject,
   AdminProjectListResult,
-  SaveGitHubProjectPayload
+  SaveGitHubProjectPayload,
+  AdminVisit,
+  VisitListParams,
+  VisitSummary,
+  VisitorLink
 } from '@/types/blog'
 
 export const getAdminArticles = (params: AdminListParams = {}) =>
@@ -140,3 +144,33 @@ export const syncAllProjects = () =>
     url: '/blog/projects/sync',
     method: 'post'
   })
+export const getVisits = (params: VisitListParams = {}) =>
+  request<ApiResponse<PageResult<AdminVisit>>>({
+    url: '/blog/visits',
+    method: 'get',
+    params
+  })
+export const getVisitSummary = () =>
+  request<ApiResponse<VisitSummary>>({
+    url: '/blog/visits/summary',
+    method: 'get'
+  })
+export const getVisitorLinks = () =>
+  request<ApiResponse<{ list: VisitorLink[] }>>({
+    url: '/blog/visitor-links',
+    method: 'get'
+  })
+export const createVisitorLink = (name: string) =>
+  request<ApiResponse<VisitorLink>>({
+    url: '/blog/visitor-links',
+    method: 'post',
+    data: { name }
+  })
+export const renameVisitorLink = (id: number, name: string) =>
+  request<ApiResponse<VisitorLink>>({
+    url: `/blog/visitor-links/${id}`,
+    method: 'put',
+    data: { name }
+  })
+export const deleteVisitorLink = (id: number) =>
+  request<ApiResponse>({ url: `/blog/visitor-links/${id}`, method: 'delete' })

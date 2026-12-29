@@ -5,6 +5,7 @@
   import { usePublicVisits } from '@/composables/usePublicVisits'
   import { safeBlogImage } from '@/utils/blogSafeUrl'
   import { getUrl } from '@/utils/image'
+  import { reportVisit } from '@/utils/visitReport'
   import '@/style/public.scss'
   type Theme = 'light' | 'dark'
   const THEME_KEY = 'public-theme'
@@ -45,6 +46,14 @@
     () => {
       open.value = false
     }
+  )
+  watch(
+    () => route.path,
+    (path) => {
+      // The layout is still here while a visitor leaves for the login page.
+      if (route.meta.public) reportVisit(path, route.query.ref)
+    },
+    { immediate: true }
   )
   onMounted(() => {
     theme.value = initialTheme()
@@ -118,6 +127,7 @@
       <span
         >{{ profile?.brandName || '工程手记' }} ·
         将业务问题，写成工程答案。</span
+      ><span>本站会记录访问情况</span
       ><span>© {{ new Date().getFullYear() }}</span>
     </footer>
   </div>

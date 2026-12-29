@@ -32,6 +32,7 @@ func newBlogTestDB(t *testing.T) *gorm.DB {
 		&blog.Article{}, &blog.CaseStudy{},
 		&blog.SiteProfile{}, &blog.SlugReservation{},
 		&blog.GitHubProject{},
+		&blog.VisitorLink{}, &blog.Visit{}, &blog.VisitPage{},
 	))
 	t.Cleanup(func() { _ = sqlDB.Close() })
 

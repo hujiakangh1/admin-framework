@@ -74,6 +74,9 @@ func (e *ensureTables) MigrateTable(ctx context.Context) (context.Context, error
 		blog.SiteProfile{},
 		blog.SlugReservation{},
 		blog.GitHubProject{},
+		blog.VisitorLink{},
+		blog.Visit{},
+		blog.VisitPage{},
 	}
 	for _, t := range tables {
 		_ = db.AutoMigrate(&t)
@@ -122,6 +125,9 @@ func (e *ensureTables) TableCreated(ctx context.Context) bool {
 		blog.SiteProfile{},
 		blog.SlugReservation{},
 		blog.GitHubProject{},
+		blog.VisitorLink{},
+		blog.Visit{},
+		blog.VisitPage{},
 	}
 	yes := true
 	for _, t := range tables {

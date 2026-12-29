@@ -45,5 +45,8 @@ func bizModels() []interface{} {
 		blog.SiteProfile{},
 		blog.SlugReservation{},
 		blog.GitHubProject{},
+		blog.VisitorLink{},
+		blog.Visit{},
+		blog.VisitPage{},
 	}
 }

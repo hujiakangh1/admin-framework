@@ -3219,6 +3219,287 @@ const docTemplate = `{
                 }
             }
         },
+        "/blog/visitor-links": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Blog"
+                ],
+                "summary": "查询全部专属链接",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.VisitorLinkList"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Blog"
+                ],
+                "summary": "新建专属链接",
+                "parameters": [
+                    {
+                        "description": "专属链接",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.SaveVisitorLinkReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.VisitorLink"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/blog/visitor-links/{id}": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "链接代码不变；返回内容不含访问统计",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Blog"
+                ],
+                "summary": "修改专属链接的名字",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "专属链接ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "专属链接",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.SaveVisitorLinkReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.VisitorLink"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "之后不再识别这个链接；已有访问记录保留名字",
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Blog"
+                ],
+                "summary": "删除专属链接",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "专属链接ID",
+                        "name": "id",
+                        "in": "path",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
+                        }
+                    }
+                }
+            }
+        },
+        "/blog/visits": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Blog"
+                ],
+                "summary": "分页查询访客记录",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页数量",
+                        "name": "pageSize",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "只看某个专属链接带来的访问",
+                        "name": "linkId",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "allOf": [
+                                                {
+                                                    "$ref": "#/definitions/response.PageResult"
+                                                },
+                                                {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "list": {
+                                                            "type": "array",
+                                                            "items": {
+                                                                "$ref": "#/definitions/response.Visit"
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            ]
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/blog/visits/summary": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Blog"
+                ],
+                "summary": "访客汇总：今日、近 7 天、近 30 天和热门内容",
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.VisitSummary"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/casbin/UpdateCasbin": {
             "post": {
                 "security": [
@@ -7473,6 +7754,40 @@ const docTemplate = `{
                         "description": "XML",
                         "schema": {
                             "type": "string"
+                        }
+                    }
+                }
+            }
+        },
+        "/public/visits": {
+            "post": {
+                "description": "无论是否记录都返回成功。爬虫、不存在的页面、格式不对的内容，以及同一 IP 每分钟超过 60 次的部分不记录",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "PublicBlog"
+                ],
+                "summary": "上报一次公开页面访问",
+                "parameters": [
+                    {
+                        "description": "访问",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.RecordVisitReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/response.Response"
                         }
                     }
                 }
@@ -14354,6 +14669,27 @@ const docTemplate = `{
                 }
             }
         },
+        "request.RecordVisitReq": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "description": "公开页面路径，如 /articles/bos-plugin",
+                    "type": "string"
+                },
+                "ref": {
+                    "description": "专属链接代码，可为空",
+                    "type": "string"
+                },
+                "referrer": {
+                    "description": "来源网站域名，可为空",
+                    "type": "string"
+                },
+                "visitorId": {
+                    "description": "浏览器随机编号（UUID）",
+                    "type": "string"
+                }
+            }
+        },
         "request.Register": {
             "type": "object",
             "properties": {
@@ -14634,6 +14970,15 @@ const docTemplate = `{
                     "type": "string"
                 },
                 "roleDescription": {
+                    "type": "string"
+                }
+            }
+        },
+        "request.SaveVisitorLinkReq": {
+            "type": "object",
+            "properties": {
+                "name": {
+                    "description": "1–50 字，如“XX公司-简历”",
                     "type": "string"
                 }
             }
@@ -15234,6 +15579,20 @@ const docTemplate = `{
                 }
             }
         },
+        "response.PopularPage": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "views": {
+                    "type": "integer"
+                }
+            }
+        },
         "response.PublicCertification": {
             "type": "object",
             "properties": {
@@ -15554,6 +15913,134 @@ const docTemplate = `{
             "properties": {
                 "user": {
                     "$ref": "#/definitions/system.SysUser"
+                }
+            }
+        },
+        "response.Visit": {
+            "type": "object",
+            "properties": {
+                "browser": {
+                    "type": "string"
+                },
+                "device": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "ip": {
+                    "type": "string"
+                },
+                "lastSeenAt": {
+                    "type": "string"
+                },
+                "linkId": {
+                    "description": "0 表示不是专属链接带来的",
+                    "type": "integer"
+                },
+                "linkName": {
+                    "description": "链接删除后仍保留名字",
+                    "type": "string"
+                },
+                "pages": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/response.VisitPage"
+                    }
+                },
+                "region": {
+                    "description": "大概地区，未知时为空",
+                    "type": "string"
+                },
+                "source": {
+                    "description": "来源网站或应用",
+                    "type": "string"
+                },
+                "startedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "response.VisitCount": {
+            "type": "object",
+            "properties": {
+                "views": {
+                    "type": "integer"
+                },
+                "visitors": {
+                    "type": "integer"
+                }
+            }
+        },
+        "response.VisitPage": {
+            "type": "object",
+            "properties": {
+                "path": {
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "viewedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "response.VisitSummary": {
+            "type": "object",
+            "properties": {
+                "last30Days": {
+                    "$ref": "#/definitions/response.VisitCount"
+                },
+                "last7Days": {
+                    "$ref": "#/definitions/response.VisitCount"
+                },
+                "popular": {
+                    "description": "近 30 天浏览最多的文章和案例",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/response.PopularPage"
+                    }
+                },
+                "today": {
+                    "$ref": "#/definitions/response.VisitCount"
+                }
+            }
+        },
+        "response.VisitorLink": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "description": "加在公开页面地址后面：?ref=代码",
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "lastVisitAt": {
+                    "description": "没有访问时为 null",
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "visits": {
+                    "description": "最近 180 天的访问次数",
+                    "type": "integer"
+                }
+            }
+        },
+        "response.VisitorLinkList": {
+            "type": "object",
+            "properties": {
+                "list": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/response.VisitorLink"
+                    }
                 }
             }
         },

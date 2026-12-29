@@ -13,6 +13,8 @@
 | `GET /public/projects` | 分页；条目只包含 `owner, name, url, description, language, stars, forks, topics, homepageUrl, archived, pushedAt, featured`；支持 `featured=true` |
 | `GET /public/site-profile` | `brandName, roleDescription, heroTitle, heroSummary, avatarUrl, brandLogoUrl, capabilities, biography, professionalFocus, collaborationApproach, contactChannels, certifications` |
 
+唯一的匿名写接口是 `POST /public/visits`，见下方「访客记录」。
+
 以下三个匿名地址返回网页或 XML，不使用上面的 JSON 结构，由 IIS 以站点根路径对外提供：
 
 | 后端路径 | 对外地址 | 内容 |
@@ -56,6 +58,12 @@
 | `DELETE /blog/projects/:id` | 硬删除，可重新添加同一仓库 |
 | `POST /blog/projects/:id/sync` | 立即同步该项目，返回最新记录；同一项目同步中返回业务提示 |
 | `POST /blog/projects/sync` | 后台启动全部同步并立即返回 `{ started: true }`；运行中返回业务提示 |
+| `GET /blog/visits` | 访客记录分页，最新在前；可按 `linkId` 筛选 |
+| `GET /blog/visits/summary` | `{ today, last7Days, last30Days, popular }`；前三项为 `{ visitors, views }`，`popular` 为近 30 天最多 10 篇文章和案例 `{ path, title, views }` |
+| `GET /blog/visitor-links` | 全部专属链接 `{ list }`，不分页 |
+| `POST /blog/visitor-links` | 新建：`{ name }`，1–50 字、单行；最多 200 个 |
+| `PUT /blog/visitor-links/:id` | 改名：`{ name }`；代码不变，返回内容不含访问统计 |
+| `DELETE /blog/visitor-links/:id` | 软删除；代码不再识别，已有记录仍显示名字 |
 
 管理内容 DTO 在公开详情字段基础上增加 `id, status, createdAt, updatedAt`，案例另含 `sortOrder`；单例另含 `id=1, createdAt, updatedAt`。未发布内容的 `publishedAt=null`，前端类型如实保留空值。请求正文不能指定 ID 或发布状态，ID 只取正整数路径参数。
 
@@ -73,6 +81,21 @@
 - 后台点「全部同步」后，前端每 3 秒静默刷新列表，`syncAllRunning` 变为 `false` 时提示「全部同步完成：N 个成功，M 个失败」（非 `ok` 状态都算失败）；轮询最长 15 分钟，离开页面即停止。打开页面时若定时任务正在同步，也会轮询刷新，但不弹结果提示。
 - 公开条件：`isPublic` 且 `syncStatus != not_found` 且曾成功同步。排序 `sort_order ASC, stars DESC, id ASC`。`description` 取自定义简介，否则取 GitHub 简介；`homepageUrl` 保留带主机、不含用户信息的 `https://` / `http://` 链接；不带协议的域名（如 `demo.example.com`、`owner.gitee.io/repo`）补成 `https://`；其他协议（`javascript:`、`data:`、`ftp:` 等）与无法识别的值一律丢弃。同步时与公开输出时都按此规则处理。
 - 前端：公开页 `/projects`（`PublicProjects`），首页「开源项目」最多 3 个精选、无数据或失败时隐藏；后台菜单「个人品牌站 → 开源项目」（`view/blog/projects/index.vue`，`blogProject`）。
+
+## 访客记录
+
+表：`blog_visitor_links`（名字、代码）、`blog_visits`（一次访问一行）、`blog_visit_pages`（每次浏览一行）。
+
+- 上报 `POST /public/visits`：`{ visitorId, path, referrer, ref }`。无论是否记录都返回 HTTP 200 和 `{ code: 0, data: {}, msg: '操作成功' }`。
+  - 不记录：爬虫；`visitorId` 不是小写 UUID；页面不是固定栏目（`visit.go` 的 `fixedPageTitles`）或已发布的文章、案例；正文超过 4 KB；同一 IP 每分钟超过 60 次的部分。
+  - `ref` 不存在或已删除时当作没有。
+- 同一 `visitorId` 距上次操作不超过 30 分钟算同一次访问；带另一个有效 `ref` 时算新访问。没有带 `ref` 的新访问沿用这个浏览器上一次的专属链接。连续相同页面只记一次；一次访问最多 200 页。
+- `GET /blog/visits` 的条目：`{ id, startedAt, lastSeenAt, source, linkId, linkName, region, ip, device, browser, pages: [{ path, title, viewedAt }] }`。`linkId=0` 表示没有专属链接；`region` 可为空（IPv6 或查不到）。`source` 是显示用文字：已知网站名、来源域名、应用名（微信、飞书等）或「直接打开」。标题在读取时查，改名后显示新标题。
+- 专属链接条目：`{ id, name, code, visits, lastVisitAt, createdAt }`；`visits` 只含仍保留的记录，`lastVisitAt` 可为 `null`。前端拼成 `<站点>/?ref=<code>`，也可加在任意公开页面地址后面。
+- 日期按北京时间划分。`blog_visits`、`blog_visit_pages` 保留 180 天，由每日清理任务删除。
+- 来源 IP 取 `c.ClientIP()`；地区由本机的 `server/resource/ip2region/ip2region_v4.xdb` 查询，文件缺失时留空。
+- 前端 `web/src/utils/visitReport.ts`：访客编号存 `localStorage` 的 `blog-visitor`；有后台登录状态的浏览器写入 `blog-visit-ignore`，之后一直不上报；`referrer` 只传其他网站的域名，且只在打开网站后的第一次上报时传；失败不提示、不重试。
+- 后台菜单「个人品牌站 → 访客记录」（`view/blog/visits/index.vue`，`blogVisit`）。
 
 ## 前端与媒体
 
