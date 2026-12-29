@@ -47,9 +47,10 @@ func (c Config) index(t *testing.T, key string, entry bool) int {
 
 func TestDocumentsAreValid(t *testing.T) {
 	documents := Documents()
-	require.Len(t, documents, 2)
+	require.Len(t, documents, 3)
 	require.Equal(t, []string{"expense", "ER_ExpReimbursement", "FEntity"}, []string{documents[0].Purpose, documents[0].Form, documents[0].EntryKey})
 	require.Equal(t, []string{"payment", "CN_PAYAPPLY", "FPAYAPPLYENTRY"}, []string{documents[1].Purpose, documents[1].Form, documents[1].EntryKey})
+	require.Equal(t, []string{"contract", "SAL_SaleOrder", "FSaleOrderEntry"}, []string{documents[2].Purpose, documents[2].Form, documents[2].EntryKey})
 	for _, document := range documents {
 		require.NoError(t, Config{EntryKey: document.EntryKey, Fields: document.Fields}.Validate())
 	}
@@ -104,6 +105,25 @@ func TestDocumentsAreValid(t *testing.T) {
 		"明细 对方开户行 FEACHBANKNAME text :",
 		"明细 备注 FDescription text :",
 	}, describe(documents[1].Fields))
+	require.Equal(t, []string{
+		"单据类型 FBillTypeID.FNUMBER code fixed:XSDD01_SYS *",
+		"订单日期 FDate date approval:end_date *",
+		"销售组织 FSaleOrgId.FNumber code fixed: *",
+		"客户 FCustId.FNumber customer widget: *",
+		"销售员 FSalerId.FNumber employee :",
+		"销售部门 FSaleDeptId.FNumber department :",
+		"结算币别 FSaleOrderFinance.FSettleCurrId.FNumber code fixed:PRE001 *",
+		"价格含税 FSaleOrderFinance.FIsIncludedTax bool fixed:true *",
+		"收款条件 FSaleOrderFinance.FRecConditionId.FNumber code :",
+		"备注 FNote text :",
+		"明细 物料 FMaterialId.FNumber material widget: *",
+		"明细 数量 FQty quantity widget: *",
+		"明细 含税单价 FTaxPrice price widget: *",
+		"明细 税率% FEntryTaxRate rate widget: *",
+		"明细 要货日期 FDeliveryDate date widget: *",
+		"明细 结算组织 FSettleOrgIds.FNumber code fixed: *",
+		"明细 备注 FEntryNote text :",
+	}, describe(documents[2].Fields))
 
 	documents[0].Fields[0].Key = "changed"
 	require.Equal(t, "FDate", Documents()[0].Fields[0].Key)
@@ -350,7 +370,7 @@ func TestSaveFormKeepsTheSwitch(t *testing.T) {
 
 // The page may only switch on what the conversion would accept.
 func TestMissingMatchesConvert(t *testing.T) {
-	for _, purpose := range []string{PurposeExpense, PurposePayment} {
+	for _, purpose := range []string{PurposeExpense, PurposePayment, PurposeContract} {
 		_, config := preset(t, purpose)
 		result, err := Convert(context.Background(), config, feishu.Instance{}, newBase())
 		require.NoError(t, err)

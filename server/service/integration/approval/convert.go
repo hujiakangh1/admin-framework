@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math/big"
 	"slices"
 	"strconv"
 	"strings"
@@ -65,6 +66,13 @@ type BaseData interface {
 func Convert(ctx context.Context, config Config, instance feishu.Instance, data BaseData) (Result, error) {
 	c := &converter{ctx: ctx, config: config, instance: instance, data: data}
 	header, entry := c.configuredFields()
+	if config.priced() {
+		for _, need := range []struct{ widget, title string }{{config.DetailWidget, titleDetail}, {config.TotalWidget, titleTotal}} {
+			if need.widget == "" {
+				c.report(CodeNotConfigured, "“%s”必填，还没有配置", need.title)
+			}
+		}
+	}
 	model, err := c.fill(header, 0)
 	if err != nil {
 		return Result{}, err
@@ -78,6 +86,7 @@ func Convert(ctx context.Context, config Config, instance feishu.Instance, data 
 		}
 		model[config.EntryKey] = entries
 		c.checkTotal()
+		c.checkPrices(entries)
 	}
 	if len(c.problems) > 0 {
 		return Result{Lines: c.lines, Problems: c.problems}, nil
@@ -113,7 +122,7 @@ func (c *converter) configuredFields() (header, entry []Field) {
 		field.Value = strings.TrimSpace(field.Value)
 		switch {
 		case !field.configured():
-			if field.Required {
+			if field.needed() {
 				c.report(CodeNotConfigured, "“%s”必填，还没有配置", field.Title)
 			}
 		case field.Entry:
@@ -223,16 +232,25 @@ func (c *converter) fill(fields []Field, row int) (map[string]any, error) {
 			continue
 		}
 		c.lines = append(c.lines, Line{Row: row, Key: field.Key, Title: field.Title, Value: value, From: from})
-		name, property := field.name()
+		group, name, property := field.name()
+		target := model
+		if group != "" {
+			inner, ok := model[group].(map[string]any)
+			if !ok {
+				inner = map[string]any{}
+				model[group] = inner
+			}
+			target = inner
+		}
 		switch {
 		case property != "":
-			model[name] = map[string]any{property: value}
-		case field.Kind == KindAmount:
-			model[name] = json.Number(value)
+			target[name] = map[string]any{property: value}
+		case slices.Contains([]string{KindAmount, KindQuantity, KindPrice, KindRate}, field.Kind):
+			target[name] = json.Number(value)
 		case field.Kind == KindBool:
-			model[name] = value == strconv.FormatBool(true)
+			target[name] = value == strconv.FormatBool(true)
 		default:
-			model[name] = value
+			target[name] = value
 		}
 	}
 	return model, nil
@@ -243,6 +261,10 @@ func (c *converter) fill(fields []Field, row int) (map[string]any, error) {
 func (c *converter) value(field Field, row int) (value, from string, err error) {
 	switch field.Source {
 	case SourceFixed:
+		if field.Kind == KindRate {
+			value, _ = rate(field.Value) // Validate has checked it
+			return value, "", nil
+		}
 		return field.Value, "", nil
 	case SourceApproval, SourceDepartment:
 		value, err = c.approvalValue(field)
@@ -259,8 +281,11 @@ func (c *converter) value(field Field, row int) (value, from string, err error) 
 	case field.Kind == KindAmount && c.repeats(found, row):
 		c.report(CodeAmountRepeated, "“%s”取的是主表的%s，每一行明细都会写入同一个金额，请改选明细里的金额栏位", field.Title, found.label)
 		return "", "", nil
+	case (field.Kind == KindQuantity || field.Kind == KindPrice) && c.repeats(found, row):
+		c.report(CodeAmountRepeated, "“%s”取的是主表的%s，每一行明细都会写入同一个数，请改选明细里的栏位", field.Title, found.label)
+		return "", "", nil
 	case found.empty:
-		if field.Required {
+		if field.needed() {
 			c.report(CodeValueMissing, "%s是空的，但“%s”必填", found.label, field.Title)
 		}
 		return "", "", nil
@@ -271,6 +296,10 @@ func (c *converter) value(field Field, row int) (value, from string, err error) 
 			value = formatCents(amount)
 		}
 		return value, "", nil
+	case KindQuantity, KindPrice:
+		return c.factor(found, field), "", nil
+	case KindRate:
+		return c.taxRate(found, field), "", nil
 	case KindDate:
 		if day, ok := date(found.Value); ok {
 			return day, "", nil
@@ -361,22 +390,101 @@ func (c *converter) text(found cell, field Field) string {
 // amount reads an amount in cents. Only amount fields have a currency; it has
 // to be CNY.
 func (c *converter) amount(found cell) (int64, bool) {
-	if found.Type == "amount" {
-		switch code := currencyOf(found.Currency, found.Ext); code {
-		case currency:
-		case "":
-			c.report(CodeCurrency, "读不出币种：%s，currency 的结构是 %s，ext 的结构是 %s", found.label, shape(found.Currency), shape(found.Ext))
-			return 0, false
-		default:
-			c.report(CodeCurrency, "%s不是人民币（%s）", found.label, code)
-			return 0, false
-		}
+	if !c.inCNY(found) {
+		return 0, false
 	}
 	value, ok := cents(found.Value)
 	if !ok {
 		c.report(CodeValueInvalid, "%s不是有效的金额", found.label)
 	}
 	return value, ok
+}
+
+func (c *converter) inCNY(found cell) bool {
+	if found.Type != "amount" {
+		return true
+	}
+	switch code := currencyOf(found.Currency, found.Ext); code {
+	case currency:
+		return true
+	case "":
+		c.report(CodeCurrency, "读不出币种：%s，currency 的结构是 %s，ext 的结构是 %s", found.label, shape(found.Currency), shape(found.Ext))
+	default:
+		c.report(CodeCurrency, "%s不是人民币（%s）", found.label, code)
+	}
+	return false
+}
+
+// factor reads a quantity or a price. Neither is rounded to cents. A price may
+// be 0, for a free item.
+func (c *converter) factor(found cell, field Field) string {
+	if !c.inCNY(found) {
+		return ""
+	}
+	value, ok := number(found.Value)
+	if ok && (value.Sign() > 0 || field.Kind == KindPrice && value.Sign() == 0) {
+		if text, ok := plainNumber(value); ok && (text != "0" || value.Sign() == 0) {
+			return text
+		}
+	}
+	c.reportInvalid(found, field)
+	return ""
+}
+
+func (c *converter) taxRate(found cell, field Field) string {
+	text := strings.TrimSpace(string(found.Value))
+	if list, ok := texts(found.Value); ok && len(list) == 1 {
+		text = list[0]
+	}
+	value, ok := rate(text)
+	if !ok {
+		c.report(CodeValueInvalid, "%s的内容不能用于“%s”，要填百分数，如 13，不能填 0.13", found.label, field.Title)
+	}
+	return value
+}
+
+// checkPrices compares the total of the form with what Kingdee will calculate:
+// the quantity times the price of each row. They may differ by one cent.
+func (c *converter) checkPrices(entries []map[string]any) {
+	quantity, price := c.config.entryOf(KindQuantity), c.config.entryOf(KindPrice)
+	if price == nil || quantity == nil || c.config.TotalWidget == "" {
+		return
+	}
+	found, known := c.find(c.config.TotalWidget, 0)
+	switch {
+	case !known || !found.fits(KindAmount):
+		c.report(CodeFieldChanged, "飞书表单里没有%s了，或者它不再是金额，请在“审批表单”中重新选择合计核对的栏位", c.widgetName(c.config.TotalWidget))
+		return
+	case found.empty:
+		c.report(CodeValueMissing, "%s是空的，不能核对合计", c.widgetName(c.config.TotalWidget))
+		return
+	}
+	total, ok := c.amount(found)
+	if !ok {
+		return
+	}
+	var sum int64
+	for _, entry := range entries {
+		product := big.NewRat(1, 1)
+		for _, field := range []*Field{quantity, price} {
+			_, name, _ := field.name()
+			text, _ := entry[name].(json.Number)
+			factor, ok := new(big.Rat).SetString(text.String())
+			if !ok {
+				return // reported already
+			}
+			product.Mul(product, factor)
+		}
+		amount, ok := roundCents(product)
+		if !ok {
+			c.report(CodeValueInvalid, "明细的数量乘以含税单价超出范围")
+			return
+		}
+		sum += amount
+	}
+	if difference := sum - total; difference < -1 || difference > 1 {
+		c.report(CodeTotalMismatch, "%s与明细“数量 × 含税单价”的合计不一致", c.widgetName(c.config.TotalWidget))
+	}
 }
 
 // baseData looks up the one person, department or option that was chosen.

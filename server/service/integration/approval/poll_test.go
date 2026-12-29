@@ -344,7 +344,7 @@ func TestPollWithoutForms(t *testing.T) {
 }
 
 func TestFlowsAreOffAtFirst(t *testing.T) {
-	require.Len(t, Flows(), 2)
+	require.Len(t, Flows(), 3)
 	for i, flow := range Flows() {
 		require.Equal(t, documentFlows[i].name, flow.Name)
 		require.NotNil(t, flow.Poll)
