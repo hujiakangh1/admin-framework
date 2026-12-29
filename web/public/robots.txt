@@ -4,5 +4,6 @@ Disallow: /layout
 Disallow: /login
 Disallow: /init
 Disallow: /scanUpload
+Disallow: /timesheet
 
 Sitemap: https://go.antcycle.co/sitemap.xml

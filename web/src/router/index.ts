@@ -81,6 +81,13 @@ export const staticRoutes: RouteRecordRaw[] = [
     component: () => import('@/view/example/upload/scanUpload.vue')
   },
   {
+    // Opened from Feishu, with its own sign-in instead of the admin one.
+    path: '/timesheet',
+    name: 'RdTimesheet',
+    meta: { public: true, title: '研发工时' },
+    component: () => import('@/view/rd/mobile/index.vue')
+  },
+  {
     path: '/admin',
     name: 'AdminEntry',
     meta: { title: '内容管理', adminEntry: true },
