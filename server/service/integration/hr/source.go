@@ -11,6 +11,8 @@ import (
 const (
 	Missing       = "missing"        // Beisen does not return it (as a department)
 	ParentMissing = "parent_missing" // the way up to its company is broken
+	StatusUnknown = "status_unknown" // not known as at work nor as having left
+	LeaveDate     = "leave_date"     // left without a last day of work
 )
 
 // Department is what a task stores about one Beisen department.
@@ -32,6 +34,23 @@ type Position struct {
 	Name          string `json:"name"`
 	Active        bool   `json:"active"`
 	Problem       string `json:"problem,omitempty"`
+}
+
+// Employee is what a task stores about one person. Of those who are not at work
+// any more it keeps no more than the ID.
+type Employee struct {
+	UserID        int64  `json:"userId"`
+	Number        string `json:"number,omitempty"`
+	Name          string `json:"name,omitempty"`
+	DepartmentOID int64  `json:"departmentOid,omitempty"` // 0 outside every department
+	PositionOID   string `json:"positionOid,omitempty"`
+	StartDate     string `json:"startDate,omitempty"` // of the current employment
+	Active        bool   `json:"active"`
+	// These two become due some time after the last day of work.
+	AccountDue bool   `json:"accountDue,omitempty"`
+	ArchiveDue bool   `json:"archiveDue,omitempty"`
+	Problem    string `json:"problem,omitempty"`
+	Status     string `json:"status,omitempty"` // only for StatusUnknown
 }
 
 // Departments lists the departments, parents before their children. Companies
@@ -82,15 +101,15 @@ func Departments(organizations []beisen.Organization, companyTypes []string) []D
 	return departments
 }
 
-// UsedPositions lists the positions that somebody holds, without their names.
-// Whoever is in a virtual organization counts for the department above it.
-// People without a position or outside every department add nothing.
-func UsedPositions(organizations []beisen.Organization, employees []beisen.Employee, companyTypes []string) []Position {
+// departmentFinder returns a function that tells which real department an
+// organization counts for: a virtual one for the department above it. It
+// returns 0 outside every department.
+func departmentFinder(organizations []beisen.Organization, companyTypes []string) func(oid int64) int64 {
 	byID := make(map[int64]beisen.Organization, len(organizations))
 	for _, o := range organizations {
 		byID[o.OID] = o
 	}
-	departmentOf := func(oid int64) int64 {
+	return func(oid int64) int64 {
 		for range len(organizations) { // ends a circle
 			o, found := byID[oid]
 			switch {
@@ -103,6 +122,13 @@ func UsedPositions(organizations []beisen.Organization, employees []beisen.Emplo
 		}
 		return 0
 	}
+}
+
+// UsedPositions lists the positions that somebody holds, without their names.
+// Whoever is in a virtual organization counts for the department above it.
+// People without a position or outside every department add nothing.
+func UsedPositions(organizations []beisen.Organization, employees []beisen.Employee, companyTypes []string) []Position {
+	departmentOf := departmentFinder(organizations, companyTypes)
 	var positions []Position
 	seen := map[Position]bool{}
 	for _, e := range employees {

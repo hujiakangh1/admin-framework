@@ -21,10 +21,6 @@ type Directory interface {
 	DepartmentName(ctx context.Context, departmentID string) (string, error)
 }
 
-// assignmentEmployee is the field of a posting that leads to its employee. It
-// has not been checked against a real Kingdee account.
-const assignmentEmployee = "FEmpInfoId.FNumber"
-
 // namedForms are the Kingdee forms that a name can be looked up in.
 var namedForms = map[string]struct {
 	title  string
@@ -97,7 +93,8 @@ func (b *baseData) Employee(ctx context.Context, openID string) (string, *Proble
 
 func (b *baseData) PostedDepartment(ctx context.Context, employeeCode string) (string, *Problem, error) {
 	answer, err := b.remember("posting "+employeeCode, func() (lookup, error) {
-		postings, err := hr.Load(ctx, b.kingdee, hr.DefaultFields().Assignment, assignmentEmployee+" = "+kingdee.Quote(employeeCode))
+		assignment := hr.DefaultFields().Assignment
+		postings, err := hr.Load(ctx, b.kingdee, assignment, assignment.EmployeeField+" = "+kingdee.Quote(employeeCode))
 		if err != nil {
 			return lookup{}, err
 		}

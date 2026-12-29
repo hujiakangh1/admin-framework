@@ -25,23 +25,23 @@ func (f *fakeTarget) Query(_ context.Context, q kingdee.BillQuery) ([][]any, err
 
 func TestLoadWithoutSourceField(t *testing.T) {
 	target := &fakeTarget{rows: map[string][][]any{
-		"BD_Empinfo":    {{json.Number("100"), "K1", "E1", "测试甲", "A"}, {json.Number("101"), "K2", nil, "测试乙", "B"}},
+		"BD_Empinfo":    {{json.Number("100"), "K1", "E1", "测试甲", "A", "C"}, {json.Number("101"), "K2", nil, "测试乙", "B", "A"}},
 		"BD_Department": {{json.Number("7"), "D7", "硬件部", "D1", "ORG1", "A"}},
 	}}
 	fields := DefaultFields()
 	employees, err := Load(context.Background(), target, fields.Employee, "")
 	require.NoError(t, err)
-	require.Equal(t, []Item{{ID: "100", Number: "K1", StaffNumber: "E1", Name: "测试甲"}, {ID: "101", Number: "K2", Name: "测试乙", Disabled: true}}, employees)
+	require.Equal(t, []Item{{ID: "100", Number: "K1", StaffNumber: "E1", Name: "测试甲", Audited: true}, {ID: "101", Number: "K2", Name: "测试乙", Disabled: true}}, employees)
 	departments, err := Load(context.Background(), target, fields.Department, "")
 	require.NoError(t, err)
 	require.Equal(t, []Item{{ID: "7", Number: "D7", Name: "硬件部", ParentNumber: "D1", Org: "ORG1"}}, departments)
 	require.Equal(t, []kingdee.BillQuery{
-		{FormID: "BD_Empinfo", FieldKeys: "FID,FNumber,FStaffNumber,FName,FForbidStatus", OrderString: "FID ASC"},
+		{FormID: "BD_Empinfo", FieldKeys: "FID,FNumber,FStaffNumber,FName,FForbidStatus,FDocumentStatus", OrderString: "FID ASC"},
 		{FormID: "BD_Department", FieldKeys: "FDEPTID,FNumber,FName,FParentID.FNumber,FUseOrgId.FNumber,FForbidStatus,FDocumentStatus", OrderString: "FDEPTID ASC"},
 	}, target.queries)
 
 	fields.Employee.SourceField = "F_ABC_BeisenId"
-	target.rows["BD_Empinfo"] = [][]any{{json.Number("100"), "K1", "E1", "测试甲", "A", "55"}}
+	target.rows["BD_Empinfo"] = [][]any{{json.Number("100"), "K1", "E1", "测试甲", "A", "C", "55"}}
 	employees, err = Load(context.Background(), target, fields.Employee, "")
 	require.NoError(t, err)
 	require.Equal(t, "55", employees[0].SourceID)
@@ -51,6 +51,7 @@ func TestLoadWithoutSourceField(t *testing.T) {
 func TestFieldsFile(t *testing.T) {
 	fields := DefaultFields()
 	require.Equal(t, []string{"1"}, fields.CompanyTypes)
+	require.Empty(t, fields.LeftStatuses, "nobody has left until the codes are confirmed")
 	raw, err := os.ReadFile("kingdee-fields.json")
 	require.NoError(t, err)
 	read := func(old, new string) error {
@@ -65,6 +66,9 @@ func TestFieldsFile(t *testing.T) {
 	for old, new := range map[string]string{
 		`"companyTypes"`:            `"typo"`,
 		`["1"]`:                     `[]`,
+		`"leftStatuses": []`:        `"leftStatuses": [""]`,
+		`"FLinkObject.FNumber"`:     `""`,
+		`"FStartDate"`:              `"FStart Date"`,
 		`"FName"`:                   `"FName;--"`,
 		`"FParentID.FNumber"`:       `"FParentID."`,
 		`"FDEPTID"`:                 `""`,
@@ -84,7 +88,7 @@ func TestLoadReadsStatusAndRelations(t *testing.T) {
 	fields := DefaultFields()
 	target := &fakeTarget{rows: map[string][][]any{
 		"BD_Department": {{json.Number("7"), "D7", "硬件部", "D1", "ORG1", "B", "C", "11"}, {json.Number("8"), "D8", "软件部", nil, "ORG1", "A", "A", nil}},
-		"BD_NEWSTAFF":   {{json.Number("5"), "R5", "任岗", "ORG1", "A", "D7", "P1"}},
+		"BD_NEWSTAFF":   {{json.Number("5"), "R5", "任岗", "ORG1", "A", "C", "D7", "P1"}},
 	}}
 	departments, err := Load(context.Background(), target, fields.Department.WithSource("F_BS_ID"), "FNumber = 'D7'")
 	require.NoError(t, err)
@@ -94,10 +98,10 @@ func TestLoadReadsStatusAndRelations(t *testing.T) {
 	}, departments)
 	assignments, err := Load(context.Background(), target, fields.Assignment, "")
 	require.NoError(t, err)
-	require.Equal(t, []Item{{ID: "5", Number: "R5", Name: "任岗", DepartmentNumber: "D7", PositionNumber: "P1", Org: "ORG1"}}, assignments)
+	require.Equal(t, []Item{{ID: "5", Number: "R5", Name: "任岗", DepartmentNumber: "D7", PositionNumber: "P1", Org: "ORG1", Audited: true}}, assignments)
 	require.Equal(t, []kingdee.BillQuery{
 		{FormID: "BD_Department", FieldKeys: "FDEPTID,FNumber,FName,FParentID.FNumber,FUseOrgId.FNumber,FForbidStatus,FDocumentStatus,F_BS_ID", FilterString: "FNumber = 'D7'", OrderString: "FDEPTID ASC"},
-		{FormID: "BD_NEWSTAFF", FieldKeys: "FSTAFFID,FNumber,FName,FUseOrgId.FNumber,FForbidStatus,FDept.FNumber,FPosition.FNumber", OrderString: "FSTAFFID ASC"},
+		{FormID: "BD_NEWSTAFF", FieldKeys: "FSTAFFID,FNumber,FName,FUseOrgId.FNumber,FForbidStatus,FDocumentStatus,FDept.FNumber,FPosition.FNumber", OrderString: "FSTAFFID ASC"},
 	}, target.queries)
 	require.Equal(t, "F_X", FormFields{SourceField: "F_X"}.WithSource("F_BS_ID").SourceField, "the file wins")
 }
@@ -109,6 +113,8 @@ func TestOlderFieldsFile(t *testing.T) {
 	require.NoError(t, json.Unmarshal(defaultFieldFile, &file))
 	delete(file, "assignment")
 	delete(file, "position")
+	delete(file, "user")
+	delete(file, "leftStatuses")
 	department := file["department"].(map[string]any)
 	for _, added := range []string{"createOrgField", "documentStatusField", "createDefaults"} {
 		require.Contains(t, department, added)
@@ -122,6 +128,8 @@ func TestOlderFieldsFile(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, DefaultFields().Assignment, fields.Assignment)
 	require.Equal(t, DefaultFields().Position, fields.Position)
+	require.Equal(t, DefaultFields().User, fields.User)
+	require.Empty(t, fields.LeftStatuses)
 	require.Empty(t, fields.Department.DocumentStatusField)
 }
 

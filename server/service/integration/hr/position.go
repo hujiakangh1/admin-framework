@@ -155,7 +155,7 @@ func (s positionSync) save(ctx context.Context, x *hub.Exec) error {
 	case p.Name == "":
 		return hub.Manual("source_invalid", "北森职位没有名称"+note)
 	}
-	department, err := usableDepartment(ctx, client, s.fields.Department.WithSource(fields.SourceField), p.DepartmentOID, "所在部门")
+	department, err := usable(ctx, client, s.fields.Department.WithSource(fields.SourceField), departmentKey(p.DepartmentOID), "所在部门")
 	if err != nil {
 		return err
 	}
