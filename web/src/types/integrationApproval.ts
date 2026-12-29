@@ -1,16 +1,21 @@
 // JSON of /integration/approval.
-export type ApprovalPurpose = 'expense' | 'payment'
+export type ApprovalPurpose = 'expense' | 'payment' | 'contract'
 
 export type FieldKind =
   | 'text'
   | 'date'
   | 'amount'
+  | 'quantity'
+  | 'price'
+  | 'rate'
   | 'bool'
   | 'code'
   | 'employee'
   | 'department'
   | 'expense_item'
   | 'supplier'
+  | 'customer'
+  | 'material'
 
 // '' leaves the field out.
 export type FieldSource =

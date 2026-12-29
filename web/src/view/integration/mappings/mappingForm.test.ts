@@ -12,7 +12,10 @@ describe('otherSystem', () => {
 
 describe('typeFor', () => {
   it('offers a type that the source system has', () => {
-    expect(typeFor('feishu', 'customer')).toBe('expense_item')
+    expect(typeFor('feishu', 'warehouse')).toBe('expense_item')
+    expect(typeFor('feishu', 'customer')).toBe('customer')
+    expect(typeFor('feishu', 'material')).toBe('material')
+    expect(typeFor('lingxing', 'material')).toBe('material')
     expect(typeFor('feishu', 'supplier')).toBe('supplier')
     expect(typeFor('lingxing', 'department')).toBe('customer')
     expect(typeFor('kingdee', 'warehouse')).toBe('warehouse')

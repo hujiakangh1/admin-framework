@@ -21,6 +21,7 @@
     editForm,
     isPreset,
     kindOptions,
+    isPriced,
     missingFields,
     newForm,
     removedWidgets,
@@ -74,6 +75,7 @@
     removedWidgets(form.value.config, widgets.value, props.widgetTypes)
   )
   const missing = computed(() => missingFields(form.value.config))
+  const priced = computed(() => isPriced(form.value.config))
 
   watch(open, (value) => {
     if (!value) return
@@ -217,6 +219,9 @@
           <div v-if="form.purpose === 'payment'" class="approval-note">
             只用于付给供应商等外部单位，单据类型不能用“费用报销申请”。员工报销只走报销流程，否则金蝶会生成两张付款申请单。
           </div>
+          <div v-if="form.purpose === 'contract'" class="approval-note">
+            一份合同生成一张销售订单，只保存、不提交。客户填统一社会信用代码或金蝶客户编码，产品填金蝶物料编码；填名称时要先补映射。
+          </div>
         </el-form-item>
         <el-form-item label="审批定义代码" required>
           <div class="approval-code">
@@ -299,7 +304,7 @@
             :model-value="form.config.detailWidget"
             :disabled="!definition"
             clearable
-            placeholder="没有明细表，用主表生成一行"
+            :placeholder="priced ? '必选' : '没有明细表，用主表生成一行'"
             no-data-text="没有明细表"
             aria-label="飞书明细表"
             @update:model-value="setDetail"
@@ -319,7 +324,7 @@
               v-model="form.config.totalWidget"
               clearable
               :value-on-clear="''"
-              placeholder="不核对"
+              :placeholder="priced ? '必选' : '不核对'"
               no-data-text="没有金额栏位"
               aria-label="主表总金额"
             >
@@ -359,6 +364,10 @@
           </label>
         </template>
       </div>
+      <p v-if="priced" class="approval-note">
+        主表总金额填含税的合同总额，会与每行“数量 ×
+        含税单价”的合计核对，相差超过 0.01 元时不生成订单。税率填百分数，如 13。
+      </p>
       <FieldTable
         :fields="entry"
         :config="form.config"
