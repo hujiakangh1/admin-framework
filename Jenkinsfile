@@ -1,7 +1,9 @@
 // =============================================================================
 //  GVA production pipeline  (Windows Server 2016, no Docker)
 //
-//  Trigger : Gitee SCM poll every 5 minutes on the release branch (master)
+//  Trigger : GitHub SCM poll every 5 minutes on the release branch (master).
+//            A polled build uses ACTION=deploy, so merging to master releases to
+//            production. The Gitee mirror does not trigger releases.
 //  Agent   : the local Jenkins controller (single node, no remote agents)
 //
 //  Stage order mirrors the agreed deployment plan:
