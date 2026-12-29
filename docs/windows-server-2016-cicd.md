@@ -3,6 +3,9 @@
 本文档描述 GVA（Go + Gin / Vue 3 + Vite）项目在单台 Windows Server 2016 上的
 自动化构建、发布、健康检查与回滚体系。**不使用 Docker，不使用 Redis。**
 
+测试环境不用这套流水线，见 `docs/operations/test-environment.md`。**不要把 Jenkins 任务指向 `dev`**：
+Jenkinsfile 只会发布到正式环境。
+
 ---
 
 ## 1. 架构总览
