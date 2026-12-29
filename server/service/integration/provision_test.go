@@ -93,6 +93,8 @@ func TestUpgradeAddsHubAccess(t *testing.T) {
 	provisioner.SetPolicyReloader(func() error { return nil })
 	require.NoError(t, provisioner.Apply(context.Background()))
 	IntegrationAPIs, IntegrationMenus = allAPIs, allMenus
+	provisioner = NewProvisioner(db, 888) // the upgraded server starts again
+	provisioner.SetPolicyReloader(func() error { return nil })
 	require.NoError(t, provisioner.Apply(context.Background()))
 
 	var apis, rules, others int64
@@ -124,6 +126,8 @@ func TestUpgradeAddsApprovalAccess(t *testing.T) {
 	provisioner.SetPolicyReloader(func() error { return nil })
 	require.NoError(t, provisioner.Apply(context.Background()))
 	IntegrationAPIs, IntegrationMenus = allAPIs, allMenus
+	provisioner = NewProvisioner(db, 888) // the upgraded server starts again
+	provisioner.SetPolicyReloader(func() error { return nil })
 	require.NoError(t, provisioner.Apply(context.Background()))
 
 	var apis, rules, others int64

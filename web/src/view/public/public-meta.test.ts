@@ -73,6 +73,7 @@ describe('robots.txt', () => {
       'Disallow: /login',
       'Disallow: /init',
       'Disallow: /scanUpload',
+      'Disallow: /timesheet',
       '',
       `Sitemap: ${site}/sitemap.xml`
     ])

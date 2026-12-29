@@ -75,24 +75,37 @@ var IntegrationMenus = []system.SysBaseMenu{
 
 // IntegrationPolicies returns the access rules for one authority.
 func IntegrationPolicies(authorityID uint) []gormadapter.CasbinRule {
+	return AccessPolicies(authorityID, IntegrationAPIs)
+}
+
+// AccessPolicies lets one authority call these APIs.
+func AccessPolicies(authorityID uint, apis []system.SysApi) []gormadapter.CasbinRule {
 	authority := strconv.Itoa(int(authorityID))
-	policies := make([]gormadapter.CasbinRule, 0, len(IntegrationAPIs))
-	for _, api := range IntegrationAPIs {
+	policies := make([]gormadapter.CasbinRule, 0, len(apis))
+	for _, api := range apis {
 		policies = append(policies, gormadapter.CasbinRule{Ptype: "p", V0: authority, V1: api.Path, V2: api.Method})
 	}
 	return policies
 }
 
-// Provisioner appends integration APIs, menus and policies to an existing
+// Provisioner appends the APIs, menus and policies of one module to an existing
 // deployment without touching any other access.
 type Provisioner struct {
+	apis         []system.SysApi
+	menus        []system.SysBaseMenu
 	db           *gorm.DB
 	authorityID  uint
 	reloadCasbin func() error
 }
 
 func NewProvisioner(db *gorm.DB, authorityID uint) *Provisioner {
-	return &Provisioner{db: db, authorityID: authorityID, reloadCasbin: systemService.CasbinServiceApp.FreshCasbin}
+	return NewAccessProvisioner(db, authorityID, IntegrationAPIs, IntegrationMenus)
+}
+
+// NewAccessProvisioner is for another module; the first menu is the parent of
+// the rest.
+func NewAccessProvisioner(db *gorm.DB, authorityID uint, apis []system.SysApi, menus []system.SysBaseMenu) *Provisioner {
+	return &Provisioner{apis: apis, menus: menus, db: db, authorityID: authorityID, reloadCasbin: systemService.CasbinServiceApp.FreshCasbin}
 }
 
 // SetPolicyReloader lets one-shot commands skip refreshing a serving enforcer.
@@ -108,13 +121,13 @@ func (p *Provisioner) Apply(ctx context.Context) error {
 	}
 	policyChanged := false
 	err := p.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		if err := upsertIntegrationAPIs(tx); err != nil {
+		if err := upsertIntegrationAPIs(tx, p.apis); err != nil {
 			return err
 		}
-		if err := upsertIntegrationMenus(tx, p.authorityID); err != nil {
+		if err := upsertIntegrationMenus(tx, p.authorityID, p.menus); err != nil {
 			return err
 		}
-		changed, err := appendIntegrationPolicies(tx, p.authorityID)
+		changed, err := appendIntegrationPolicies(tx, AccessPolicies(p.authorityID, p.apis))
 		policyChanged = changed
 		return err
 	})
@@ -127,8 +140,8 @@ func (p *Provisioner) Apply(ctx context.Context) error {
 	return nil
 }
 
-func upsertIntegrationAPIs(tx *gorm.DB) error {
-	for _, desired := range IntegrationAPIs {
+func upsertIntegrationAPIs(tx *gorm.DB, apis []system.SysApi) error {
+	for _, desired := range apis {
 		var existing system.SysApi
 		err := tx.Where("method = ? AND path = ?", desired.Method, desired.Path).First(&existing).Error
 		switch {
@@ -147,14 +160,14 @@ func upsertIntegrationAPIs(tx *gorm.DB) error {
 	return nil
 }
 
-func upsertIntegrationMenus(tx *gorm.DB, authorityID uint) error {
+func upsertIntegrationMenus(tx *gorm.DB, authorityID uint, desiredMenus []system.SysBaseMenu) error {
 	var authority system.SysAuthority
 	if err := tx.Where("authority_id = ?", authorityID).First(&authority).Error; err != nil {
 		return err
 	}
-	menus := make([]system.SysBaseMenu, len(IntegrationMenus))
+	menus := make([]system.SysBaseMenu, len(desiredMenus))
 	var parentID uint
-	for index, desired := range IntegrationMenus {
+	for index, desired := range desiredMenus {
 		menu, err := upsertIntegrationMenu(tx, desired, parentID)
 		if err != nil {
 			return err
@@ -195,9 +208,9 @@ func upsertIntegrationMenu(tx *gorm.DB, desired system.SysBaseMenu, parentID uin
 	return existing, err
 }
 
-func appendIntegrationPolicies(tx *gorm.DB, authorityID uint) (bool, error) {
+func appendIntegrationPolicies(tx *gorm.DB, policies []gormadapter.CasbinRule) (bool, error) {
 	changed := false
-	for _, desired := range IntegrationPolicies(authorityID) {
+	for _, desired := range policies {
 		var count int64
 		if err := tx.Model(&gormadapter.CasbinRule{}).Where("ptype = ? AND v0 = ? AND v1 = ? AND v2 = ?", desired.Ptype, desired.V0, desired.V1, desired.V2).Count(&count).Error; err != nil {
 			return false, err

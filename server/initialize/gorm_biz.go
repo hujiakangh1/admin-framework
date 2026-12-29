@@ -5,6 +5,7 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/model/blog"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/example"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/model/rdproject"
 )
 
 func bizModel() error {
@@ -51,5 +52,15 @@ func bizModels() []interface{} {
 		blog.VisitorLink{},
 		blog.Visit{},
 		blog.VisitPage{},
+		rdproject.Person{},
+		rdproject.Setting{},
+		rdproject.Project{},
+		rdproject.ProjectMember{},
+		rdproject.ProjectPhase{},
+		rdproject.ProjectChange{},
+		rdproject.TimesheetLine{},
+		rdproject.TimesheetEvent{},
+		rdproject.MonthLock{},
+		rdproject.Adjustment{},
 	}
 }

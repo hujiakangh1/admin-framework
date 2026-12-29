@@ -111,7 +111,7 @@ func TestUpgradeAccessDoesNotReapplyUnchangedManifest(t *testing.T) {
 	steps := defaultAccessStepsWith(db, func() error { return nil })
 	res, err := upgradeAccess(context.Background(), db, 888, steps, time.Now())
 	require.NoError(t, err)
-	require.Equal(t, []string{"integration-access", "blog-access"}, res.Applied)
+	require.Equal(t, []string{"integration-access", "blog-access", "rd-access"}, res.Applied)
 
 	var menu system.SysBaseMenu
 	require.NoError(t, db.Where("name = ?", "integrationSync").First(&menu).Error)

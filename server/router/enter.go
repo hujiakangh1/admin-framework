@@ -4,6 +4,7 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/router/blog"
 	"github.com/flipped-aurora/gin-vue-admin/server/router/example"
 	"github.com/flipped-aurora/gin-vue-admin/server/router/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/router/rdproject"
 	"github.com/flipped-aurora/gin-vue-admin/server/router/system"
 )
 
@@ -14,4 +15,5 @@ type RouterGroup struct {
 	Blog        blog.RouterGroup
 	Example     example.RouterGroup
 	Integration integration.RouterGroup
+	RDProject   rdproject.RouterGroup
 }

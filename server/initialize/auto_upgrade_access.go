@@ -13,6 +13,7 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/model/system"
 	blogService "github.com/flipped-aurora/gin-vue-admin/server/service/blog"
 	integrationService "github.com/flipped-aurora/gin-vue-admin/server/service/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/rdproject"
 	"gorm.io/gorm"
 )
 
@@ -97,7 +98,9 @@ func defaultAccessSteps(db *gorm.DB) []accessStep {
 func defaultAccessStepsWith(db *gorm.DB, reload func() error) []accessStep {
 	integration := integrationService.NewProvisioner(db, autoUpgradeAuthorityID)
 	blog := blogService.NewProvisioner(db, autoUpgradeAuthorityID)
+	rd := integrationService.NewAccessProvisioner(db, autoUpgradeAuthorityID, rdproject.APIs, rdproject.Menus)
 	if reload != nil {
+		rd.SetPolicyReloader(reload)
 		integration.SetPolicyReloader(reload)
 		blog.SetPolicyReloader(reload)
 	}
@@ -122,6 +125,16 @@ func defaultAccessStepsWith(db *gorm.DB, reload func() error) []accessStep {
 				blogService.PublicPOSTPaths(),
 			),
 			Apply: blog.Apply,
+		},
+		{
+			Key: "rd-access",
+			Manifest: accessProjection(
+				rdproject.APIs,
+				rdproject.Menus,
+				integrationService.AccessPolicies(autoUpgradeAuthorityID, rdproject.APIs),
+				nil, nil,
+			),
+			Apply: rd.Apply,
 		},
 	}
 }
