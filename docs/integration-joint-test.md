@@ -216,7 +216,7 @@ GOOS=windows GOARCH=amd64 go build -mod=mod -o kingdee-smoke.exe ./cmd/kingdee-s
 | 9.0b | 北森测试租户准备三个人：下月生效的调动、已离职、已退休 | 记下各自的 UserID |
 | 9.0c | 服务器能访问 `openapi.italent.cn` | 已放行 |
 | 9.0d | 后台“连接配置”新建北森连接，填根组织 ID（一般是 900 加租户 ID），再点“测试连接” | 显示认证成功 |
-| 9.0e | 按 1.1 保存金蝶测试账套连接；集成用户能查询部门和员工 | 已保存 |
+| 9.0e | 按 1.1 保存金蝶测试账套连接；集成用户能查询部门、岗位、员工和任岗 | 已保存 |
 
 在开发机的 `server` 目录编译，再复制到能访问后端数据库、北森和金蝶的机器：
 
@@ -235,7 +235,6 @@ GOOS=windows GOARCH=amd64 go build -mod=mod -o hr-check.exe ./cmd/hr-check
 | 9.3 | 对离职、退休的人各执行一次 9.2 的命令 | 显示“不在在职名单”，并有人员状态的代码、含义和最后工作日 |
 | 9.4 | `hr-check --compare <仓库以外的目录>` | 生成 `departments.csv`、`employees.csv`、`organizations.csv`，屏幕显示每种结果的数量 |
 | 9.5 | 人事核对两份结果；IT 按 `organizations.csv` 填写机构与金蝶组织的对照表 | “冲突”都有处理结论，“建议对应”都已确认 |
-
 | 9.6 | 把北森 ID 写到金蝶已有的资料上，见下面“写入北森 ID” | 再次对照时没有“建议对应”和“冲突” |
 
 - 任一步失败就停止，并显示错误类别。
