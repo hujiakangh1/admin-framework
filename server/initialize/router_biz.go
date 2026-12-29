@@ -19,5 +19,6 @@ func initBizRouter(privateGroup, publicGroup *gin.RouterGroup) {
 	router.RouterGroupApp.Integration.InitReconcileRouter(privateGroup)
 	router.RouterGroupApp.Blog.InitBlogRouter(privateGroup, publicGroup)
 	router.RouterGroupApp.RDProject.InitRDProjectRouter(privateGroup, publicGroup)
+	router.RouterGroupApp.StandardCost.InitStandardCostRouter(privateGroup)
 
 }

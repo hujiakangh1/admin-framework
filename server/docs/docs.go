@@ -3603,6 +3603,479 @@ const docTemplate = `{
                 }
             }
         },
+        "/cost/close": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "StandardCost"
+                ],
+                "summary": "完成某个月的成本对比",
+                "parameters": [
+                    {
+                        "description": "月份",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/standardcost.monthReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "完成某个月的成本对比",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/cost/export": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "失败时返回 JSON。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                ],
+                "tags": [
+                    "StandardCost"
+                ],
+                "summary": "导出某个月的成本差异",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "月份，如 2026-11",
+                        "name": "month",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "导出某个月的成本差异",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
+        "/cost/import": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "替换当月原有的数据。文件有任何错误时不保存，msg 每行一处错误。",
+                "consumes": [
+                    "multipart/form-data"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "StandardCost"
+                ],
+                "summary": "上传某个月的成本数据",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "月份，如 2026-11",
+                        "name": "month",
+                        "in": "formData",
+                        "required": true
+                    },
+                    {
+                        "type": "file",
+                        "description": "填好的模板",
+                        "name": "file",
+                        "in": "formData",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "上传某个月的成本数据",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/cost/limits": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "StandardCost"
+                ],
+                "summary": "获取要写原因的界限",
+                "responses": {
+                    "200": {
+                        "description": "获取要写原因的界限",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/standardcost.Limits"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "也用于还没有完成的月份。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "StandardCost"
+                ],
+                "summary": "修改要写原因的界限",
+                "parameters": [
+                    {
+                        "description": "界限",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/standardcost.Limits"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "修改要写原因的界限",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/cost/month": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "StandardCost"
+                ],
+                "summary": "获取某个月的成本差异",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "月份，如 2026-11",
+                        "name": "month",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "获取某个月的成本差异",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/standardcost.MonthView"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/cost/note": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "StandardCost"
+                ],
+                "summary": "填写成本差异的原因",
+                "parameters": [
+                    {
+                        "description": "原因",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/standardcost.NoteInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "填写成本差异的原因",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/cost/product": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "StandardCost"
+                ],
+                "summary": "获取产品的材料和工时明细",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "产品行 ID",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "获取产品的材料和工时明细",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/standardcost.ProductDetail"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/cost/reopen": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "StandardCost"
+                ],
+                "summary": "重新打开某个月的成本对比",
+                "parameters": [
+                    {
+                        "description": "月份和原因",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/standardcost.reopenReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "重新打开某个月的成本对比",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/cost/template": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "失败时返回 JSON。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                ],
+                "tags": [
+                    "StandardCost"
+                ],
+                "summary": "下载成本数据模板",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "月份，如 2026-11",
+                        "name": "month",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "下载成本数据模板",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
         "/customer/customer": {
             "get": {
                 "security": [
@@ -18406,6 +18879,242 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/response.VisitorLink"
                     }
+                }
+            }
+        },
+        "standardcost.Item": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "description": "more than 0: over the standard",
+                    "type": "number"
+                },
+                "author": {
+                    "type": "string"
+                },
+                "item": {
+                    "type": "string"
+                },
+                "needsReason": {
+                    "description": "NeedsReason is true for a large difference, with or without a reason.",
+                    "type": "boolean"
+                },
+                "pending": {
+                    "description": "Pending is true while it has no reason for this amount.",
+                    "type": "boolean"
+                },
+                "percent": {
+                    "description": "Percent of the standard material, labor or overhead; null if that is 0.",
+                    "type": "number"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "standardcost.Limits": {
+            "type": "object",
+            "properties": {
+                "minAmount": {
+                    "type": "number"
+                },
+                "percent": {
+                    "type": "number"
+                }
+            }
+        },
+        "standardcost.MaterialView": {
+            "type": "object",
+            "properties": {
+                "actual": {
+                    "type": "number"
+                },
+                "actualQty": {
+                    "type": "number"
+                },
+                "code": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "price": {
+                    "type": "number"
+                },
+                "standard": {
+                    "type": "number"
+                },
+                "stdPrice": {
+                    "type": "number"
+                },
+                "stdQty": {
+                    "type": "number"
+                },
+                "unit": {
+                    "type": "string"
+                },
+                "usage": {
+                    "type": "number"
+                }
+            }
+        },
+        "standardcost.MonthView": {
+            "type": "object",
+            "properties": {
+                "actual": {
+                    "type": "number"
+                },
+                "amount": {
+                    "type": "number"
+                },
+                "closedAt": {
+                    "type": "string"
+                },
+                "fileName": {
+                    "type": "string"
+                },
+                "importedAt": {
+                    "description": "null: nothing uploaded yet",
+                    "type": "string"
+                },
+                "items": {
+                    "description": "sums over all products",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/standardcost.Item"
+                    }
+                },
+                "minAmount": {
+                    "type": "number"
+                },
+                "month": {
+                    "type": "string"
+                },
+                "others": {
+                    "description": "Others are the other months that still wait for reasons.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "pending": {
+                    "type": "integer"
+                },
+                "percent": {
+                    "type": "number"
+                },
+                "products": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/standardcost.ProductView"
+                    }
+                },
+                "standard": {
+                    "type": "number"
+                }
+            }
+        },
+        "standardcost.NoteInput": {
+            "type": "object",
+            "properties": {
+                "amount": {
+                    "description": "the difference that was explained",
+                    "type": "number"
+                },
+                "item": {
+                    "type": "string"
+                },
+                "month": {
+                    "type": "string"
+                },
+                "productCode": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "standardcost.ProductDetail": {
+            "type": "object",
+            "properties": {
+                "actualHours": {
+                    "type": "number"
+                },
+                "actualLabor": {
+                    "type": "number"
+                },
+                "actualOverhead": {
+                    "type": "number"
+                },
+                "laborRate": {
+                    "type": "number"
+                },
+                "materials": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/standardcost.MaterialView"
+                    }
+                },
+                "overheadRate": {
+                    "type": "number"
+                },
+                "stdHours": {
+                    "type": "number"
+                }
+            }
+        },
+        "standardcost.ProductView": {
+            "type": "object",
+            "properties": {
+                "actual": {
+                    "type": "number"
+                },
+                "amount": {
+                    "type": "number"
+                },
+                "code": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/standardcost.Item"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "output": {
+                    "type": "number"
+                },
+                "standard": {
+                    "type": "number"
+                }
+            }
+        },
+        "standardcost.monthReq": {
+            "type": "object",
+            "properties": {
+                "month": {
+                    "type": "string"
+                }
+            }
+        },
+        "standardcost.reopenReq": {
+            "type": "object",
+            "properties": {
+                "month": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
                 }
             }
         },

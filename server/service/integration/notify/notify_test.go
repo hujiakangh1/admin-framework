@@ -12,6 +12,7 @@ import (
 	"time"
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/model/standardcost"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/hub"
 	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/require"
@@ -71,7 +72,7 @@ func newFixture(t *testing.T) *fixture {
 		require.NoError(t, err)
 		require.NoError(t, sqlDB.Close())
 	})
-	require.NoError(t, db.AutoMigrate(&integrationModel.HubFlow{}, &integrationModel.HubTask{}, &integrationModel.HubAPIUsage{}, &integrationModel.HubAlertChannel{}, &integrationModel.HubAlertState{}, &integrationModel.HubReconcileSetting{}, &integrationModel.HubReconcileCheck{}, &integrationModel.HubReconcileItem{},
+	require.NoError(t, db.AutoMigrate(&integrationModel.HubFlow{}, &integrationModel.HubTask{}, &integrationModel.HubAPIUsage{}, &integrationModel.HubAlertChannel{}, &integrationModel.HubAlertState{}, &integrationModel.HubReconcileSetting{}, &integrationModel.HubReconcileCheck{}, &integrationModel.HubReconcileItem{}, &standardcost.Month{},
 		&integrationModel.KingdeeLingxingConfig{}, &integrationModel.KingdeeLingxingSchedule{}, &integrationModel.KingdeeLingxingRecord{}))
 	f := &fixture{t: t, db: db, robot: &fakeRobot{status: 200, reply: accepted}, now: start}
 	f.service = NewService(db, &http.Client{Transport: f.robot})

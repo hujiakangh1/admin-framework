@@ -6,6 +6,7 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/model/example"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/integration"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/rdproject"
+	"github.com/flipped-aurora/gin-vue-admin/server/model/standardcost"
 )
 
 func bizModel() error {
@@ -62,5 +63,10 @@ func bizModels() []interface{} {
 		rdproject.TimesheetEvent{},
 		rdproject.MonthLock{},
 		rdproject.Adjustment{},
+		standardcost.Setting{},
+		standardcost.Month{},
+		standardcost.Product{},
+		standardcost.Material{},
+		standardcost.Note{},
 	}
 }

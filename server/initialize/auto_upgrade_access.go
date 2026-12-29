@@ -14,6 +14,7 @@ import (
 	blogService "github.com/flipped-aurora/gin-vue-admin/server/service/blog"
 	integrationService "github.com/flipped-aurora/gin-vue-admin/server/service/integration"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/rdproject"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/standardcost"
 	"gorm.io/gorm"
 )
 
@@ -99,7 +100,9 @@ func defaultAccessStepsWith(db *gorm.DB, reload func() error) []accessStep {
 	integration := integrationService.NewProvisioner(db, autoUpgradeAuthorityID)
 	blog := blogService.NewProvisioner(db, autoUpgradeAuthorityID)
 	rd := integrationService.NewAccessProvisioner(db, autoUpgradeAuthorityID, rdproject.APIs, rdproject.Menus)
+	cost := integrationService.NewAccessProvisioner(db, autoUpgradeAuthorityID, standardcost.APIs, standardcost.Menus)
 	if reload != nil {
+		cost.SetPolicyReloader(reload)
 		rd.SetPolicyReloader(reload)
 		integration.SetPolicyReloader(reload)
 		blog.SetPolicyReloader(reload)
@@ -135,6 +138,16 @@ func defaultAccessStepsWith(db *gorm.DB, reload func() error) []accessStep {
 				nil, nil,
 			),
 			Apply: rd.Apply,
+		},
+		{
+			Key: "cost-access",
+			Manifest: accessProjection(
+				standardcost.APIs,
+				standardcost.Menus,
+				integrationService.AccessPolicies(autoUpgradeAuthorityID, standardcost.APIs),
+				nil, nil,
+			),
+			Apply: cost.Apply,
 		},
 	}
 }

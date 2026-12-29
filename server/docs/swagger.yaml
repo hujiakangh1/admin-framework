@@ -3520,6 +3520,165 @@ definitions:
           $ref: '#/definitions/response.VisitorLink'
         type: array
     type: object
+  standardcost.Item:
+    properties:
+      amount:
+        description: 'more than 0: over the standard'
+        type: number
+      author:
+        type: string
+      item:
+        type: string
+      needsReason:
+        description: NeedsReason is true for a large difference, with or without a
+          reason.
+        type: boolean
+      pending:
+        description: Pending is true while it has no reason for this amount.
+        type: boolean
+      percent:
+        description: Percent of the standard material, labor or overhead; null if
+          that is 0.
+        type: number
+      reason:
+        type: string
+      updatedAt:
+        type: string
+    type: object
+  standardcost.Limits:
+    properties:
+      minAmount:
+        type: number
+      percent:
+        type: number
+    type: object
+  standardcost.MaterialView:
+    properties:
+      actual:
+        type: number
+      actualQty:
+        type: number
+      code:
+        type: string
+      name:
+        type: string
+      price:
+        type: number
+      standard:
+        type: number
+      stdPrice:
+        type: number
+      stdQty:
+        type: number
+      unit:
+        type: string
+      usage:
+        type: number
+    type: object
+  standardcost.MonthView:
+    properties:
+      actual:
+        type: number
+      amount:
+        type: number
+      closedAt:
+        type: string
+      fileName:
+        type: string
+      importedAt:
+        description: 'null: nothing uploaded yet'
+        type: string
+      items:
+        description: sums over all products
+        items:
+          $ref: '#/definitions/standardcost.Item'
+        type: array
+      minAmount:
+        type: number
+      month:
+        type: string
+      others:
+        description: Others are the other months that still wait for reasons.
+        items:
+          type: string
+        type: array
+      pending:
+        type: integer
+      percent:
+        type: number
+      products:
+        items:
+          $ref: '#/definitions/standardcost.ProductView'
+        type: array
+      standard:
+        type: number
+    type: object
+  standardcost.NoteInput:
+    properties:
+      amount:
+        description: the difference that was explained
+        type: number
+      item:
+        type: string
+      month:
+        type: string
+      productCode:
+        type: string
+      reason:
+        type: string
+    type: object
+  standardcost.ProductDetail:
+    properties:
+      actualHours:
+        type: number
+      actualLabor:
+        type: number
+      actualOverhead:
+        type: number
+      laborRate:
+        type: number
+      materials:
+        items:
+          $ref: '#/definitions/standardcost.MaterialView'
+        type: array
+      overheadRate:
+        type: number
+      stdHours:
+        type: number
+    type: object
+  standardcost.ProductView:
+    properties:
+      actual:
+        type: number
+      amount:
+        type: number
+      code:
+        type: string
+      id:
+        type: integer
+      items:
+        items:
+          $ref: '#/definitions/standardcost.Item'
+        type: array
+      name:
+        type: string
+      output:
+        type: number
+      standard:
+        type: number
+    type: object
+  standardcost.monthReq:
+    properties:
+      month:
+        type: string
+    type: object
+  standardcost.reopenReq:
+    properties:
+      month:
+        type: string
+      reason:
+        type: string
+    type: object
   system.Condition:
     properties:
       ID:
@@ -6153,6 +6312,278 @@ paths:
       summary: 获取权限列表
       tags:
       - Casbin
+  /cost/close:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 月份
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/standardcost.monthReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 完成某个月的成本对比
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 完成某个月的成本对比
+      tags:
+      - StandardCost
+  /cost/export:
+    get:
+      consumes:
+      - application/json
+      description: 失败时返回 JSON。
+      parameters:
+      - description: 月份，如 2026-11
+        in: query
+        name: month
+        required: true
+        type: string
+      produces:
+      - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+      responses:
+        "200":
+          description: 导出某个月的成本差异
+          schema:
+            type: file
+      security:
+      - ApiKeyAuth: []
+      summary: 导出某个月的成本差异
+      tags:
+      - StandardCost
+  /cost/import:
+    post:
+      consumes:
+      - multipart/form-data
+      description: 替换当月原有的数据。文件有任何错误时不保存，msg 每行一处错误。
+      parameters:
+      - description: 月份，如 2026-11
+        in: formData
+        name: month
+        required: true
+        type: string
+      - description: 填好的模板
+        in: formData
+        name: file
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 上传某个月的成本数据
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 上传某个月的成本数据
+      tags:
+      - StandardCost
+  /cost/limits:
+    get:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 获取要写原因的界限
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/standardcost.Limits'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取要写原因的界限
+      tags:
+      - StandardCost
+    put:
+      consumes:
+      - application/json
+      description: 也用于还没有完成的月份。
+      parameters:
+      - description: 界限
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/standardcost.Limits'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 修改要写原因的界限
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 修改要写原因的界限
+      tags:
+      - StandardCost
+  /cost/month:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 月份，如 2026-11
+        in: query
+        name: month
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 获取某个月的成本差异
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/standardcost.MonthView'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取某个月的成本差异
+      tags:
+      - StandardCost
+  /cost/note:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 原因
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/standardcost.NoteInput'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 填写成本差异的原因
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 填写成本差异的原因
+      tags:
+      - StandardCost
+  /cost/product:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 产品行 ID
+        in: query
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 获取产品的材料和工时明细
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/standardcost.ProductDetail'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取产品的材料和工时明细
+      tags:
+      - StandardCost
+  /cost/reopen:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: 月份和原因
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/standardcost.reopenReq'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 重新打开某个月的成本对比
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 重新打开某个月的成本对比
+      tags:
+      - StandardCost
+  /cost/template:
+    get:
+      consumes:
+      - application/json
+      description: 失败时返回 JSON。
+      parameters:
+      - description: 月份，如 2026-11
+        in: query
+        name: month
+        required: true
+        type: string
+      produces:
+      - application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+      responses:
+        "200":
+          description: 下载成本数据模板
+          schema:
+            type: file
+      security:
+      - ApiKeyAuth: []
+      summary: 下载成本数据模板
+      tags:
+      - StandardCost
   /customer/customer:
     delete:
       consumes:

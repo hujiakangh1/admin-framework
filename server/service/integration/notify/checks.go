@@ -6,6 +6,7 @@ import (
 	"time"
 
 	integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/integration"
+	"github.com/flipped-aurora/gin-vue-admin/server/model/standardcost"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/hub"
 	"gorm.io/gorm"
 )
@@ -58,7 +59,28 @@ func collect(db *gorm.DB, flows []hub.Flow, now time.Time) ([]check, error) {
 		return nil, err
 	}
 	reconciled, err := reconcileChecks(db)
-	return slices.Concat(checks, sync, reconciled), err
+	if err != nil {
+		return nil, err
+	}
+	cost, err := costCheck(db)
+	return slices.Concat(checks, sync, reconciled, cost), err
+}
+
+// costCheck asks for the reasons of large cost differences.
+func costCheck(db *gorm.DB) ([]check, error) {
+	var months []standardcost.Month
+	if err := db.Where("closed_at IS NULL").Find(&months).Error; err != nil || len(months) == 0 {
+		return nil, err
+	}
+	pending := 0
+	for _, month := range months {
+		pending += month.Pending
+	}
+	c := check{key: "cost:pending", recovered: "标准成本对比：差异的原因都已填写"}
+	if pending > 0 {
+		c.state, c.text = stateProblem, fmt.Sprintf("标准成本对比：有 %d 条差异待填写原因", pending)
+	}
+	return []check{c}, nil
 }
 
 // reconcileChecks watches the daily comparison with Kingdee.
