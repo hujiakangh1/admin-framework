@@ -3,6 +3,7 @@ package hr
 import (
 	"cmp"
 	"slices"
+	"time"
 
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/beisen"
 )
@@ -122,6 +123,23 @@ func departmentFinder(organizations []beisen.Organization, companyTypes []string
 		}
 		return 0
 	}
+}
+
+// AtWork turns the people at work into what a task stores about them.
+func AtWork(organizations []beisen.Organization, people []beisen.Employee, companyTypes []string) []Employee {
+	departmentOf := departmentFinder(organizations, companyTypes)
+	employees := make([]Employee, 0, len(people))
+	for _, person := range people {
+		e := Employee{
+			UserID: person.UserID, Number: person.JobNumber, Name: person.Name, Active: true,
+			DepartmentOID: departmentOf(person.DepartmentOID), PositionOID: person.PositionOID,
+		}
+		if !person.StartDate.IsZero() {
+			e.StartDate = person.StartDate.Format(time.DateOnly)
+		}
+		employees = append(employees, e)
+	}
+	return employees
 }
 
 // UsedPositions lists the positions that somebody holds, without their names.

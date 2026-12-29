@@ -34,8 +34,8 @@ func (s positionSync) flow() hub.Flow {
 	}
 }
 
-// key is the business key and the Beisen ID in Kingdee.
-func (p Position) key() string { return departmentKey(p.DepartmentOID) + ":" + p.PositionOID }
+// Key is the business key and the Beisen ID in Kingdee.
+func (p Position) Key() string { return departmentKey(p.DepartmentOID) + ":" + p.PositionOID }
 
 func parsePositionKey(key string) (p Position, err error) {
 	department, position, found := strings.Cut(key, ":")
@@ -77,7 +77,7 @@ func (s positionSync) poll(ctx context.Context, p *hub.PollRun) error {
 	var oids []string
 	held := len(positions)
 	for _, position := range positions {
-		used[position.key()] = true
+		used[position.Key()] = true
 		oids = append(oids, position.PositionOID)
 	}
 	for _, key := range slices.Concat(known, closed) {
@@ -120,12 +120,12 @@ func (s positionSync) poll(ctx context.Context, p *hub.PollRun) error {
 		case position.Active:
 		case found && !detail.Active || departments[position.DepartmentOID] == hub.SourceInactive:
 			state = hub.SourceInactive
-		case found && departments[position.DepartmentOID] == hub.SourceActive && slices.Contains(closed, position.key()):
+		case found && departments[position.DepartmentOID] == hub.SourceActive && slices.Contains(closed, position.Key()):
 			position.Active = true
 		default:
 			continue
 		}
-		items = append(items, hub.SnapshotItem{BizKey: position.key(), State: state, Payload: position})
+		items = append(items, hub.SnapshotItem{BizKey: position.Key(), State: state, Payload: position})
 	}
 	return p.EmitSnapshot(items)
 }
@@ -141,7 +141,7 @@ func (s positionSync) save(ctx context.Context, x *hub.Exec) error {
 	if err != nil || !p.Active {
 		return err // the status step switches it off
 	}
-	item, err := findBySource(ctx, client, fields, p.key())
+	item, err := findBySource(ctx, client, fields, p.Key())
 	if err != nil {
 		return err
 	}
@@ -202,7 +202,7 @@ func (s positionSync) create(ctx context.Context, x *hub.Exec, client *kingdee.H
 	setField(model, fields.DepartmentField, department.Number)
 	setField(model, fields.OrgField, department.Org)
 	setField(model, fields.CreateOrgField, department.Org)
-	ref, _, err := client.Create(ctx, kingdee.CreateRequest{Form: fields.form(), ExternalField: fields.SourceField, ExternalNo: p.key(), Model: model})
+	ref, _, err := client.Create(ctx, kingdee.CreateRequest{Form: fields.form(), ExternalField: fields.SourceField, ExternalNo: p.Key(), Model: model})
 	if err != nil {
 		return err
 	}
@@ -215,9 +215,9 @@ func (s positionSync) audit(ctx context.Context, x *hub.Exec) error {
 		return err
 	}
 	if p.Active {
-		return audit(ctx, client, fields, p.key())
+		return audit(ctx, client, fields, p.Key())
 	}
-	return auditClosed(ctx, client, fields, p.key())
+	return auditClosed(ctx, client, fields, p.Key())
 }
 
 // status switches the position on, or off once nobody is assigned to it.
@@ -227,9 +227,9 @@ func (s positionSync) status(ctx context.Context, x *hub.Exec) error {
 		return err
 	}
 	if p.Active {
-		return activate(ctx, client, fields, p.key())
+		return activate(ctx, client, fields, p.Key())
 	}
-	item, err := findBySource(ctx, client, fields, p.key())
+	item, err := findBySource(ctx, client, fields, p.Key())
 	if err != nil || item == nil || item.Disabled {
 		return err
 	}

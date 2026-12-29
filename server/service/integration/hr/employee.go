@@ -30,14 +30,16 @@ type employeeSync struct{ fields FieldMap }
 
 func employeeKey(userID int64) string { return strconv.FormatInt(userID, 10) }
 
-func (e Employee) key() string { return employeeKey(e.UserID) }
+// Key is the business key and the Beisen ID in Kingdee.
+func (e Employee) Key() string { return employeeKey(e.UserID) }
 
-func (e Employee) position() Position {
+// Position is where the person works; its parts can be empty.
+func (e Employee) Position() Position {
 	return Position{DepartmentOID: e.DepartmentOID, PositionOID: e.PositionOID}
 }
 
-// assignmentKey is the Beisen ID of the current assignment in Kingdee.
-func (e Employee) assignmentKey() string { return e.key() + ":" + e.position().key() }
+// AssignmentKey is the Beisen ID of the current assignment in Kingdee.
+func (e Employee) AssignmentKey() string { return e.Key() + ":" + e.Position().Key() }
 
 func (s employeeSync) flow() hub.Flow {
 	return hub.Flow{
@@ -70,7 +72,6 @@ func (s employeeSync) poll(ctx context.Context, p *hub.PollRun) error {
 	if err != nil {
 		return err
 	}
-	departmentOf := departmentFinder(organizations, s.fields.CompanyTypes)
 	var items []hub.SnapshotItem
 	present := map[string]bool{}
 	working := map[string]bool{} // the statuses of people at work
@@ -81,15 +82,10 @@ func (s employeeSync) poll(ctx context.Context, p *hub.PollRun) error {
 		if person.Status != "" {
 			working[person.Status] = true
 		}
-		e := Employee{
-			UserID: person.UserID, Number: person.JobNumber, Name: person.Name, Active: true,
-			DepartmentOID: departmentOf(person.DepartmentOID), PositionOID: person.PositionOID,
-		}
-		if !person.StartDate.IsZero() {
-			e.StartDate = person.StartDate.Format(time.DateOnly)
-		}
-		present[e.key()] = true
-		items = append(items, hub.SnapshotItem{BizKey: e.key(), State: hub.SourceActive, Payload: e})
+	}
+	for _, e := range AtWork(organizations, employees, s.fields.CompanyTypes) {
+		present[e.Key()] = true
+		items = append(items, hub.SnapshotItem{BizKey: e.Key(), State: hub.SourceActive, Payload: e})
 	}
 
 	known, err := p.Known(hub.SourceActive, hub.SourceInactive, hub.SourceMissing)
@@ -121,7 +117,7 @@ func (s employeeSync) poll(ctx context.Context, p *hub.PollRun) error {
 			continue // changed between the two queries, or moved out of the root organization
 		}
 		e, state := s.absentee(userID, record, found, now)
-		items = append(items, hub.SnapshotItem{BizKey: e.key(), State: state, Payload: e})
+		items = append(items, hub.SnapshotItem{BizKey: e.Key(), State: state, Payload: e})
 	}
 	return p.EmitSnapshot(items)
 }
@@ -168,7 +164,7 @@ func (s employeeSync) save(ctx context.Context, x *hub.Exec) error {
 	if !e.Active {
 		return nil // the last steps are for people who have left
 	}
-	item, err := findBySource(ctx, client, fields, e.key())
+	item, err := findBySource(ctx, client, fields, e.Key())
 	if err != nil {
 		return err
 	}
@@ -215,7 +211,7 @@ func (s employeeSync) workplace(ctx context.Context, client *kingdee.HTTPClient,
 	if err != nil {
 		return department, position, err
 	}
-	position, err = usable(ctx, client, s.fields.Position.WithSource(sourceField), e.position().key(), "岗位")
+	position, err = usable(ctx, client, s.fields.Position.WithSource(sourceField), e.Position().Key(), "岗位")
 	return department, position, err
 }
 
@@ -246,7 +242,7 @@ func (s employeeSync) create(ctx context.Context, x *hub.Exec, client *kingdee.H
 			setField(model, field, org)
 		}
 	}
-	ref, _, err := client.Create(ctx, kingdee.CreateRequest{Form: fields.form(), ExternalField: fields.SourceField, ExternalNo: e.key(), Model: model})
+	ref, _, err := client.Create(ctx, kingdee.CreateRequest{Form: fields.form(), ExternalField: fields.SourceField, ExternalNo: e.Key(), Model: model})
 	if err != nil {
 		return err
 	}
@@ -259,12 +255,12 @@ func (s employeeSync) audit(ctx context.Context, x *hub.Exec) error {
 		return err
 	}
 	if !e.Active {
-		return auditClosed(ctx, client, fields, e.key())
+		return auditClosed(ctx, client, fields, e.Key())
 	}
-	if err := audit(ctx, client, fields, e.key()); err != nil {
+	if err := audit(ctx, client, fields, e.Key()); err != nil {
 		return err
 	}
-	return activate(ctx, client, fields, e.key())
+	return activate(ctx, client, fields, e.Key())
 }
 
 // assign gives the employee the current assignment. It comes before release, so
@@ -275,7 +271,7 @@ func (s employeeSync) assign(ctx context.Context, x *hub.Exec) error {
 		return err
 	}
 	assignment := s.fields.Assignment.WithSource(fields.SourceField)
-	item, err := findBySource(ctx, client, assignment, e.assignmentKey())
+	item, err := findBySource(ctx, client, assignment, e.AssignmentKey())
 	if err != nil {
 		return err
 	}
@@ -284,14 +280,14 @@ func (s employeeSync) assign(ctx context.Context, x *hub.Exec) error {
 			return err
 		}
 	}
-	if err := audit(ctx, client, assignment, e.assignmentKey()); err != nil {
+	if err := audit(ctx, client, assignment, e.AssignmentKey()); err != nil {
 		return err
 	}
-	return activate(ctx, client, assignment, e.assignmentKey())
+	return activate(ctx, client, assignment, e.AssignmentKey())
 }
 
 func (s employeeSync) createAssignment(ctx context.Context, client *kingdee.HTTPClient, fields, assignment FormFields, e Employee) error {
-	employee, err := mustFind(ctx, client, fields, e.key())
+	employee, err := mustFind(ctx, client, fields, e.Key())
 	if err != nil {
 		return err
 	}
@@ -305,7 +301,7 @@ func (s employeeSync) createAssignment(ctx context.Context, client *kingdee.HTTP
 	}
 	for _, item := range existing {
 		if item.SourceID == "" && !item.Disabled && item.DepartmentNumber == department.Number && item.PositionNumber == position.Number {
-			return hub.Manual("target_exists", fmt.Sprintf("金蝶已有同一部门和岗位的任岗（内码 %s），但没有写北森 ID %s，请先填上", item.ID, e.assignmentKey()))
+			return hub.Manual("target_exists", fmt.Sprintf("金蝶已有同一部门和岗位的任岗（内码 %s），但没有写北森 ID %s，请先填上", item.ID, e.AssignmentKey()))
 		}
 	}
 	model := map[string]any{}
@@ -321,7 +317,7 @@ func (s employeeSync) createAssignment(ctx context.Context, client *kingdee.HTTP
 	if assignment.StartDateField != "" && e.StartDate != "" {
 		setField(model, assignment.StartDateField, e.StartDate)
 	}
-	_, _, err = client.Create(ctx, kingdee.CreateRequest{Form: assignment.form(), ExternalField: assignment.SourceField, ExternalNo: e.assignmentKey(), Model: model})
+	_, _, err = client.Create(ctx, kingdee.CreateRequest{Form: assignment.form(), ExternalField: assignment.SourceField, ExternalNo: e.AssignmentKey(), Model: model})
 	return err
 }
 
@@ -332,7 +328,7 @@ func (s employeeSync) ownAssignments(ctx context.Context, client *kingdee.HTTPCl
 	for _, item := range items {
 		switch {
 		case item.Disabled:
-		case strings.HasPrefix(item.SourceID, e.key()+":"):
+		case strings.HasPrefix(item.SourceID, e.Key()+":"):
 			own = append(own, item)
 		default:
 			others++
@@ -348,7 +344,7 @@ func (s employeeSync) release(ctx context.Context, x *hub.Exec) error {
 	if err != nil || !e.Active {
 		return err
 	}
-	employee, err := mustFind(ctx, client, fields, e.key())
+	employee, err := mustFind(ctx, client, fields, e.Key())
 	if err != nil {
 		return err
 	}
@@ -358,7 +354,7 @@ func (s employeeSync) release(ctx context.Context, x *hub.Exec) error {
 		return err
 	}
 	for _, item := range own {
-		if item.SourceID == e.assignmentKey() {
+		if item.SourceID == e.AssignmentKey() {
 			continue
 		}
 		if err := setStatus(ctx, client, assignment, item, false); err != nil {
@@ -378,7 +374,7 @@ func (s employeeSync) account(ctx context.Context, x *hub.Exec) error {
 	if err != nil || !e.AccountDue {
 		return err
 	}
-	employee, err := findBySource(ctx, client, fields, e.key())
+	employee, err := findBySource(ctx, client, fields, e.Key())
 	if err != nil {
 		return err
 	}
@@ -417,7 +413,7 @@ func (s employeeSync) archive(ctx context.Context, x *hub.Exec) error {
 	if err != nil || !e.ArchiveDue {
 		return err
 	}
-	employee, err := findBySource(ctx, client, fields, e.key())
+	employee, err := findBySource(ctx, client, fields, e.Key())
 	if err != nil || employee == nil {
 		return err
 	}

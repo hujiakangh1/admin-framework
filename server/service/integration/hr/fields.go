@@ -52,10 +52,7 @@ type FormFields struct {
 	DepartmentField     string `json:"departmentField"`
 	PositionField       string `json:"positionField"`
 	SourceField         string `json:"sourceField"` // the Beisen ID; empty for the one of the connection
-
-	// EmployeeField leads to the employee. It is written and searched for, not
-	// read.
-	EmployeeField string `json:"employeeField"`
+	EmployeeField       string `json:"employeeField"`
 
 	// These are only written.
 	CreateOrgField string         `json:"createOrgField"`
@@ -74,7 +71,7 @@ func (f FormFields) WithSource(field string) FormFields {
 func (f FormFields) columns() []string {
 	return []string{
 		f.KeyField, f.NumberField, f.StaffNumberField, f.NameField, f.ParentField, f.OrgField, f.StatusField,
-		f.DocumentStatusField, f.DepartmentField, f.PositionField, f.SourceField,
+		f.DocumentStatusField, f.DepartmentField, f.PositionField, f.SourceField, f.EmployeeField,
 	}
 }
 
@@ -90,7 +87,7 @@ func (f FormFields) validate(required, unsupported []string) error {
 	if slices.ContainsFunc(unsupported, func(field string) bool { return field != "" }) {
 		return errors.New("填写了这种资料没有的字段")
 	}
-	for _, field := range append(f.columns(), f.EmployeeField, f.CreateOrgField, f.UseOrgField, f.StartDateField) {
+	for _, field := range append(f.columns(), f.CreateOrgField, f.UseOrgField, f.StartDateField) {
 		if field == "" {
 			continue
 		}
@@ -175,7 +172,7 @@ type Querier interface {
 type Item struct {
 	ID, Number, StaffNumber, Name                  string
 	ParentNumber, DepartmentNumber, PositionNumber string
-	Org, SourceID                                  string
+	Org, SourceID, EmployeeNumber                  string
 	Audited, Disabled                              bool
 }
 
@@ -212,7 +209,7 @@ func Load(ctx context.Context, client Querier, f FormFields, filter string) ([]I
 		items = append(items, Item{
 			ID: cell(0), Number: cell(1), StaffNumber: cell(2), Name: cell(3), ParentNumber: cell(4), Org: cell(5),
 			Disabled: cell(6) == forbidden, Audited: cell(7) == audited,
-			DepartmentNumber: cell(8), PositionNumber: cell(9), SourceID: cell(10),
+			DepartmentNumber: cell(8), PositionNumber: cell(9), SourceID: cell(10), EmployeeNumber: cell(11),
 		})
 	}
 	return items, nil

@@ -88,7 +88,7 @@ func TestLoadReadsStatusAndRelations(t *testing.T) {
 	fields := DefaultFields()
 	target := &fakeTarget{rows: map[string][][]any{
 		"BD_Department": {{json.Number("7"), "D7", "硬件部", "D1", "ORG1", "B", "C", "11"}, {json.Number("8"), "D8", "软件部", nil, "ORG1", "A", "A", nil}},
-		"BD_NEWSTAFF":   {{json.Number("5"), "R5", "任岗", "ORG1", "A", "C", "D7", "P1"}},
+		"BD_NEWSTAFF":   {{json.Number("5"), "R5", "任岗", "ORG1", "A", "C", "D7", "P1", "K1"}},
 	}}
 	departments, err := Load(context.Background(), target, fields.Department.WithSource("F_BS_ID"), "FNumber = 'D7'")
 	require.NoError(t, err)
@@ -98,10 +98,10 @@ func TestLoadReadsStatusAndRelations(t *testing.T) {
 	}, departments)
 	assignments, err := Load(context.Background(), target, fields.Assignment, "")
 	require.NoError(t, err)
-	require.Equal(t, []Item{{ID: "5", Number: "R5", Name: "任岗", DepartmentNumber: "D7", PositionNumber: "P1", Org: "ORG1", Audited: true}}, assignments)
+	require.Equal(t, []Item{{ID: "5", Number: "R5", Name: "任岗", DepartmentNumber: "D7", PositionNumber: "P1", Org: "ORG1", EmployeeNumber: "K1", Audited: true}}, assignments)
 	require.Equal(t, []kingdee.BillQuery{
 		{FormID: "BD_Department", FieldKeys: "FDEPTID,FNumber,FName,FParentID.FNumber,FUseOrgId.FNumber,FForbidStatus,FDocumentStatus,F_BS_ID", FilterString: "FNumber = 'D7'", OrderString: "FDEPTID ASC"},
-		{FormID: "BD_NEWSTAFF", FieldKeys: "FSTAFFID,FNumber,FName,FUseOrgId.FNumber,FForbidStatus,FDocumentStatus,FDept.FNumber,FPosition.FNumber", OrderString: "FSTAFFID ASC"},
+		{FormID: "BD_NEWSTAFF", FieldKeys: "FSTAFFID,FNumber,FName,FUseOrgId.FNumber,FForbidStatus,FDocumentStatus,FDept.FNumber,FPosition.FNumber,FEmpInfoId.FNumber", OrderString: "FSTAFFID ASC"},
 	}, target.queries)
 	require.Equal(t, "F_X", FormFields{SourceField: "F_X"}.WithSource("F_BS_ID").SourceField, "the file wins")
 }

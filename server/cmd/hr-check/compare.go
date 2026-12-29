@@ -291,11 +291,27 @@ const (
 	departmentReport   = "departments.csv"
 	employeeReport     = "employees.csv"
 	organizationReport = "organizations.csv"
+	positionReport     = "positions.csv"
+	assignmentReport   = "assignments.csv"
 )
+
+const (
+	sourceIDColumn = "北森 ID"
+	targetIDColumn = "金蝶内码"
+	confirmColumn  = "确认" // filled in by people, read by --stamp
+)
+
+// headers are the columns of the reports that --stamp reads.
+var headers = map[string][]string{
+	departmentReport: {"结果", sourceIDColumn, "北森编码", "北森名称", "北森上级", "北森机构", targetIDColumn, "金蝶编码", "金蝶名称", "金蝶上级", "金蝶组织", "备注", confirmColumn},
+	employeeReport:   {"结果", sourceIDColumn, "北森工号", "北森姓名", targetIDColumn, "金蝶工号", "金蝶姓名", "备注", confirmColumn},
+	positionReport:   {"结果", sourceIDColumn, "北森职位", "北森部门", targetIDColumn, "金蝶编码", "金蝶名称", "金蝶部门", "金蝶组织", "备注", confirmColumn},
+	assignmentReport: {"结果", sourceIDColumn, "北森工号", "北森姓名", "北森部门", "北森职位", targetIDColumn, "金蝶编码", "金蝶名称", "金蝶员工", "金蝶部门", "金蝶岗位", "备注", confirmColumn},
+}
 
 // compare reads both systems and writes the reports into dir.
 func compare(ctx context.Context, out io.Writer, source hrSource, target hr.Querier, fields hr.FieldMap, dir string, now time.Time) error {
-	if err := checkReportDir(dir, departmentReport, employeeReport, organizationReport); err != nil {
+	if err := checkReportDir(dir, departmentReport, employeeReport, organizationReport, positionReport, assignmentReport); err != nil {
 		return publicError{err}
 	}
 	failed := func(what string, err error) error {
@@ -330,19 +346,20 @@ func compare(ctx context.Context, out io.Writer, source hrSource, target hr.Quer
 		header []string
 		rows   [][]string
 	}{
-		{departmentReport, []string{"结果", "北森 ID", "北森编码", "北森名称", "北森上级", "北森机构", "金蝶内码", "金蝶编码", "金蝶名称", "金蝶上级", "金蝶组织", "备注"}, departmentLines(departmentRows)},
-		{employeeReport, []string{"结果", "北森 ID", "北森工号", "北森姓名", "金蝶内码", "金蝶工号", "金蝶姓名", "备注"}, employeeLines(employeeRows)},
+		{departmentReport, headers[departmentReport], departmentLines(departmentRows)},
+		{employeeReport, headers[employeeReport], employeeLines(employeeRows)},
 		{organizationReport, []string{"北森 ID", "机构编码", "机构名称", "上级机构", "状态"}, companies},
 	} {
 		if err := writeReport(dir, report.name, report.header, report.rows); err != nil {
 			return publicError{fmt.Errorf("写不了 %s，请检查目录权限和磁盘空间", report.name)}
 		}
 	}
-	fmt.Fprintf(out, "部门：%s\n员工：%s\n机构：%d 个\n", summary(departmentRows), summary(employeeRows), len(companies))
+	fmt.Fprintf(out, "部门：%s\n员工：%s\n机构：%d 个\n", summary(departmentLines(departmentRows)), summary(employeeLines(employeeRows)), len(companies))
 	virtual, closed := leftOut(organizations, departmentRows, fields.CompanyTypes)
 	fmt.Fprintf(out, "未列入：虚拟部门 %d 个、北森已停用且金蝶没有的部门 %d 个\n", virtual, closed)
+	stepErr := compareWorkplaces(ctx, out, source, target, fields, dir, organizations, employees, kingdeeDepartments, kingdeeEmployees)
 	fmt.Fprintf(out, "结果已写入 %s\n文件含姓名和工号：不要放进代码仓库，不要外发，用完删除。\n", dir)
-	return nil
+	return stepErr
 }
 
 // leftOut counts the departments compareDepartments did not report.
@@ -363,10 +380,10 @@ func leftOut(organizations []beisen.Organization, rows []row, companyTypes []str
 	return virtual, closed
 }
 
-func summary(rows []row) string {
+func summary(lines [][]string) string {
 	counts := map[string]int{}
-	for _, r := range rows {
-		counts[r.Result]++
+	for _, line := range lines {
+		counts[line[0]]++
 	}
 	var parts []string
 	for _, result := range results {
@@ -377,14 +394,14 @@ func summary(rows []row) string {
 
 func departmentLines(rows []row) (lines [][]string) {
 	for _, r := range rows {
-		lines = append(lines, []string{r.Result, r.SourceID, r.SourceCode, r.SourceName, r.SourceParent, r.SourceCompany, r.KingdeeID, r.KingdeeNumber, r.KingdeeName, r.KingdeeParent, r.KingdeeOrg, r.Note})
+		lines = append(lines, []string{r.Result, r.SourceID, r.SourceCode, r.SourceName, r.SourceParent, r.SourceCompany, r.KingdeeID, r.KingdeeNumber, r.KingdeeName, r.KingdeeParent, r.KingdeeOrg, r.Note, ""})
 	}
 	return lines
 }
 
 func employeeLines(rows []row) (lines [][]string) {
 	for _, r := range rows {
-		lines = append(lines, []string{r.Result, r.SourceID, r.SourceCode, r.SourceName, r.KingdeeID, r.KingdeeNumber, r.KingdeeName, r.Note})
+		lines = append(lines, []string{r.Result, r.SourceID, r.SourceCode, r.SourceName, r.KingdeeID, r.KingdeeNumber, r.KingdeeName, r.Note, ""})
 	}
 	return lines
 }
