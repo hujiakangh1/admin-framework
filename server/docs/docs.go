@@ -8065,6 +8065,1311 @@ const docTemplate = `{
                 }
             }
         },
+        "/rd/benefit": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDProject"
+                ],
+                "summary": "获取受益部门",
+                "responses": {
+                    "200": {
+                        "description": "获取受益部门",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDProject"
+                ],
+                "summary": "修改受益部门",
+                "parameters": [
+                    {
+                        "description": "全部受益部门",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/rdproject.benefitReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "修改受益部门",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/rd/my/login": {
+            "post": {
+                "description": "返回工时页的登录凭证，12 小时有效，不能用于后台接口。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDTimesheet"
+                ],
+                "summary": "用飞书授权码登录",
+                "parameters": [
+                    {
+                        "description": "授权码和返回地址",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/rdproject.loginReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "用飞书授权码登录",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "string"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/rd/my/loginUrl": {
+            "get": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDTimesheet"
+                ],
+                "summary": "获取飞书登录地址",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "登录后返回的地址",
+                        "name": "redirectUri",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "随机字符串，返回时核对",
+                        "name": "state",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "获取飞书登录地址",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "string"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/rd/my/review": {
+            "post": {
+                "description": "只能处理自己负责的项目，不能确认自己的工时。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDTimesheet"
+                ],
+                "summary": "项目经理确认或退回工时",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "登录凭证",
+                        "name": "x-rd-token",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "description": "操作、原因和工时",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/rdproject.ReviewInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "项目经理确认或退回工时",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/rd/my/reviewList": {
+            "get": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDTimesheet"
+                ],
+                "summary": "项目经理获取待确认的工时",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "登录凭证",
+                        "name": "x-rd-token",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "submitted 或 confirmed",
+                        "name": "status",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "项目经理获取待确认的工时",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/rdproject.ReviewItem"
+                                            }
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/rd/my/week": {
+            "get": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDTimesheet"
+                ],
+                "summary": "获取本人一周的工时",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "登录凭证",
+                        "name": "x-rd-token",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "周一的日期，空为本周",
+                        "name": "monday",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "获取本人一周的工时",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/rdproject.WeekView"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "put": {
+                "description": "替换这一周的草稿和退回的工时。已提交、已确认的不变。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDTimesheet"
+                ],
+                "summary": "保存或提交本人一周的工时",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "登录凭证",
+                        "name": "x-rd-token",
+                        "in": "header",
+                        "required": true
+                    },
+                    {
+                        "description": "一周的工时",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/rdproject.WeekInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "保存或提交本人一周的工时",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/rd/person": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "工号已存在时更新。停用后不能登录，已填的工时保留。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDProject"
+                ],
+                "summary": "保存研发人员",
+                "parameters": [
+                    {
+                        "description": "研发人员，1 到 500 人",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/rdproject.peopleReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "保存研发人员",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/rd/person/list": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDProject"
+                ],
+                "summary": "获取研发人员",
+                "responses": {
+                    "200": {
+                        "description": "获取研发人员",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/rdproject.Person"
+                                            }
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/rd/project": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "项目编号和开始日期不能修改。变更前后的内容会保留。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDProject"
+                ],
+                "summary": "修改研发项目",
+                "parameters": [
+                    {
+                        "description": "项目内容和变更原因",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/rdproject.ProjectInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "修改研发项目",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            },
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "新项目的状态是草稿，核算方式是费用化。返回项目ID。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDProject"
+                ],
+                "summary": "登记研发项目",
+                "parameters": [
+                    {
+                        "description": "项目内容",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/rdproject.ProjectInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "登记研发项目",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "integer"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/rd/project/detail": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDProject"
+                ],
+                "summary": "获取研发项目详情和变更记录",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "项目ID",
+                        "name": "id",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "获取研发项目详情和变更记录",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/rdproject.ProjectDetail"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/rd/project/list": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDProject"
+                ],
+                "summary": "获取研发项目列表",
+                "responses": {
+                    "200": {
+                        "description": "获取研发项目列表",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/rdproject.ProjectView"
+                                            }
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/rd/project/members": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "用提交的名单替换原来的成员。成员已提交工时的日期不能排除在外。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDProject"
+                ],
+                "summary": "修改研发项目成员",
+                "parameters": [
+                    {
+                        "description": "全部成员和变更原因",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/rdproject.MembersInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "修改研发项目成员",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/rd/project/stage": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "改为研究阶段时，资本化的项目会同时改为费用化。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDProject"
+                ],
+                "summary": "变更研发项目阶段",
+                "parameters": [
+                    {
+                        "description": "阶段、生效日和变更原因",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/rdproject.PhaseInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "变更研发项目阶段",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/rd/project/status": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "草稿 → 审批中 → 进行中 ⇄ 暂停 → 结项。只有进行中的日期能填工时。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDProject"
+                ],
+                "summary": "变更研发项目状态",
+                "parameters": [
+                    {
+                        "description": "状态、生效日和变更原因",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/rdproject.PhaseInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "变更研发项目状态",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/rd/project/treatment": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "只有开发阶段能资本化，生效日最早为本月 1 日。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDProject"
+                ],
+                "summary": "变更研发项目核算方式（财务）",
+                "parameters": [
+                    {
+                        "description": "核算方式、生效日和依据",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/rdproject.PhaseInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "变更研发项目核算方式（财务）",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/rd/timesheet/adjustment": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "更正已锁定月份的工时，记入一个未锁定的月份。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDProject"
+                ],
+                "summary": "登记工时调整",
+                "parameters": [
+                    {
+                        "description": "调整内容",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/rdproject.AdjustmentInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "登记工时调整",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/rd/timesheet/adjustments": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDProject"
+                ],
+                "summary": "获取工时调整",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "记入的月份",
+                        "name": "month",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "获取工时调整",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/rdproject.AdjustmentView"
+                                            }
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/rd/timesheet/export": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "只包含已确认的工时和记入当月的调整。失败时返回 JSON。",
+                "produces": [
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                ],
+                "tags": [
+                    "RDProject"
+                ],
+                "summary": "导出某个月的工时",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "月份，如 2026-12",
+                        "name": "month",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Excel 文件",
+                        "schema": {
+                            "type": "file"
+                        }
+                    }
+                }
+            }
+        },
+        "/rd/timesheet/lock": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "只能锁定已结束、没有待确认工时的月份，锁定后不能解锁。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDProject"
+                ],
+                "summary": "锁定某个月的工时",
+                "parameters": [
+                    {
+                        "description": "月份",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/rdproject.monthReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "锁定某个月的工时",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/rd/timesheet/month": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDProject"
+                ],
+                "summary": "获取某个月的工时合计",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "月份，如 2026-12",
+                        "name": "month",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "获取某个月的工时合计",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/rdproject.MonthView"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/rd/timesheet/progress": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDProject"
+                ],
+                "summary": "获取某一周的填报进度",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "周一的日期，空为本周",
+                        "name": "monday",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "获取某一周的填报进度",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/rdproject.PersonWeek"
+                                            }
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/rd/timesheet/review": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "action 为 confirm 或 return（必须填写原因）。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDProject"
+                ],
+                "summary": "确认或退回工时",
+                "parameters": [
+                    {
+                        "description": "操作、原因和工时",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/rdproject.ReviewInput"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "确认或退回工时",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/rd/timesheet/reviewList": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "RDProject"
+                ],
+                "summary": "获取待确认的工时",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "submitted 或 confirmed",
+                        "name": "status",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "获取待确认的工时",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/rdproject.ReviewItem"
+                                            }
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/sysDictionary/createSysDictionary": {
             "post": {
                 "security": [
@@ -14272,6 +15577,682 @@ const docTemplate = `{
                 },
                 "pageUrl": {
                     "type": "string"
+                }
+            }
+        },
+        "rdproject.AdjustmentInput": {
+            "type": "object",
+            "properties": {
+                "employeeNo": {
+                    "type": "string"
+                },
+                "hours": {
+                    "description": "negative to take hours away",
+                    "type": "number"
+                },
+                "month": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "target": {
+                    "type": "string"
+                },
+                "workDate": {
+                    "type": "string"
+                }
+            }
+        },
+        "rdproject.AdjustmentView": {
+            "type": "object",
+            "properties": {
+                "createdAt": {
+                    "type": "string"
+                },
+                "employeeNo": {
+                    "type": "string"
+                },
+                "hours": {
+                    "type": "number"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "month": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "workDate": {
+                    "type": "string"
+                }
+            }
+        },
+        "rdproject.DayView": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "type": "string"
+                },
+                "future": {
+                    "type": "boolean"
+                },
+                "locked": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "rdproject.LineInput": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "type": "string"
+                },
+                "hours": {
+                    "type": "number"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "target": {
+                    "type": "string"
+                }
+            }
+        },
+        "rdproject.LineView": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "type": "string"
+                },
+                "hours": {
+                    "type": "number"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "target": {
+                    "type": "string"
+                }
+            }
+        },
+        "rdproject.MemberView": {
+            "type": "object",
+            "properties": {
+                "employeeNo": {
+                    "type": "string"
+                },
+                "endDate": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "startDate": {
+                    "type": "string"
+                }
+            }
+        },
+        "rdproject.MembersInput": {
+            "type": "object",
+            "properties": {
+                "approvalNo": {
+                    "type": "string"
+                },
+                "members": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/rdproject.ProjectMember"
+                    }
+                },
+                "projectId": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "rdproject.MonthView": {
+            "type": "object",
+            "properties": {
+                "confirmed": {
+                    "type": "number"
+                },
+                "draft": {
+                    "description": "Open hours that would be lost by locking the month now.",
+                    "type": "number"
+                },
+                "lockedAt": {
+                    "type": "string"
+                },
+                "missing": {
+                    "description": "Missing are the enabled people without submitted or confirmed hours.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "month": {
+                    "type": "string"
+                },
+                "submitted": {
+                    "type": "number"
+                }
+            }
+        },
+        "rdproject.Person": {
+            "type": "object",
+            "properties": {
+                "department": {
+                    "type": "string"
+                },
+                "employeeNo": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "rdproject.PersonInput": {
+            "type": "object",
+            "properties": {
+                "department": {
+                    "type": "string"
+                },
+                "employeeNo": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "rdproject.PersonWeek": {
+            "type": "object",
+            "properties": {
+                "confirmed": {
+                    "type": "number"
+                },
+                "department": {
+                    "type": "string"
+                },
+                "draft": {
+                    "description": "also returned hours",
+                    "type": "number"
+                },
+                "employeeNo": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "submitted": {
+                    "type": "number"
+                }
+            }
+        },
+        "rdproject.PhaseInput": {
+            "type": "object",
+            "properties": {
+                "approvalNo": {
+                    "type": "string"
+                },
+                "effectiveFrom": {
+                    "type": "string"
+                },
+                "projectId": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "rdproject.ProjectChange": {
+            "type": "object",
+            "properties": {
+                "after": {
+                    "type": "string"
+                },
+                "approvalNo": {
+                    "type": "string"
+                },
+                "before": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "effectiveFrom": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "operatorId": {
+                    "type": "integer"
+                },
+                "reason": {
+                    "type": "string"
+                }
+            }
+        },
+        "rdproject.ProjectDetail": {
+            "type": "object",
+            "properties": {
+                "approvalNo": {
+                    "type": "string"
+                },
+                "budget": {
+                    "type": "integer"
+                },
+                "changes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/rdproject.ProjectChange"
+                    }
+                },
+                "code": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "endDate": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "managerName": {
+                    "type": "string"
+                },
+                "managerNo": {
+                    "type": "string"
+                },
+                "members": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/rdproject.MemberView"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "phases": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/rdproject.ProjectPhase"
+                    }
+                },
+                "scope": {
+                    "type": "string"
+                },
+                "stage": {
+                    "type": "string"
+                },
+                "startDate": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "treatment": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "rdproject.ProjectInput": {
+            "type": "object",
+            "properties": {
+                "approvalNo": {
+                    "type": "string"
+                },
+                "budget": {
+                    "type": "integer"
+                },
+                "code": {
+                    "description": "cannot be changed later",
+                    "type": "string"
+                },
+                "endDate": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "managerNo": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "scope": {
+                    "type": "string"
+                },
+                "stage": {
+                    "description": "only read when the project is created",
+                    "type": "string"
+                },
+                "startDate": {
+                    "type": "string"
+                }
+            }
+        },
+        "rdproject.ProjectMember": {
+            "type": "object",
+            "properties": {
+                "employeeNo": {
+                    "type": "string"
+                },
+                "endDate": {
+                    "type": "string"
+                },
+                "startDate": {
+                    "type": "string"
+                }
+            }
+        },
+        "rdproject.ProjectPhase": {
+            "type": "object",
+            "properties": {
+                "effectiveFrom": {
+                    "type": "string"
+                },
+                "kind": {
+                    "type": "string"
+                },
+                "value": {
+                    "type": "string"
+                }
+            }
+        },
+        "rdproject.ProjectView": {
+            "type": "object",
+            "properties": {
+                "approvalNo": {
+                    "type": "string"
+                },
+                "budget": {
+                    "type": "integer"
+                },
+                "code": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "endDate": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "managerName": {
+                    "type": "string"
+                },
+                "managerNo": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "scope": {
+                    "type": "string"
+                },
+                "stage": {
+                    "type": "string"
+                },
+                "startDate": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "treatment": {
+                    "type": "string"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "rdproject.ReviewDay": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "type": "string"
+                },
+                "hours": {
+                    "type": "number"
+                },
+                "note": {
+                    "type": "string"
+                }
+            }
+        },
+        "rdproject.ReviewInput": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "description": "confirm or return",
+                    "type": "string"
+                },
+                "items": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "employeeNo": {
+                                "type": "string"
+                            },
+                            "hours": {
+                                "description": "Hours is the total that the reviewer saw.",
+                                "type": "number"
+                            },
+                            "monday": {
+                                "type": "string"
+                            },
+                            "target": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "reason": {
+                    "type": "string"
+                },
+                "status": {
+                    "description": "of the items that the reviewer saw",
+                    "type": "string"
+                }
+            }
+        },
+        "rdproject.ReviewItem": {
+            "type": "object",
+            "properties": {
+                "days": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/rdproject.ReviewDay"
+                    }
+                },
+                "employeeNo": {
+                    "type": "string"
+                },
+                "hours": {
+                    "type": "number"
+                },
+                "label": {
+                    "type": "string"
+                },
+                "monday": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "needsAdmin": {
+                    "description": "NeedsAdmin marks hours that no project manager can confirm.",
+                    "type": "boolean"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "target": {
+                    "type": "string"
+                }
+            }
+        },
+        "rdproject.TargetView": {
+            "type": "object",
+            "properties": {
+                "dates": {
+                    "description": "Dates are the days of the week on which it may be chosen.",
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "label": {
+                    "type": "string"
+                },
+                "target": {
+                    "type": "string"
+                }
+            }
+        },
+        "rdproject.WeekInput": {
+            "type": "object",
+            "properties": {
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/rdproject.LineInput"
+                    }
+                },
+                "monday": {
+                    "type": "string"
+                },
+                "submit": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "rdproject.WeekView": {
+            "type": "object",
+            "properties": {
+                "days": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/rdproject.DayView"
+                    }
+                },
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/rdproject.LineView"
+                    }
+                },
+                "manages": {
+                    "description": "Manages is true for the manager of any project.",
+                    "type": "boolean"
+                },
+                "monday": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "targets": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/rdproject.TargetView"
+                    }
+                }
+            }
+        },
+        "rdproject.benefitReq": {
+            "type": "object",
+            "properties": {
+                "departments": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                }
+            }
+        },
+        "rdproject.loginReq": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "redirectUri": {
+                    "type": "string"
+                }
+            }
+        },
+        "rdproject.monthReq": {
+            "type": "object",
+            "properties": {
+                "month": {
+                    "type": "string"
+                }
+            }
+        },
+        "rdproject.peopleReq": {
+            "type": "object",
+            "properties": {
+                "people": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/rdproject.PersonInput"
+                    }
                 }
             }
         },
