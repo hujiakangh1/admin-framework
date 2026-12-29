@@ -60,6 +60,9 @@ func (i *initApiIgnore) InitializeData(ctx context.Context) (context.Context, er
 	for _, path := range blogService.PublicGETPaths() {
 		entities = append(entities, sysModel.SysIgnoreApi{Method: "GET", Path: path})
 	}
+	for _, path := range blogService.PublicPOSTPaths() {
+		entities = append(entities, sysModel.SysIgnoreApi{Method: "POST", Path: path})
+	}
 	if err := db.Create(&entities).Error; err != nil {
 		return ctx, errors.Wrap(err, sysModel.SysIgnoreApi{}.TableName()+"表数据初始化失败!")
 	}

@@ -159,3 +159,56 @@ export interface SaveGitHubProjectPayload {
   isPublic: boolean
   featured: boolean
 }
+
+export interface RecordVisitPayload {
+  visitorId: string
+  path: string
+  referrer: string
+  ref: string
+}
+export interface VisitPage {
+  path: string
+  title: string
+  viewedAt: string
+}
+export interface AdminVisit {
+  id: number
+  startedAt: string
+  lastSeenAt: string
+  source: string
+  linkId: number
+  linkName: string
+  region: string
+  ip: string
+  device: string
+  browser: string
+  pages: VisitPage[]
+}
+export interface VisitListParams {
+  page?: number
+  pageSize?: number
+  linkId?: number
+}
+export interface VisitCount {
+  visitors: number
+  views: number
+}
+export interface PopularPage {
+  path: string
+  title: string
+  views: number
+}
+export interface VisitSummary {
+  today: VisitCount
+  last7Days: VisitCount
+  last30Days: VisitCount
+  popular: PopularPage[]
+}
+export interface VisitorLink {
+  id: number
+  name: string
+  code: string
+  visits: number
+  lastVisitAt: string | null
+  createdAt: string
+}

@@ -113,12 +113,14 @@ func TestPublicCaseDetailHasNoAdminFields(t *testing.T) {
 	}
 }
 
-func TestPublicBlogRouteSurfaceContainsOnlyReadEndpoints(t *testing.T) {
+func TestPublicBlogRouteSurfaceContainsOnlyReadsAndVisitReports(t *testing.T) {
 	engine, _ := publicBlogRouter(t)
 	actual := make(map[string]struct{})
 	for _, route := range engine.Routes() {
 		if len(route.Path) >= len("/public/") && route.Path[:len("/public/")] == "/public/" {
-			require.Equal(t, http.MethodGet, route.Method, "public write route registered: %s %s", route.Method, route.Path)
+			if route.Path != "/public/visits" {
+				require.Equal(t, http.MethodGet, route.Method, "public write route registered: %s %s", route.Method, route.Path)
+			}
 			actual[route.Method+" "+route.Path] = struct{}{}
 		}
 	}
@@ -132,6 +134,8 @@ func TestPublicBlogRouteSurfaceContainsOnlyReadEndpoints(t *testing.T) {
 		"GET /public/pages/articles/:slug": {},
 		"GET /public/pages/cases/:slug":    {},
 		"GET /public/sitemap.xml":          {},
+		// Visit reports are the only thing an anonymous visitor may write.
+		"POST /public/visits": {},
 	}
 	require.Equal(t, expected, actual)
 }

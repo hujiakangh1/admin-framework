@@ -111,6 +111,7 @@ const profile = {
 const articles = [article]
 const cases = [caseStudy]
 const calls = []
+const visits = []
 let failArticleFeed = false
 let failProfile = false
 let legacyProfile = false
@@ -142,6 +143,13 @@ const menus = [
         name: 'blogProfile',
         component: 'view/blog/profile/index.vue',
         meta: { title: '站点资料', icon: 'user' }
+      },
+      {
+        ID: 5,
+        path: 'visits',
+        name: 'blogVisit',
+        component: 'view/blog/visits/index.vue',
+        meta: { title: '访客记录', icon: 'data-analysis' }
       }
     ]
   }
@@ -202,6 +210,45 @@ async function mock(route) {
       picPath: '',
       captchaLength: 4,
       openCaptcha: false
+    })
+  if (endpoint === '/public/visits') {
+    visits.push(request.postDataJSON())
+    return respond()
+  }
+  if (endpoint === '/blog/visits/summary') {
+    const count = { visitors: 1, views: visits.length }
+    return respond({
+      today: count,
+      last7Days: count,
+      last30Days: count,
+      popular: []
+    })
+  }
+  if (endpoint === '/blog/visitor-links') return respond({ list: [] })
+  if (endpoint === '/blog/visits')
+    return respond({
+      list: [
+        {
+          id: 1,
+          startedAt: now,
+          lastSeenAt: now,
+          source: '直接打开',
+          linkId: 0,
+          linkName: '',
+          region: '上海',
+          ip: '203.0.113.1',
+          device: 'Windows',
+          browser: 'Edge',
+          pages: visits.map(({ path }) => ({
+            path,
+            title: path,
+            viewedAt: now
+          }))
+        }
+      ],
+      total: 1,
+      page: 1,
+      pageSize: 10
     })
   if (endpoint === '/public/site-profile') {
     if (failProfile) return route.abort('failed')
@@ -538,6 +585,14 @@ async function main() {
     await page.getByRole('heading', { name: article.title }).waitFor()
     await page.goto(base + '/admin')
     await page.waitForURL(/\/login\?redirect=/)
+    assert.equal(visits[0].path, '/')
+    assert.ok(visits.some((visit) => visit.path === '/articles/missing'))
+    assert.equal(new Set(visits.map((visit) => visit.visitorId)).size, 1)
+    assert.ok(
+      visits.every((visit) => !/^\/(admin|login|layout)/.test(visit.path)),
+      'Only public pages are reported'
+    )
+    const anonymousVisits = visits.length
     await page.evaluate(() =>
       localStorage.setItem('token', 'blog-browser-test-token')
     )
@@ -692,12 +747,24 @@ async function main() {
     await page
       .getByRole('heading', { name: '合成财务实施认证', exact: true })
       .waitFor()
+    assert.equal(
+      visits.length,
+      anonymousVisits,
+      'A browser signed in to the admin must not be reported'
+    )
+    await page.goto(base + '/layout/brand-site/visits')
+    await page.getByRole('heading', { name: '访客记录', exact: true }).waitFor()
+    await page
+      .locator('.el-table__row')
+      .filter({ hasText: '上海' })
+      .getByText(`共 ${anonymousVisits} 页`)
+      .waitFor()
     await page.goto(base + '/layout/no-such-page')
     await page.getByText('页面被神秘力量吸走了', { exact: true }).waitFor()
     assert.equal(new URL(page.url()).pathname, '/layout/404')
     assert.deepEqual(errors, [])
     console.log(
-      'PASS: public desktop/mobile, no anonymous admin bootstrap, missing/error/retry, safe Markdown, editors, contact privacy, certification filtering/preview/expiry/legacy/retry/admin save, return to list, local drafts.'
+      'PASS: public desktop/mobile, no anonymous admin bootstrap, missing/error/retry, safe Markdown, editors, contact privacy, certification filtering/preview/expiry/legacy/retry/admin save, return to list, local drafts, visit reports and records.'
     )
   } catch (error) {
     if (process.env.BLOG_SCREENSHOT_DIR)
