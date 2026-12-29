@@ -3,6 +3,7 @@
     ApprovalConfig,
     ApprovalDocument,
     ConfigField,
+    FieldKind,
     FieldSource,
     Widget
   } from '@/types/integrationApproval'
@@ -29,6 +30,11 @@
   const automatic: Partial<Record<FieldSource, string>> = {
     approval: '自动取得',
     applicant_department: '按金蝶任岗自动取得'
+  }
+
+  const fixedHints: Partial<Record<FieldKind, string>> = {
+    code: '金蝶里的编码',
+    rate: '百分数，如 13'
   }
 
   const setSource = (field: ConfigField, source: FieldSource) =>
@@ -116,7 +122,7 @@
         <el-input
           v-else-if="row.source === 'fixed'"
           :model-value="row.value"
-          :placeholder="row.kind === 'code' ? '金蝶里的编码' : '固定内容'"
+          :placeholder="fixedHints[row.kind as FieldKind] ?? '固定内容'"
           :aria-label="`${row.title}的值`"
           @update:model-value="
             (value: string) => emit('change', row, { value })

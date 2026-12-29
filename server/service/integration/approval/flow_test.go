@@ -36,6 +36,11 @@ func (f *flowFixture) requireSucceeded(task integrationModel.HubTask, form strin
 // valueAt reads a value of the saved document by its key, as text.
 func valueAt(t *testing.T, model map[string]any, key string) string {
 	t.Helper()
+	if rest, ok := strings.CutPrefix(key, groupKey+"."); ok {
+		group, isGroup := model[groupKey].(map[string]any)
+		require.True(t, isGroup, key)
+		model, key = group, rest
+	}
 	name, property, nested := strings.Cut(key, ".")
 	value := model[name]
 	if nested {

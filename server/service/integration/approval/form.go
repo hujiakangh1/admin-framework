@@ -39,7 +39,7 @@ type Config struct {
 }
 
 // Field is one Kingdee field. A dot in Key leads into base data, such as
-// FOrgID.FNumber.
+// FOrgID.FNumber. The fields of groupKey have its name in front.
 type Field struct {
 	Key      string `json:"key"`
 	Title    string `json:"title"`
@@ -51,10 +51,19 @@ type Field struct {
 	Value string `json:"value"`
 }
 
-// name splits the key into the field and the part of its base data.
-func (f Field) name() (field, property string) {
-	field, property, _ = strings.Cut(f.Key, ".")
-	return field, property
+// groupKey is the part of a sales order that is an object of its own: Kingdee
+// expects its fields inside it.
+const groupKey = "FSaleOrderFinance"
+
+// name splits the key into the group, which most fields do not have, the field
+// and the part of its base data.
+func (f Field) name() (group, field, property string) {
+	key := f.Key
+	if rest, ok := strings.CutPrefix(key, groupKey+"."); ok {
+		group, key = groupKey, rest
+	}
+	field, property, _ = strings.Cut(key, ".")
+	return group, field, property
 }
 
 // configured tells whether the field has a source to read.
@@ -62,16 +71,49 @@ func (f Field) configured() bool {
 	return f.Source == SourceDepartment || f.Source != SourceNone && strings.TrimSpace(f.Value) != ""
 }
 
+// needed tells whether the document cannot do without the field. An order line
+// without a quantity or price would pass unchecked, whatever the form says.
+func (f Field) needed() bool {
+	return f.Required || f.Kind == KindQuantity || f.Kind == KindPrice
+}
+
 // Missing lists the titles of the required fields that have no source.
 func (c Config) Missing() []string {
 	var titles []string
 	for _, field := range c.Fields {
-		if field.Required && !field.configured() && !slices.Contains(titles, field.Title) {
+		if field.needed() && !field.configured() && !slices.Contains(titles, field.Title) {
 			titles = append(titles, field.Title)
+		}
+	}
+	if c.priced() {
+		if c.DetailWidget == "" {
+			titles = append(titles, titleDetail)
+		}
+		if c.TotalWidget == "" {
+			titles = append(titles, titleTotal)
 		}
 	}
 	return titles
 }
+
+// What a priced form needs besides its fields.
+const (
+	titleDetail = "飞书明细表"
+	titleTotal  = "主表总金额"
+)
+
+// entryOf finds the entry field of a kind that a form has at most once.
+func (c Config) entryOf(kind string) *Field {
+	i := slices.IndexFunc(c.Fields, func(field Field) bool { return field.Entry && field.Kind == kind })
+	if i < 0 {
+		return nil
+	}
+	return &c.Fields[i]
+}
+
+// priced tells whether Kingdee calculates the amounts from quantities and
+// prices, so that the total has to be checked against them.
+func (c Config) priced() bool { return c.entryOf(KindPrice) != nil }
 
 func (c Config) requireComplete() error {
 	if titles := c.Missing(); len(titles) > 0 {
@@ -96,17 +138,21 @@ func (c Config) Validate() error {
 	if !transport.ValidFieldKey(c.EntryKey) {
 		return invalidForm("明细的标识不正确，须以 F 开头，只含字母、数字、下划线")
 	}
-	used := map[string]bool{strings.ToLower(c.EntryKey): true}
+	used := map[string]bool{"." + strings.ToLower(c.EntryKey): true}
 	entries := 0
+	once := map[string]int{}
 	for _, field := range c.Fields {
 		if err := field.validate(); err != nil {
 			return err
 		}
-		name, _ := field.name()
-		name = strings.ToLower(name)
+		if field.Kind == KindQuantity || field.Kind == KindPrice {
+			once[field.Kind]++
+		}
+		group, name, _ := field.name()
+		name = strings.ToLower(group + "." + name)
 		if field.Entry {
 			entries++
-			name = "entry." + name
+			name = "entry" + name
 		}
 		if used[name] {
 			return invalidForm("“%s”的标识 %s 重复", field.Title, field.Key)
@@ -115,6 +161,9 @@ func (c Config) Validate() error {
 	}
 	if entries == 0 {
 		return invalidForm("明细至少要有一个字段")
+	}
+	if once[KindQuantity] > 1 || once[KindPrice] != once[KindQuantity] {
+		return invalidForm("数量和含税单价要各有一个，才能核对合计")
 	}
 	return nil
 }
@@ -135,8 +184,11 @@ func (f Field) validate() error {
 			return invalidForm("“%s”的标识不正确，须以 F 开头，只含字母、数字、下划线", f.Title)
 		}
 	}
-	name, _ := f.name()
+	group, name, _ := f.name()
 	dots := strings.Count(f.Key, ".")
+	if group != "" {
+		dots--
+	}
 	switch {
 	case dots > 1:
 		return invalidForm("“%s”的标识不正确，最多一个点号", f.Title)
@@ -144,6 +196,10 @@ func (f Field) validate() error {
 		return invalidForm("“%s”的标识缺少点号和属性，如 %s.FNumber", f.Title, f.Key)
 	case !rule.baseData && dots == 1:
 		return invalidForm("“%s”的标识应不带点号", f.Title)
+	case group != "" && f.Entry, strings.EqualFold(name, groupKey):
+		return invalidForm("“%s”的标识不正确，%s 只能用在表头，后面要有点号和字段", f.Title, groupKey)
+	case (f.Kind == KindQuantity || f.Kind == KindPrice) && !f.Entry:
+		return invalidForm("“%s”只能放在明细", f.Title)
 	case slices.Contains(reservedFields, strings.ToLower(name)):
 		return invalidForm("“%s”的标识 %s 由金蝶生成，不能填写", f.Title, f.Key)
 	case f.Source != SourceNone && !slices.Contains(rule.sources, f.Source),
@@ -152,6 +208,11 @@ func (f Field) validate() error {
 		return invalidForm("“%s”的来源不正确", f.Title)
 	case f.Kind == KindBool && f.Source == SourceFixed && f.Value != "" && f.Value != "true" && f.Value != "false":
 		return invalidForm("“%s”只能填 true 或 false", f.Title)
+	}
+	if value := strings.TrimSpace(f.Value); f.Kind == KindRate && f.Source == SourceFixed && value != "" {
+		if _, ok := rate(value); !ok {
+			return invalidForm("“%s”要填百分数，如 13", f.Title)
+		}
 	}
 	return nil
 }
@@ -168,8 +229,11 @@ func cleanApprovalCode(code string) (string, error) {
 // change whether the form is on, or from when; SetEnabled does.
 func SaveForm(db *gorm.DB, form Form, operatorID uint) (Form, error) {
 	form.Name = strings.TrimSpace(form.Name)
-	if form.Purpose != PurposeExpense && form.Purpose != PurposePayment {
+	if !slices.ContainsFunc(Documents(), func(d Document) bool { return d.Purpose == form.Purpose }) {
 		return Form{}, invalidForm("请选择用途")
+	}
+	if form.Purpose == PurposeContract && !form.Config.priced() {
+		return Form{}, invalidForm("销售合同的明细要有数量和含税单价")
 	}
 	approvalCode, err := cleanApprovalCode(form.ApprovalCode)
 	if err != nil {

@@ -9,7 +9,7 @@ import (
 
 // Checks compares the approvals of each flow with the Kingdee documents.
 func Checks() []reconcile.Check {
-	titles := map[string]string{PurposeExpense: "飞书报销 ↔ 金蝶费用报销单", PurposePayment: "飞书付款 ↔ 金蝶付款申请单"}
+	titles := map[string]string{PurposeExpense: "飞书报销 ↔ 金蝶费用报销单", PurposePayment: "飞书付款 ↔ 金蝶付款申请单", PurposeContract: "飞书销售合同 ↔ 金蝶销售订单"}
 	checks := make([]reconcile.Check, len(documentFlows))
 	for i, f := range documentFlows {
 		checks[i] = reconcile.Check{Name: f.name, Title: titles[f.purpose], Active: reconcile.FlowEnabled(f.name), Run: f.compare}

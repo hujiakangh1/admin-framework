@@ -69,7 +69,11 @@ func cents(raw json.RawMessage) (int64, bool) {
 	if !ok {
 		return 0, false
 	}
-	value.Mul(value, big.NewRat(100, 1))
+	return roundCents(value)
+}
+
+func roundCents(value *big.Rat) (int64, bool) {
+	value = new(big.Rat).Mul(value, big.NewRat(100, 1))
 	twice := new(big.Int).Lsh(new(big.Int).Abs(value.Num()), 1)
 	rounded := twice.Add(twice, value.Denom())
 	rounded.Quo(rounded, new(big.Int).Lsh(value.Denom(), 1))
@@ -77,6 +81,20 @@ func cents(raw json.RawMessage) (int64, bool) {
 		return 0, false
 	}
 	return int64(value.Sign()) * rounded.Int64(), true
+}
+
+// rate reads a tax rate in percent, with or without the sign. It refuses rates
+// between 0 and 1: 0.13 most likely means 13 percent.
+func rate(text string) (string, bool) {
+	text = strings.TrimSpace(strings.TrimSuffix(strings.TrimSuffix(strings.TrimSpace(text), "%"), "％"))
+	if !numberPattern.MatchString(text) {
+		return "", false
+	}
+	value, ok := new(big.Rat).SetString(text)
+	if !ok || value.Cmp(big.NewRat(100, 1)) >= 0 || value.Sign() < 0 || value.Sign() > 0 && value.Cmp(big.NewRat(1, 1)) < 0 {
+		return "", false
+	}
+	return plainNumber(value)
 }
 
 func formatCents(value int64) string {

@@ -33,6 +33,7 @@ type documentFlow struct {
 var documentFlows = []documentFlow{
 	{PurposeExpense, "feishu_expense", "飞书报销 → 费用报销单", time.Now},
 	{PurposePayment, "feishu_payment", "飞书付款 → 付款申请单", time.Now},
+	{PurposeContract, "feishu_contract", "飞书销售合同 → 销售订单", time.Now},
 }
 
 func (f documentFlow) flow() hub.Flow {

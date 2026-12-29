@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -21,7 +22,7 @@ type Directory interface {
 	DepartmentName(ctx context.Context, departmentID string) (string, error)
 }
 
-// namedForms are the Kingdee forms that a name can be looked up in.
+// namedForms are the Kingdee forms that a name or a code can be looked up in.
 var namedForms = map[string]struct {
 	title  string
 	fields hr.FormFields
@@ -29,7 +30,15 @@ var namedForms = map[string]struct {
 	KindExpenseItem: {"费用项目", namedFields("BD_Expense", "FEXPID")},
 	KindSupplier:    {"供应商", namedFields("BD_Supplier", "FSupplierId")},
 	KindDepartment:  {"部门", hr.DefaultFields().Department},
+	KindCustomer:    {"客户", namedFields("BD_Customer", "FCUSTID")},
+	KindMaterial:    {"物料", namedFields("BD_MATERIAL", "FMATERIALID")},
 }
+
+// creditCodeField holds the unified social credit code of a customer. Like the
+// presets, it has not been checked against a real account.
+const creditCodeField = "FSOCIALCRECODE"
+
+var creditCodePattern = regexp.MustCompile(`^[0-9A-HJ-NPQRTUWXY]{18}$`)
 
 func namedFields(form, key string) hr.FormFields {
 	return hr.FormFields{Form: form, KeyField: key, NumberField: "FNumber", NameField: "FName", StatusField: "FForbidStatus", DocumentStatusField: "FDocumentStatus"}
@@ -121,6 +130,9 @@ func (b *baseData) Named(ctx context.Context, kind, name string) (string, *Probl
 		if err != nil || code != "" {
 			return lookup{code: code}, err
 		}
+		if kind == KindCustomer || kind == KindMaterial {
+			return b.byCode(ctx, kind, name)
+		}
 		return b.byName(ctx, kind, name, "")
 	})
 	return answer.code, answer.problem, err
@@ -186,6 +198,38 @@ func (b *baseData) byName(ctx context.Context, kind, name, note string) (lookup,
 		return lookup{problem: &Problem{CodeMappingMissing, fmt.Sprintf("金蝶里没有叫“%s”的%s（须已审核、未禁用）。%s", name, form.title, hint)}}, nil
 	}
 	return lookup{problem: &Problem{CodeTargetRepeated, fmt.Sprintf("金蝶里有多个%s叫“%s”（%s）。%s", form.title, name, strings.Join(codes, "、"), hint)}}, nil
+}
+
+// byCode finds a customer by its credit code, or a customer or material by its
+// Kingdee code. Names are not used: a wrong customer or product is worse than
+// one that a person has to add.
+func (b *baseData) byCode(ctx context.Context, kind, value string) (lookup, error) {
+	form := namedForms[kind]
+	fields, by, credit := form.fields, "编码", strings.ToUpper(value)
+	byCredit := kind == KindCustomer && creditCodePattern.MatchString(credit)
+	if byCredit {
+		fields.NameField, by, value = creditCodeField, "统一社会信用代码", credit
+	} else {
+		fields.NameField = fields.NumberField
+	}
+	items, err := hr.Load(ctx, b.kingdee, fields, fields.NameField+" = "+kingdee.Quote(value))
+	if err != nil {
+		return lookup{}, err
+	}
+	var codes []string
+	for _, item := range items {
+		same := item.Name == value || byCredit && strings.EqualFold(strings.TrimSpace(item.Name), value)
+		if same && item.Audited && !item.Disabled && item.Number != "" {
+			codes = append(codes, item.Number)
+		}
+	}
+	switch codes = distinct(codes); len(codes) {
+	case 1:
+		return lookup{code: codes[0]}, nil
+	case 0:
+		return lookup{problem: &Problem{CodeMappingMissing, fmt.Sprintf("金蝶里没有%s是“%s”的%s（须已审核、未禁用）。平台不按名称查找。请在金蝶建好后重试，或%s", by, value, form.title, addMappingHint(kind, value))}}, nil
+	}
+	return lookup{problem: &Problem{CodeTargetRepeated, fmt.Sprintf("金蝶里有多个%s的%s是“%s”（%s）。请%s", form.title, by, value, strings.Join(codes, "、"), addMappingHint(kind, value))}}, nil
 }
 
 func distinct(codes []string) []string {

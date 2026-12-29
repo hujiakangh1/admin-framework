@@ -66,12 +66,17 @@ const sources: Record<FieldKind, FieldSource[]> = {
   text: ['widget', 'approval', 'fixed'],
   date: ['widget', 'approval'],
   amount: ['widget'],
+  quantity: ['widget'],
+  price: ['widget'],
+  rate: ['widget', 'fixed'],
   bool: ['fixed'],
   code: ['fixed'],
   employee: ['approval', 'widget'],
   department: ['applicant_department', 'widget'],
   expense_item: ['widget'],
-  supplier: ['widget']
+  supplier: ['widget'],
+  customer: ['widget'],
+  material: ['widget']
 }
 
 const sourceLabels: Record<FieldSource, string> = {
@@ -103,6 +108,10 @@ export const changeSource = (
   return { ...field, source, value }
 }
 
+// Each detail row would get the whole number of the main form.
+const perRow = (kind: FieldKind) =>
+  ['amount', 'quantity', 'price'].includes(kind)
+
 const columnsOf = (detailWidget: string, widgets: Widget[]) =>
   widgets.find(({ id }) => id === detailWidget)?.children ?? []
 
@@ -115,8 +124,7 @@ const usable = (
 ): WidgetOption[] => {
   const fits = ({ type }: Widget) => (types[kind] ?? []).includes(type)
   const columns = entry ? columnsOf(detailWidget, widgets).filter(fits) : []
-  // Each detail row would get the whole amount of the main form.
-  const repeats = kind === 'amount' && entry && detailWidget
+  const repeats = perRow(kind) && entry && detailWidget
   const main = repeats ? [] : widgets.filter(fits)
   return [
     ...columns.map(({ id, name }) => ({ id, name, column: true })),
@@ -228,13 +236,26 @@ export const removedWidgets = (
   return [...new Set(gone)]
 }
 
-export const missingFields = (config: ApprovalConfig): string[] =>
-  config.fields
+// Kingdee calculates the amounts of an order from its prices, so that the total
+// has to be checked. The server has the same rules.
+export const isPriced = ({ fields }: ApprovalConfig) =>
+  fields.some(({ kind, entry }) => entry && kind === 'price')
+
+export const missingFields = (config: ApprovalConfig): string[] => {
+  const titles = config.fields
     .filter(
-      ({ required, source, value }) =>
-        required && source !== 'applicant_department' && !value.trim()
+      ({ kind, required, source, value }) =>
+        (required || kind === 'quantity' || kind === 'price') &&
+        source !== 'applicant_department' &&
+        !value.trim()
     )
     .map(({ title }) => title)
+  if (isPriced(config)) {
+    if (!config.detailWidget) titles.push('飞书明细表')
+    if (!config.totalWidget) titles.push('主表总金额')
+  }
+  return titles
+}
 
 export const formStatus = ({ enabled, startAt }: ApprovalForm): StatusTag => {
   if (enabled) return { label: '已启用', type: 'success' }
@@ -248,7 +269,7 @@ export const changeDetail = (
 ): ApprovalConfig => {
   // Main form fields stay, except for amounts: see usable.
   const stays = ({ kind, value }: ConfigField) =>
-    !(kind === 'amount' && detailWidget) &&
+    !(perRow(kind) && detailWidget) &&
     widgets.some((widget) => widget.id === value)
   return {
     ...config,
@@ -309,20 +330,25 @@ const kindLabels: Record<FieldKind, string> = {
   text: '文本',
   date: '日期',
   amount: '金额',
+  quantity: '数量',
+  price: '含税单价',
+  rate: '税率',
   bool: '是否',
   code: '固定编码',
   employee: '员工',
   department: '部门',
   expense_item: '费用项目',
-  supplier: '供应商'
+  supplier: '供应商',
+  customer: '客户',
+  material: '物料'
 }
 
 export const kindLabel = (kind: FieldKind) => kindLabels[kind]
 
-export const kindOptions = Object.entries(kindLabels).map(([value, label]) => ({
-  value: value as FieldKind,
-  label
-}))
+// A form has one quantity and one price at most, and they come with the preset.
+export const kindOptions = Object.entries(kindLabels)
+  .map(([value, label]) => ({ value: value as FieldKind, label }))
+  .filter(({ value }) => value !== 'quantity' && value !== 'price')
 
 // Fields of the preset stay in the form; only added ones can be removed.
 export const isCustom = (field: ConfigField, document: ApprovalDocument) =>

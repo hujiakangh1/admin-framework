@@ -14,6 +14,8 @@ import {
   editForm,
   isCustom,
   isPreset,
+  isPriced,
+  kindOptions,
   missingFields,
   newForm,
   removedWidgets,
@@ -133,6 +135,9 @@ describe('sources', () => {
     expect(values('employee')).toEqual(['', 'approval', 'widget'])
     expect(values('department')).toEqual(['', 'applicant_department', 'widget'])
     expect(values('supplier')).toEqual(['', 'widget'])
+    expect(values('customer')).toEqual(['', 'widget'])
+    expect(values('price')).toEqual(['', 'widget'])
+    expect(values('rate')).toEqual(['', 'widget', 'fixed'])
   })
 
   it('names the approval value of each kind', () => {
@@ -302,6 +307,37 @@ describe('checks', () => {
       field({ title: '五' })
     ]
     expect(missingFields(config({ fields }))).toEqual(['一', '二'])
+  })
+
+  it('wants a total for a form with prices', () => {
+    const price = field({ title: '单价', kind: 'price', entry: true })
+    const complete = config({ fields: [price] })
+    expect(isPriced(complete)).toBe(true)
+    expect(isPriced(config())).toBe(false)
+    expect(missingFields(complete)).toEqual([])
+    const empty = { ...price, required: false, value: '' }
+    expect(
+      missingFields(
+        config({ detailWidget: '', totalWidget: '', fields: [empty] })
+      )
+    ).toEqual(['单价', '飞书明细表', '主表总金额'])
+  })
+
+  it('takes quantities and prices from the detail only', () => {
+    const price = field({ kind: 'price', entry: true, value: '' })
+    const priceTypes = { ...types, price: ['amount', 'formula'] }
+    expect(names(widgetOptions(price, config(), widgets, priceTypes))).toEqual([
+      '金额'
+    ])
+    const old = config({
+      detailWidget: '',
+      fields: [{ ...price, value: 'w2' }]
+    })
+    expect(changeDetail(old, 'w4', widgets).fields[0].value).toBe('')
+    const added = kindOptions.map(({ value }) => value)
+    expect(added).toContain('rate')
+    expect(added).not.toContain('price')
+    expect(added).not.toContain('quantity')
   })
 })
 

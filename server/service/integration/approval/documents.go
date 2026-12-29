@@ -7,8 +7,9 @@ import integrationModel "github.com/flipped-aurora/gin-vue-admin/server/model/in
 
 // Purposes of an approval form. Each one creates another Kingdee document.
 const (
-	PurposeExpense = "expense"
-	PurposePayment = "payment"
+	PurposeExpense  = "expense"
+	PurposePayment  = "payment"
+	PurposeContract = "contract"
 )
 
 // Kinds of Kingdee fields. The kinds of base data that have mappings share the
@@ -17,12 +18,17 @@ const (
 	KindText        = "text"
 	KindDate        = "date"
 	KindAmount      = "amount"
+	KindQuantity    = "quantity"
+	KindPrice       = "price" // of one unit, with tax
+	KindRate        = "rate"  // in percent
 	KindBool        = "bool"
 	KindCode        = "code" // base data with a fixed code
 	KindEmployee    = "employee"
 	KindDepartment  = integrationModel.MappingTypeDepartment
 	KindExpenseItem = integrationModel.MappingTypeExpenseItem
 	KindSupplier    = integrationModel.MappingTypeSupplier
+	KindCustomer    = integrationModel.MappingTypeCustomer
+	KindMaterial    = integrationModel.MappingTypeMaterial
 )
 
 // Sources of a value.
@@ -46,10 +52,15 @@ var WidgetTypes = map[string][]string{
 	KindText:        {"input", "textarea", "radio", "radioV2", "checkbox", "checkboxV2", "date", "number", "amount", "formula", "address"},
 	KindDate:        {"date"},
 	KindAmount:      {"amount", "number", "formula"},
+	KindQuantity:    {"number", "formula"},
+	KindPrice:       {"amount", "number", "formula"},
+	KindRate:        {"number", "formula", "radio", "radioV2"},
 	KindEmployee:    {"contact"},
 	KindDepartment:  {"department"},
 	KindExpenseItem: {"input", "radio", "radioV2", "checkbox", "checkboxV2"},
 	KindSupplier:    {"input", "radio", "radioV2", "checkbox", "checkboxV2"},
+	KindCustomer:    {"input", "radio", "radioV2", "checkbox", "checkboxV2"},
+	KindMaterial:    {"input", "radio", "radioV2", "checkbox", "checkboxV2"},
 }
 
 // kindRules says which sources a kind has besides SourceNone. A kind of base
@@ -62,12 +73,17 @@ var kindRules = map[string]struct {
 	KindText:        {sources: []string{SourceWidget, SourceApproval, SourceFixed}, info: InfoSerial},
 	KindDate:        {sources: []string{SourceWidget, SourceApproval}, info: InfoEndDate},
 	KindAmount:      {sources: []string{SourceWidget}},
+	KindQuantity:    {sources: []string{SourceWidget}},
+	KindPrice:       {sources: []string{SourceWidget}},
+	KindRate:        {sources: []string{SourceWidget, SourceFixed}},
 	KindBool:        {sources: []string{SourceFixed}},
 	KindCode:        {baseData: true, sources: []string{SourceFixed}},
 	KindEmployee:    {baseData: true, sources: []string{SourceApproval, SourceWidget}, info: InfoApplicant},
 	KindDepartment:  {baseData: true, sources: []string{SourceDepartment, SourceWidget}},
 	KindExpenseItem: {baseData: true, sources: []string{SourceWidget}},
 	KindSupplier:    {baseData: true, sources: []string{SourceWidget}},
+	KindCustomer:    {baseData: true, sources: []string{SourceWidget}},
+	KindMaterial:    {baseData: true, sources: []string{SourceWidget}},
 }
 
 // Document is what a new form of one purpose starts with.
@@ -124,6 +140,28 @@ func Documents() []Document {
 				optionalText("对方账户名称", "FEACHCCOUNTNAME"),
 				optionalText("对方开户行", "FEACHBANKNAME"),
 				optionalText("备注", "FDescription"),
+			},
+		},
+		{
+			Purpose: PurposeContract, Title: "销售合同 → 销售订单", Form: "SAL_SaleOrder", EntryKey: "FSaleOrderEntry",
+			Fields: []Field{
+				header("单据类型", "FBillTypeID.FNUMBER", KindCode, SourceFixed, "XSDD01_SYS"),
+				header("订单日期", "FDate", KindDate, SourceApproval, InfoEndDate),
+				header("销售组织", "FSaleOrgId.FNumber", KindCode, SourceFixed, ""),
+				header("客户", "FCustId.FNumber", KindCustomer, SourceWidget, ""),
+				{Title: "销售员", Key: "FSalerId.FNumber", Kind: KindEmployee},
+				{Title: "销售部门", Key: "FSaleDeptId.FNumber", Kind: KindDepartment},
+				header("结算币别", "FSaleOrderFinance.FSettleCurrId.FNumber", KindCode, SourceFixed, "PRE001"),
+				header("价格含税", "FSaleOrderFinance.FIsIncludedTax", KindBool, SourceFixed, "true"),
+				{Title: "收款条件", Key: "FSaleOrderFinance.FRecConditionId.FNumber", Kind: KindCode},
+				{Title: "备注", Key: "FNote", Kind: KindText},
+				entry("物料", "FMaterialId.FNumber", KindMaterial, SourceWidget),
+				entry("数量", "FQty", KindQuantity, SourceWidget),
+				entry("含税单价", "FTaxPrice", KindPrice, SourceWidget),
+				entry("税率%", "FEntryTaxRate", KindRate, SourceWidget),
+				entry("要货日期", "FDeliveryDate", KindDate, SourceWidget),
+				entry("结算组织", "FSettleOrgIds.FNumber", KindCode, SourceFixed),
+				optionalText("备注", "FEntryNote"),
 			},
 		},
 	}
