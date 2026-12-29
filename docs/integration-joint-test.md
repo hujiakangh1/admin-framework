@@ -3,7 +3,7 @@
 本文把 `docs/integration-connections.md` 中的“联调复核清单”整理成可逐步执行的测试。首次上线前，在**金蝶测试账套**和领星测试店铺上按顺序执行一遍，并在文末的记录表里逐项填写结果。
 
 - **执行人：** 实施人员，需要金蝶 BOS 管理员和领星管理员配合。
-- **发给 IT 的简版：** 第 8、9 步按分工整理在 `docs/integration-it-checklist.md`，第 10 步按分工整理在 `docs/integration-feishu-checklist.md`。
+- **发给 IT 的简版：** 第 8、9 步、10.10–10.11 和第 11 步按分工整理在 `docs/integration-it-checklist.md`，10.1–10.9 按分工整理在 `docs/integration-feishu-checklist.md`。
 - **第 10 步与领星、北森无关**，只要先完成 1.1 的金蝶连接，可以单独执行。
 - **原则：**
   - 只用测试账套；全程保持“自动同步”四项关闭，直到第 7 步。
