@@ -6820,6 +6820,278 @@
                 }
             }
         },
+        "/integration/reconcile/item/action": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "action 为 ignore（必须填写原因，最多 200 字）或 restore，每次 1 到 100 条。忽略的差异不再提醒，直到它消失后又重新出现。返回处理的数量。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "IntegrationReconcile"
+                ],
+                "summary": "忽略或恢复对账差异",
+                "parameters": [
+                    {
+                        "description": "操作、差异ID、原因",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.ReconcileActionReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "处理的数量",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "integer"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/reconcile/itemList": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "只返回业务键、单号和内码。差异消失后，下一次对账会把它从列表中去掉。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "IntegrationReconcile"
+                ],
+                "summary": "获取对账差异列表",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "beginning of the key",
+                        "name": "bizKey",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "name": "check",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "关键字",
+                        "name": "keyword",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "name": "kind",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页大小",
+                        "name": "pageSize",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "open or ignored",
+                        "name": "status",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "对账差异列表",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/response.PageResult"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/reconcile/overview": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "返回开关、每天开始的时间（北京时间）、是否正在对账，以及每个对账项目的上次结果和差异数量。active 为 false 表示对应的流程或自动同步没有开启，不对账。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "IntegrationReconcile"
+                ],
+                "summary": "获取每日对账的设置和结果",
+                "responses": {
+                    "200": {
+                        "description": "对账设置和结果",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/reconcile.Overview"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/reconcile/run": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "1 分钟内开始，没有开启每日对账时也可以用。只读取金蝶、飞书和领星，不修改任何数据。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "IntegrationReconcile"
+                ],
+                "summary": "立即对账",
+                "responses": {
+                    "200": {
+                        "description": "已安排",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/integration/reconcile/setting": {
+            "put": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "IntegrationReconcile"
+                ],
+                "summary": "修改每日对账的开关和时间",
+                "parameters": [
+                    {
+                        "description": "是否开启、每天开始的时间（如 06:30，北京时间）",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/request.ReconcileSettingReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "保存成功",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/jwt/jsonInBlacklist": {
             "post": {
                 "security": [
@@ -13995,6 +14267,82 @@
                 }
             }
         },
+        "reconcile.CheckView": {
+            "type": "object",
+            "properties": {
+                "active": {
+                    "description": "what it compares is switched on",
+                    "type": "boolean"
+                },
+                "checkedAt": {
+                    "type": "string"
+                },
+                "compared": {
+                    "type": "integer"
+                },
+                "ignored": {
+                    "type": "integer"
+                },
+                "message": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "okAt": {
+                    "type": "string"
+                },
+                "open": {
+                    "type": "integer"
+                },
+                "status": {
+                    "description": "empty before the first run",
+                    "type": "string"
+                },
+                "title": {
+                    "type": "string"
+                }
+            }
+        },
+        "reconcile.Overview": {
+            "type": "object",
+            "properties": {
+                "ID": {
+                    "type": "integer"
+                },
+                "checks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/reconcile.CheckView"
+                    }
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "enabled": {
+                    "type": "boolean"
+                },
+                "lastRunAt": {
+                    "type": "string"
+                },
+                "nextRunAt": {
+                    "type": "string"
+                },
+                "requestedAt": {
+                    "type": "string"
+                },
+                "runAt": {
+                    "type": "string"
+                },
+                "running": {
+                    "description": "Running is true from the request until the run is over.",
+                    "type": "boolean"
+                },
+                "updatedAt": {
+                    "type": "string"
+                }
+            }
+        },
         "request.AddMenuAuthorityInfo": {
             "type": "object",
             "properties": {
@@ -14657,6 +15005,42 @@
             "type": "object",
             "properties": {
                 "publishedAt": {
+                    "type": "string"
+                }
+            }
+        },
+        "request.ReconcileActionReq": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "description": "ignore or restore",
+                    "type": "string"
+                },
+                "ids": {
+                    "description": "1 to 100 differences",
+                    "type": "array",
+                    "items": {
+                        "type": "integer"
+                    }
+                },
+                "reason": {
+                    "description": "required to ignore",
+                    "type": "string"
+                }
+            }
+        },
+        "request.ReconcileSettingReq": {
+            "type": "object",
+            "required": [
+                "enabled",
+                "runAt"
+            ],
+            "properties": {
+                "enabled": {
+                    "type": "boolean"
+                },
+                "runAt": {
+                    "description": "06:30, Beijing time",
                     "type": "string"
                 }
             }
