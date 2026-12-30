@@ -1,7 +1,10 @@
 package standardcost
 
 import (
+	"archive/zip"
 	"bytes"
+	"encoding/xml"
+	"io"
 	"testing"
 	"time"
 
@@ -171,6 +174,74 @@ func TestColumnsMayMoveAndTextsKeepZeros(t *testing.T) {
 	p := s.view(t).Products[0]
 	require.Equal(t, "0012", p.Code)
 	require.Equal(t, 1234.5, p.Actual)
+}
+
+// Finance uses the file of the last month again and types the new month, which
+// Excel turns into a date.
+func TestMonthMayBeADate(t *testing.T) {
+	s := setup(t)
+	upload := func(value any) error {
+		file, err := excelize.OpenReader(bytes.NewReader(workbookOf(t, s, products(), materials())))
+		require.NoError(t, err)
+		defer file.Close()
+		require.NoError(t, file.SetCellValue(sheetNotes, "B1", value))
+		var buffer bytes.Buffer
+		require.NoError(t, file.Write(&buffer))
+		return s.Import(month, "a.xlsx", &buffer, 1)
+	}
+	require.NoError(t, upload(time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)))
+	require.ErrorContains(t, upload(time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)), "月份是“2026-10”")
+	require.ErrorContains(t, upload("十一月"), "月份是“十一月”")
+	require.ErrorContains(t, upload(202611), "月份是“202611”")
+}
+
+func TestTemplateKeepsCodesAsText(t *testing.T) {
+	data, _, err := setup(t).Template(month)
+	require.NoError(t, err)
+	file, err := excelize.OpenReader(bytes.NewReader(data))
+	require.NoError(t, err)
+	defer file.Close()
+	for _, cell := range [][2]string{{sheetNotes, "B1"}, {sheetProducts, "A500"}, {sheetMaterials, "A500"}, {sheetMaterials, "B500"}} {
+		id, err := file.GetCellStyle(cell[0], cell[1])
+		require.NoError(t, err)
+		style, err := file.GetStyle(id)
+		require.NoError(t, err)
+		require.Equal(t, textFormat, style.NumFmt, cell)
+	}
+}
+
+// Excel refuses such a file, but Go reads it.
+func TestFilesHaveNoRepeatedAttributes(t *testing.T) {
+	s := setup(t)
+	template, _, err := s.Template(month)
+	require.NoError(t, err)
+	require.NoError(t, s.load(t, products(), materials()))
+	export, _, err := s.Export(month)
+	require.NoError(t, err)
+	for _, data := range [][]byte{template, export} {
+		archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
+		require.NoError(t, err)
+		for _, part := range archive.File {
+			content, err := part.Open()
+			require.NoError(t, err)
+			decoder := xml.NewDecoder(content)
+			for {
+				token, err := decoder.RawToken()
+				if err == io.EOF {
+					break
+				}
+				require.NoError(t, err)
+				if start, ok := token.(xml.StartElement); ok {
+					seen := map[xml.Name]bool{}
+					for _, attr := range start.Attr {
+						require.False(t, seen[attr.Name], "%s: %v", part.Name, attr.Name)
+						seen[attr.Name] = true
+					}
+				}
+			}
+			_ = content.Close()
+		}
+	}
 }
 
 func TestReasonsAndClosing(t *testing.T) {

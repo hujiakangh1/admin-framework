@@ -367,6 +367,7 @@
           单位：元。差异率超过 {{ view.percent }}% 并且金额超过
           {{ formatMoney(view.minAmount) }}
           元的要写原因。设计变更造成的用量变化也算在“材料用量”里，写原因时请注明。
+          半成品的差异会在用它的产品里再算一次，所以合计不能直接和总账核对。
         </p>
 
         <div class="integration-toolbar">
