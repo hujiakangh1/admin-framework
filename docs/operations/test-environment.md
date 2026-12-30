@@ -145,7 +145,7 @@ New-WebBinding -Name gva-test -Protocol https -Port 443 -HostHeader $domain -Ssl
 
 全部通过后删除解压出来的文件夹，再按联调清单往下做：
 
-- 研发工时：《integration-joint-test.md》第 11 步，可以最先做
+- 研发工时：《integration-rd-checklist.md》，可以最先做
 - 飞书报销、付款：《integration-feishu-checklist.md》
 - 北森：《integration-it-checklist.md》第四节
 

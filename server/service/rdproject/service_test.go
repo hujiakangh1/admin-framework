@@ -3,11 +3,13 @@ package rdproject
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"testing"
 	"time"
 
 	model "github.com/flipped-aurora/gin-vue-admin/server/model/rdproject"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
 	"github.com/glebarez/sqlite"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/stretchr/testify/require"
@@ -352,6 +354,14 @@ func (f fakeFeishu) LoginOpenID(context.Context, string, string) (string, error)
 }
 func (f fakeFeishu) EmployeeNumber(context.Context, string) (string, error) { return f.number, nil }
 
+func TestLoginProblemNamesTheCode(t *testing.T) {
+	refusal := func(code int) error { return &transport.Error{Code: code, Err: errors.New("secret details")} }
+	require.Equal(t, "飞书登录没有完成，请把错误码 20002 告诉 IT", LoginProblem(refusal(20002)))
+	require.Contains(t, LoginProblem(refusal(41050)), "通讯录权限范围不包含你")
+	require.Contains(t, LoginProblem(errors.New("dial tcp 10.0.0.1")), "暂时连不上飞书")
+	require.NotContains(t, LoginProblem(errors.New("dial tcp 10.0.0.1")), "10.0.0.1")
+}
+
 func TestLogin(t *testing.T) {
 	f := setup(t)
 	const back = "https://admin.example.com/timesheet"
@@ -366,7 +376,7 @@ func TestLogin(t *testing.T) {
 	}
 	_, err := login("E1").URL(back, "short")
 	refused(t, err, "登录参数")
-	for number, text := range map[string]string{"": "没有你的工号", "E9": "不在研发人员名单"} {
+	for number, text := range map[string]string{"": "没有读到你的工号", "E9": "不在研发人员名单"} {
 		_, err := login(number).SignIn(context.Background(), "c", back)
 		refused(t, err, text)
 	}
