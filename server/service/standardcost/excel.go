@@ -26,6 +26,8 @@ const (
 	maxProblems  = 20
 	maxNumber    = 1e10
 
+	textFormat = 49 // the number format "@" of Excel
+
 	sheetNotes     = "说明"
 	sheetProducts  = "产品"
 	sheetMaterials = "材料"
@@ -127,17 +129,29 @@ type parsed struct {
 	materials []model.Material
 }
 
+// monthText also reads a month that Excel has turned into a date. Dates are
+// days since 1900; only those from 2009 to 2064 count.
+func monthText(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if days, err := strconv.ParseFloat(raw, 64); err == nil && days > 40000 && days < 60000 {
+		if date, err := excelize.ExcelDateToTime(days, false); err == nil {
+			return date.Format(monthLayout)
+		}
+	}
+	return raw
+}
+
 func parse(data []byte, month string) ([]parsed, error) {
 	file, err := excelize.OpenReader(bytes.NewReader(data), excelize.Options{UnzipSizeLimit: maxUnzipped, UnzipXMLSizeLimit: maxUnzipped})
 	if err != nil {
 		return nil, invalid("文件打不开，请上传 .xlsx 文件，并且不要设置打开密码")
 	}
 	defer file.Close()
-	inFile, err := file.GetCellValue(sheetNotes, "B1")
+	inFile, err := file.GetCellValue(sheetNotes, "B1", excelize.Options{RawCellValue: true})
 	if err != nil {
 		return nil, invalid("文件里没有“%s”表，请使用下载的模板", sheetNotes)
 	}
-	if inFile = strings.TrimSpace(inFile); inFile != month {
+	if inFile = monthText(inFile); inFile != month {
 		return nil, invalid("文件“%s”表 B1 的月份是“%s”，与选择的 %s 不同", sheetNotes, inFile, month)
 	}
 
@@ -362,12 +376,43 @@ func workbook(tables []table) ([]byte, error) {
 	return buffer.Bytes(), err
 }
 
-func titles(columns []string) []any {
-	row := make([]any, len(columns))
-	for i, title := range columns {
-		row[i] = title
+// emptyWorkbook sets the month and the codes to text, or Excel would change
+// them when they are typed in. The stream of workbook cannot style columns, and
+// a file that it wrote is not valid any more after opening and saving it here.
+func emptyWorkbook(notes [][]any) ([]byte, error) {
+	file := excelize.NewFile()
+	defer file.Close()
+	text, err := file.NewStyle(&excelize.Style{NumFmt: textFormat})
+	if err != nil {
+		return nil, err
 	}
-	return row
+	steps := []func() error{
+		func() error { return file.SetSheetName("Sheet1", sheetNotes) },
+		func() error { return file.SetColWidth(sheetNotes, "A", "B", 16) },
+		func() error { return file.SetCellStyle(sheetNotes, "B1", "B1", text) },
+	}
+	for i := range notes {
+		steps = append(steps, func() error { return file.SetSheetRow(sheetNotes, fmt.Sprintf("A%d", i+1), &notes[i]) })
+	}
+	for _, one := range []struct {
+		sheet, codes string
+		columns      []string
+	}{{sheetProducts, "A", productColumns}, {sheetMaterials, "A:B", materialColumns}} {
+		steps = append(steps,
+			func() error { _, err := file.NewSheet(one.sheet); return err },
+			func() error { return file.SetColWidth(one.sheet, "A", "I", 16) },
+			func() error { return file.SetColStyle(one.sheet, one.codes, text) },
+			func() error { return file.SetSheetRow(one.sheet, "A1", &one.columns) },
+		)
+	}
+	for _, step := range steps {
+		if err := step(); err != nil {
+			return nil, err
+		}
+	}
+	var buffer bytes.Buffer
+	err = file.Write(&buffer)
+	return buffer.Bytes(), err
 }
 
 // Template is the empty file for a month.
@@ -386,11 +431,11 @@ func (s *Service) Template(month string) ([]byte, string, error) {
 		"半成品：作为上层产品的一行材料，标准单价填它的标准成本。",
 		"委外加工费：也作为一行材料，用量填加工数量，单价填加工单价。",
 		"标准里没有、实际用了的物料：单位标准用量填 0，标准单价照填。标准里有、实际没用的：实际用量和实际金额填 0。",
-		"编码要设成文本格式，否则开头的 0 会丢失。没有的数字填 0，不要空着。",
+		"编码列已设成文本格式。粘贴时请选“只粘贴值”，否则开头的 0 会丢失。没有的数字填 0，不要空着。",
 	} {
 		notes = append(notes, []any{line})
 	}
-	data, err := workbook([]table{{sheetNotes, notes}, {sheetProducts, [][]any{titles(productColumns)}}, {sheetMaterials, [][]any{titles(materialColumns)}}})
+	data, err := emptyWorkbook(notes)
 	return data, "标准成本对比模板-" + month + ".xlsx", err
 }
 
