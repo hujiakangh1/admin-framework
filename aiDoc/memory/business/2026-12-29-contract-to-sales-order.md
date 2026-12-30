@@ -10,6 +10,8 @@
 
 状态：已开发，默认关闭，只用模拟的飞书和金蝶测过。联调 10.10–10.11 通过后才能启用。
 
+2026-12-30：用模拟的飞书和金蝶在 MySQL 8.4 上完整走过一遍，没有改程序。联调步骤见 `docs/integration-contract-checklist.md`。字段标识填错时，金蝶可能不报错而存出金额为 0 的订单，平台不核对保存后的金额，要靠第一张订单逐项核对。
+
 不在本次范围：合同变更、验收、预付款登记、状态回写。销帮帮停用后线索和商机由哪个系统承接，仍待定。
 
 设计：`docs/superpowers/specs/2026-12-29-contract-to-sales-order-design.md`；实现：`aiDoc/modules/feishu-approval.md`。

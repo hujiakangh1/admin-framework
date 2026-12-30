@@ -36,4 +36,4 @@
 
 ## 要在真实账套核对
 
-销售订单的字段标识；客户信用代码字段 `FSOCIALCRECODE`；业务员编码是否等于飞书工号；要货日期等必填项；金蝶算出的价税合计。步骤见 `docs/integration-joint-test.md` 10.10–10.11。
+销售订单的字段标识；客户信用代码字段 `FSOCIALCRECODE`；业务员编码是否等于飞书工号；要货日期等必填项；金蝶算出的价税合计。步骤见 `docs/integration-contract-checklist.md`。
