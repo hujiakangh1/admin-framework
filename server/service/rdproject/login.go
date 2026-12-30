@@ -5,12 +5,14 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"errors"
+	"fmt"
 	"net/url"
 	"strings"
 	"time"
 
 	model "github.com/flipped-aurora/gin-vue-admin/server/model/rdproject"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/feishu"
+	"github.com/flipped-aurora/gin-vue-admin/server/service/integration/connectors/transport"
 	"github.com/golang-jwt/jwt/v5"
 	"gorm.io/gorm"
 )
@@ -19,6 +21,8 @@ const (
 	loginPath     = "/timesheet"
 	loginAudience = "rd-timesheet"
 	loginLife     = 12 * time.Hour
+
+	outOfContactRange = 41050 // of the Feishu contact API
 )
 
 // ErrSignedOut asks the person to sign in again.
@@ -89,7 +93,7 @@ func (l *Login) SignIn(ctx context.Context, code, redirectURI string) (string, e
 		return "", err
 	}
 	if employeeNo = strings.TrimSpace(employeeNo); employeeNo == "" {
-		return "", invalid("飞书里没有你的工号，请联系人事")
+		return "", invalid("没有读到你的工号。请人事确认飞书里已填写，IT 确认应用有“查看成员工号”权限")
 	}
 	if _, err := l.person(employeeNo); err != nil {
 		if errors.Is(err, ErrSignedOut) {
@@ -102,6 +106,19 @@ func (l *Login) SignIn(ctx context.Context, code, redirectURI string) (string, e
 		Subject: employeeNo, Audience: jwt.ClaimStrings{loginAudience},
 		IssuedAt: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(now.Add(loginLife)),
 	}).SignedString(l.key)
+}
+
+// LoginProblem is what the login page shows for an error that is not Invalid.
+// People have no access to the log, so it names the code of Feishu.
+func LoginProblem(err error) string {
+	switch code := transport.CodeOf(err); code {
+	case 0:
+		return "暂时连不上飞书，请稍后重试。一直这样时请联系 IT"
+	case outOfContactRange:
+		return fmt.Sprintf("飞书应用的通讯录权限范围不包含你，请联系 IT（错误码 %d）", code)
+	default:
+		return fmt.Sprintf("飞书登录没有完成，请把错误码 %d 告诉 IT", code)
+	}
 }
 
 // Person checks a token and that the person may still fill in timesheets.

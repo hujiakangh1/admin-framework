@@ -1,6 +1,7 @@
 package rdproject
 
 import (
+	"errors"
 	"net/http"
 
 	"github.com/flipped-aurora/gin-vue-admin/server/global"
@@ -9,6 +10,7 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/service/integration"
 	"github.com/flipped-aurora/gin-vue-admin/server/service/rdproject"
 	"github.com/gin-gonic/gin"
+	"go.uber.org/zap"
 )
 
 const (
@@ -28,6 +30,9 @@ func login(withFeishu bool) (*rdproject.Login, error) {
 	var client rdproject.Feishu
 	if withFeishu {
 		connection, _, err := integration.NewFeishuClient(global.GVA_DB, 0)
+		if errors.Is(err, integration.ErrRuntimeNotConfigured) {
+			return nil, rdproject.Invalid("后台还没有启用默认的飞书连接，请联系 IT")
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -97,6 +102,11 @@ func (a *MyApi) SignIn(c *gin.Context) {
 		return
 	}
 	token, err := l.SignIn(c.Request.Context(), in.Code, in.RedirectURI)
+	var refused rdproject.Invalid
+	if err != nil && !errors.As(err, &refused) {
+		global.GVA_LOG.Error("飞书登录失败", zap.Error(err))
+		err = rdproject.Invalid(rdproject.LoginProblem(err))
+	}
 	reply(c, token, err)
 }
 

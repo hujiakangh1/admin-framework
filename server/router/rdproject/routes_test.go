@@ -47,6 +47,21 @@ func TestAdminRoutesMatchTheManifest(t *testing.T) {
 	require.Equal(t, []string{"GET /rd/my/loginUrl", "GET /rd/my/reviewList", "GET /rd/my/week", "POST /rd/my/login", "POST /rd/my/review", "PUT /rd/my/week"}, public)
 }
 
+func TestSignInWithoutFeishuConnectionSaysSo(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&integrationModel.KingdeeLingxingConfig{}))
+	oldDB, oldLog := global.GVA_DB, global.GVA_LOG
+	global.GVA_DB, global.GVA_LOG = db, zap.NewNop()
+	t.Cleanup(func() { global.GVA_DB, global.GVA_LOG = oldDB, oldLog })
+	engine := gin.New()
+	new(RouterGroup).InitRDProjectRouter(engine.Group("admin"), engine.Group(""))
+	reply := httptest.NewRecorder()
+	engine.ServeHTTP(reply, httptest.NewRequest(http.MethodGet, "/rd/my/loginUrl", nil))
+	require.Contains(t, reply.Body.String(), "还没有启用默认的飞书连接")
+}
+
 func TestTimesheetPageNeedsItsOwnSignIn(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
