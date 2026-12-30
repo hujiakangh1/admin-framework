@@ -173,7 +173,7 @@ go run ./cmd/integration-provision --provision --authority=888 --apply
 - 提示 `feishu rejected the app` 时，检查 App ID、App Secret、应用是否已启用，以及是否开启了 IP 白名单。括号里的 `code` 可以在飞书的[通用错误码](https://open.feishu.cn/document/ukTMukTMukTM/ugjM14COyUjL4ITN)中查到。
 - **默认不会生成金蝶单据。** 要启用审批表单，并开启对应的流程，见下面的“自动生成单据”。
 
-**研发工时页面（可选）：** 研发人员从飞书工作台打开 `/timesheet`，用同一个飞书应用登录，不需要后台账号。
+**研发工时页面（可选）：** 研发人员从飞书工作台打开 `/timesheet`，用同一个飞书应用登录，不需要后台账号。联调步骤和错误码见 `docs/integration-rd-checklist.md`。
 
 1. 在应用的“添加应用能力”里启用“网页应用”，桌面端和移动端主页都填 `https://<后台域名>/timesheet`。
 2. 在“安全设置 → 重定向 URL”里加上同一个地址，要完全一致，结尾不加 `/`。

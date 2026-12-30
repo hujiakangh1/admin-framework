@@ -22,4 +22,5 @@
 
 - 失败时 `code` 为 7，`msg` 可以直接显示。工时页登录失效返回 HTTP 401。
 - 确认和退回要带上审核人看到的合计 `hours`，不一致时拒绝，防止确认已改动的内容。
+- 工时页登录失败时由 `LoginProblem` 给出提示和飞书错误码；改提示要同时改 `docs/integration-rd-checklist.md` 第五节。
 - 导出成功返回 xlsx，失败返回 JSON。
