@@ -139,6 +139,8 @@ func describeList(l shortage.List) string {
 	}
 	var b strings.Builder
 	switch {
+	case l.Days > 0:
+		fmt.Fprintf(&b, "未来 %d 天（%s 至 %s，含之前已逾期的需求），", l.Days, l.From, l.To)
 	case l.From != 0 && l.To != 0:
 		fmt.Fprintf(&b, "需求日期 %s 至 %s，", l.From, l.To)
 	case l.From != 0:

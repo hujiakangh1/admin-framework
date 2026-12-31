@@ -6,6 +6,7 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/model/example"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/integration"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/rdproject"
+	"github.com/flipped-aurora/gin-vue-admin/server/model/shortage"
 	"github.com/flipped-aurora/gin-vue-admin/server/model/standardcost"
 )
 
@@ -68,5 +69,6 @@ func bizModels() []interface{} {
 		standardcost.Product{},
 		standardcost.Material{},
 		standardcost.Note{},
+		shortage.Ask{},
 	}
 }

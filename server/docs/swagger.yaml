@@ -1,4 +1,133 @@
 definitions:
+  agent.Call:
+    properties:
+      arguments:
+        description: as the model wrote them
+        type: object
+      by:
+        description: model, or code for the fallback
+        type: string
+      documents:
+        items:
+          type: string
+        type: array
+      error:
+        type: string
+      millis:
+        type: integer
+      rows:
+        type: integer
+      title:
+        type: string
+      tool:
+        type: string
+    type: object
+  agent.Status:
+    enum:
+    - answered
+    - fallback
+    - canceled
+    type: string
+    x-enum-comments:
+      Answered: by the model, and checked
+      Canceled: the user left
+      Fallback: worded by code
+    x-enum-varnames:
+    - Answered
+    - Fallback
+    - Canceled
+  analysis.Asks:
+    properties:
+      list:
+        items:
+          $ref: '#/definitions/shortage.Ask'
+        type: array
+      total:
+        type: integer
+    type: object
+  analysis.ListView:
+    properties:
+      baseDate:
+        type: integer
+      byOrder:
+        items:
+          $ref: '#/definitions/shortage.OrderCount'
+        type: array
+      byReason:
+        items:
+          $ref: '#/definitions/shortage.ReasonCount'
+        type: array
+      dataDate:
+        type: integer
+      days:
+        description: as asked
+        type: integer
+      from:
+        type: integer
+      lines:
+        items:
+          $ref: '#/definitions/shortage.Line'
+        type: array
+      loadedAt:
+        type: string
+      model:
+        $ref: '#/definitions/analysis.ModelInfo'
+      note:
+        description: why there is no line
+        type: string
+      overdue:
+        type: integer
+      source:
+        type: string
+      summary:
+        $ref: '#/definitions/shortage.Summary'
+      to:
+        type: integer
+      total:
+        type: integer
+      truncated:
+        description: more lines than this page holds
+        type: boolean
+    type: object
+  analysis.ModelInfo:
+    properties:
+      available:
+        type: boolean
+      name:
+        type: string
+      problem:
+        type: string
+    type: object
+  analysis.Origin:
+    properties:
+      dataDate:
+        type: integer
+      loadedAt:
+        type: string
+      source:
+        type: string
+    type: object
+  analysis.Reply:
+    properties:
+      calls:
+        items:
+          $ref: '#/definitions/agent.Call'
+        type: array
+      conversation:
+        type: string
+      id:
+        type: integer
+      lines:
+        items:
+          $ref: '#/definitions/shortage.Line'
+        type: array
+      note:
+        type: string
+      status:
+        $ref: '#/definitions/agent.Status'
+      text:
+        type: string
+    type: object
   approval.Config:
     properties:
       detailAmount:
@@ -716,6 +845,10 @@ definitions:
         items:
           $ref: '#/definitions/config.Redis'
         type: array
+      shortage:
+        allOf:
+        - $ref: '#/definitions/config.Shortage'
+        description: 缺料分析
       sqlite:
         $ref: '#/definitions/config.Sqlite'
       system:
@@ -726,6 +859,33 @@ definitions:
         $ref: '#/definitions/config.Upload'
       zap:
         $ref: '#/definitions/config.Zap'
+    type: object
+  config.Shortage:
+    properties:
+      base-date:
+        description: 模拟数据的基准日，例如 2027-01-04；留空为当天
+        type: string
+      kingdee-config-id:
+        description: 金蝶连接 ID，必须明确填写
+        type: integer
+      kingdee-fields:
+        description: 金蝶单据和字段文件的路径
+        type: string
+      llm-allow-real-data:
+        description: 是否允许把金蝶数据发给大模型
+        type: boolean
+      llm-base-url:
+        description: 大模型地址（OpenAI 兼容协议），留空不启用
+        type: string
+      llm-model:
+        description: 大模型名称，留空不启用
+        type: string
+      max-tool-calls:
+        description: 每次提问最多调用工具的次数，0 表示默认的 8
+        type: integer
+      source:
+        description: 数据来源：mock（默认）或 kingdee
+        type: string
     type: object
   config.SpecializedDB:
     properties:
@@ -3519,6 +3679,460 @@ definitions:
         items:
           $ref: '#/definitions/response.VisitorLink'
         type: array
+    type: object
+  shortage.Allocation:
+    properties:
+      date:
+        type: integer
+      kind:
+        $ref: '#/definitions/shortage.SupplyKind'
+      line:
+        type: integer
+      lot:
+        type: string
+      number:
+        type: string
+      qty:
+        type: integer
+      warehouse:
+        type: string
+    type: object
+  shortage.Ask:
+    properties:
+      answer:
+        type: string
+      calls:
+        items:
+          $ref: '#/definitions/shortage.AskCall'
+        type: array
+      conversation:
+        type: string
+      createdAt:
+        type: string
+      id:
+        type: integer
+      millis:
+        type: integer
+      model:
+        type: string
+      note:
+        type: string
+      question:
+        type: string
+      source:
+        type: string
+      status:
+        type: string
+    type: object
+  shortage.AskCall:
+    properties:
+      arguments:
+        description: as the model wrote them
+        type: object
+      by:
+        description: model, or code for the fallback
+        type: string
+      documents:
+        items:
+          type: string
+        type: array
+      error:
+        type: string
+      millis:
+        type: integer
+      rows:
+        type: integer
+      title:
+        type: string
+      tool:
+        type: string
+    type: object
+  shortage.Change:
+    properties:
+      action:
+        $ref: '#/definitions/shortage.ChangeAction'
+      approved:
+        type: boolean
+      effective:
+        type: integer
+      inForce:
+        description: approved and effective on the base date
+        type: boolean
+      material:
+        type: string
+      materialName:
+        type: string
+      number:
+        type: string
+      product:
+        type: string
+      productName:
+        type: string
+    type: object
+  shortage.ChangeAction:
+    enum:
+    - added
+    - removed
+    - modified
+    type: string
+    x-enum-varnames:
+    - Added
+    - Removed
+    - Modified
+  shortage.Changes:
+    properties:
+      changes:
+        items:
+          $ref: '#/definitions/shortage.Change'
+        type: array
+      note:
+        type: string
+      truncated:
+        type: boolean
+    type: object
+  shortage.Demand:
+    properties:
+      allocated:
+        type: integer
+      demand:
+        type: integer
+      needDate:
+        type: integer
+      order:
+        type: string
+      short:
+        type: integer
+    type: object
+  shortage.Evidence:
+    properties:
+      date:
+        description: effective, expected, needed or received
+        type: integer
+      days:
+        description: a purchase's delay or a receipt's duration
+        type: integer
+      kind:
+        $ref: '#/definitions/shortage.EvidenceKind'
+      leadDays:
+        description: the lead time that a receipt is compared with
+        type: integer
+      line:
+        type: integer
+      lot:
+        type: string
+      number:
+        type: string
+      qty:
+        description: that counts for this shortage
+        type: integer
+      warehouse:
+        type: string
+    type: object
+  shortage.EvidenceKind:
+    enum:
+    - change
+    - inspection
+    - freeze
+    - purchase
+    - plan
+    - order
+    - receipt
+    type: string
+    x-enum-varnames:
+    - ByChange
+    - ByInspection
+    - ByFreeze
+    - ByPurchase
+    - ByPlan
+    - ByOrder
+    - ByReceipt
+  shortage.History:
+    properties:
+      conclusion:
+        type: string
+      material:
+        $ref: '#/definitions/shortage.Material'
+      receipts:
+        description: latest first
+        items:
+          $ref: '#/definitions/shortage.PastReceipt'
+        type: array
+      tooSlow:
+        type: boolean
+    type: object
+  shortage.Line:
+    properties:
+      allocated:
+        type: integer
+      allocations:
+        items:
+          $ref: '#/definitions/shortage.Allocation'
+        type: array
+      demand:
+        description: required and not issued
+        type: integer
+      issued:
+        type: integer
+      line:
+        type: integer
+      list:
+        description: number of the material list
+        type: string
+      material:
+        type: string
+      materialName:
+        type: string
+      needDate:
+        type: integer
+      order:
+        type: string
+      overdue:
+        type: boolean
+      product:
+        type: string
+      productName:
+        type: string
+      reasons:
+        description: the main reason first, none without a shortage
+        items:
+          $ref: '#/definitions/shortage.Reason'
+        type: array
+      required:
+        type: integer
+      short:
+        type: integer
+      unit:
+        type: string
+    type: object
+  shortage.Material:
+    properties:
+      code:
+        type: string
+      kind:
+        $ref: '#/definitions/shortage.MaterialKind'
+      leadDays:
+        type: integer
+      name:
+        type: string
+      spec:
+        type: string
+      unit:
+        type: string
+    type: object
+  shortage.MaterialKind:
+    enum:
+    - purchased
+    - made
+    type: string
+    x-enum-varnames:
+    - Purchased
+    - Made
+  shortage.OrderCount:
+    properties:
+      lines:
+        type: integer
+      needDate:
+        description: the first
+        type: integer
+      order:
+        type: string
+    type: object
+  shortage.PastReceipt:
+    properties:
+      days:
+        description: from order to receipt
+        type: integer
+      material:
+        type: string
+      number:
+        type: string
+      ordered:
+        type: integer
+      over:
+        description: days beyond the lead time, negative when early
+        type: integer
+      purchase:
+        type: string
+      qty:
+        type: integer
+      received:
+        type: integer
+    type: object
+  shortage.PlannedOrder:
+    properties:
+      converted:
+        type: integer
+      kind:
+        $ref: '#/definitions/shortage.MaterialKind'
+      material:
+        type: string
+      number:
+        type: string
+      qty:
+        type: integer
+      suggested:
+        type: integer
+    type: object
+  shortage.Purchase:
+    properties:
+      expected:
+        type: integer
+      line:
+        type: integer
+      material:
+        type: string
+      number:
+        type: string
+      open:
+        type: integer
+      ordered:
+        type: integer
+      qty:
+        type: integer
+      status:
+        $ref: '#/definitions/shortage.PurchaseStatus'
+      supplier:
+        type: string
+    type: object
+  shortage.PurchaseStatus:
+    enum:
+    - open
+    - closed
+    type: string
+    x-enum-varnames:
+    - Open
+    - PurchaseClosed
+  shortage.Reason:
+    properties:
+      advice:
+        type: string
+      code:
+        $ref: '#/definitions/shortage.ReasonCode'
+      covers:
+        type: integer
+      evidence:
+        items:
+          $ref: '#/definitions/shortage.Evidence'
+        type: array
+      name:
+        type: string
+      primary:
+        type: boolean
+    type: object
+  shortage.ReasonCode:
+    enum:
+    - engineering_change
+    - stock_unavailable
+    - purchase_late
+    - not_purchased
+    - stock_taken
+    - lead_time
+    - unknown
+    type: string
+    x-enum-varnames:
+    - EngineeringChanged
+    - StockUnavailable
+    - PurchaseLate
+    - NotPurchased
+    - StockTaken
+    - LeadTimeWrong
+    - Unknown
+  shortage.ReasonCount:
+    properties:
+      code:
+        $ref: '#/definitions/shortage.ReasonCode'
+      lines:
+        description: with this main reason
+        type: integer
+      name:
+        type: string
+    type: object
+  shortage.Stock:
+    properties:
+      lot:
+        type: string
+      material:
+        type: string
+      qty:
+        type: integer
+      source:
+        type: string
+      status:
+        $ref: '#/definitions/shortage.StockStatus'
+      warehouse:
+        type: string
+    type: object
+  shortage.StockStatus:
+    enum:
+    - usable
+    - inspecting
+    - frozen
+    type: string
+    x-enum-varnames:
+    - Usable
+    - Inspecting
+    - Frozen
+  shortage.Summary:
+    properties:
+      earliest:
+        description: the first day with a shortage
+        type: integer
+      materials:
+        type: integer
+      orders:
+        type: integer
+    type: object
+  shortage.Supply:
+    properties:
+      demands:
+        items:
+          $ref: '#/definitions/shortage.Demand'
+        type: array
+      frozen:
+        type: integer
+      inspecting:
+        type: integer
+      material:
+        $ref: '#/definitions/shortage.Material'
+      notConverted:
+        description: planned purchases without an order
+        type: integer
+      onOrder:
+        description: open purchases that have not arrived
+        type: integer
+      plans:
+        items:
+          $ref: '#/definitions/shortage.PlannedOrder'
+        type: array
+      purchases:
+        items:
+          $ref: '#/definitions/shortage.Purchase'
+        type: array
+      stocks:
+        items:
+          $ref: '#/definitions/shortage.Stock'
+        type: array
+      truncated:
+        type: boolean
+      usable:
+        type: integer
+    type: object
+  shortage.SupplyKind:
+    enum:
+    - stock
+    - purchase
+    type: string
+    x-enum-varnames:
+    - FromStock
+    - FromPurchase
+  shortage.askReq:
+    properties:
+      conversation:
+        description: 对话编号，留空开始新对话
+        type: string
+      question:
+        description: 问题，最多 500 字
+        type: string
     type: object
   standardcost.Item:
     properties:
@@ -9910,6 +10524,279 @@ paths:
       summary: 获取待确认的工时
       tags:
       - RDProject
+  /shortage/ask:
+    post:
+      consumes:
+      - application/json
+      description: 返回事件流：每次工具调用一个 call 事件，最后一个 answer 事件；开始后出错时为 error 事件。开始前出错时返回普通的
+        JSON。
+      parameters:
+      - description: 问题
+        in: body
+        name: data
+        required: true
+        schema:
+          $ref: '#/definitions/shortage.askReq'
+      produces:
+      - text/event-stream
+      responses:
+        "200":
+          description: answer 事件的内容
+          schema:
+            $ref: '#/definitions/analysis.Reply'
+      security:
+      - ApiKeyAuth: []
+      summary: 提问缺料情况和原因
+      tags:
+      - Shortage
+  /shortage/asks:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 对话编号
+        in: query
+        name: conversation
+        type: string
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页条数，默认 20，最多 100
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 提问记录，最新的在前
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/analysis.Asks'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取自己的提问记录
+      tags:
+      - Shortage
+  /shortage/changes:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 变更单号，三个条件至少填一个
+        in: query
+        name: number
+        type: string
+      - description: 产品编码或名称
+        in: query
+        name: product
+        type: string
+      - description: 物料编码或名称
+        in: query
+        name: material
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 工程变更
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/shortage.Changes'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取工程变更
+      tags:
+      - Shortage
+  /shortage/detail:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 生产订单号
+        in: query
+        name: order
+        required: true
+        type: string
+      - description: 用料清单号
+        in: query
+        name: list
+        required: true
+        type: string
+      - description: 用料清单行号
+        in: query
+        name: line
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 分配过程、原因和依据
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/shortage.Line'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取一条缺料的分配过程和依据
+      tags:
+      - Shortage
+  /shortage/list:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 未来多少天，含当天和已逾期的需求；不能和起止日期同时填
+        in: query
+        name: days
+        type: integer
+      - description: 需求日期从，如 2027-01-04
+        in: query
+        name: from
+        type: string
+      - description: 需求日期到
+        in: query
+        name: to
+        type: string
+      - description: 生产订单号
+        in: query
+        name: order
+        type: string
+      - description: 物料或产品的编码或名称
+        in: query
+        name: material
+        type: string
+      - description: 原因编码，如 purchase_late；不影响汇总数字
+        in: query
+        name: reason
+        type: string
+      - description: 页码
+        in: query
+        name: page
+        type: integer
+      - description: 每页条数，默认 50，最多 100
+        in: query
+        name: pageSize
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 汇总数字和缺料清单
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/analysis.ListView'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取缺料清单
+      tags:
+      - Shortage
+  /shortage/material:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 物料编码或名称
+        in: query
+        name: material
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 提前期和最近的到货记录
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/shortage.History'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取物料参数和到货记录
+      tags:
+      - Shortage
+  /shortage/refresh:
+    post:
+      consumes:
+      - application/json
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 数据来源、基准日和读取时间
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/analysis.Origin'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 重新读取缺料分析的数据
+      tags:
+      - Shortage
+  /shortage/supply:
+    get:
+      consumes:
+      - application/json
+      parameters:
+      - description: 物料编码或名称
+        in: query
+        name: material
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: 物料的供应情况
+          schema:
+            allOf:
+            - $ref: '#/definitions/response.Response'
+            - properties:
+                data:
+                  $ref: '#/definitions/shortage.Supply'
+                msg:
+                  type: string
+              type: object
+      security:
+      - ApiKeyAuth: []
+      summary: 获取物料的库存、采购和计划订单
+      tags:
+      - Shortage
   /sysDictionary/createSysDictionary:
     post:
       consumes:

@@ -45,17 +45,8 @@ type Input struct {
 	MaxCalls     int
 }
 
-// Call is one use of a tool, as the page shows it.
-type Call struct {
-	Tool      string          `json:"tool"`
-	Title     string          `json:"title"`
-	By        string          `json:"by"` // model, or code for the fallback
-	Arguments json.RawMessage `json:"arguments"`
-	Millis    int64           `json:"millis"`
-	Rows      int             `json:"rows"`
-	Documents []string        `json:"documents"`
-	Error     string          `json:"error"`
-}
+// Call is one use of a tool.
+type Call = model.AskCall
 
 // Answer always carries the calculated lines, whoever worded the text.
 type Answer struct {

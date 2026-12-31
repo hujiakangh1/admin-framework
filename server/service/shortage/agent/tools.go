@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/url"
+	"strconv"
 
 	"github.com/flipped-aurora/gin-vue-admin/server/service/shortage"
 )
@@ -70,6 +72,46 @@ type shortagesArguments struct {
 	To       string `json:"to,omitempty"`
 	Order    string `json:"order,omitempty"`
 	Material string `json:"material,omitempty"`
+}
+
+// paths are the interfaces that answer the same queries over HTTP.
+var paths = map[string]string{ShortagesTool: "/shortage/list", SupplyTool: "/shortage/supply", ChangesTool: "/shortage/changes", HistoryTool: "/shortage/material"}
+
+// Request turns the use of a tool into a request to the main server, with the
+// same check of the arguments as Use.
+func Request(name string, arguments json.RawMessage) (path string, query url.Values, err error) {
+	query = url.Values{}
+	set := func(key, value string) {
+		if value != "" {
+			query.Set(key, value)
+		}
+	}
+	switch name {
+	case ShortagesTool:
+		var a shortagesArguments
+		err = decode(arguments, &a)
+		if a.Days != 0 {
+			set("days", strconv.Itoa(a.Days))
+		}
+		set("from", a.From)
+		set("to", a.To)
+		set("order", a.Order)
+		set("material", a.Material)
+		set("pageSize", strconv.Itoa(MaxRows))
+	case ChangesTool:
+		var q shortage.ChangeQuery
+		err = decode(arguments, &q)
+		set("number", q.Number)
+		set("product", q.Product)
+		set("material", q.Material)
+	case SupplyTool, HistoryTool:
+		var q shortage.MaterialQuery
+		err = decode(arguments, &q)
+		set("material", q.Material)
+	default:
+		err = fmt.Errorf("没有这个工具：%.50s", name)
+	}
+	return paths[name], query, err
 }
 
 // Use runs one tool. Its errors are meant for the model and the page.

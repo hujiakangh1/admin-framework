@@ -199,6 +199,8 @@ func TestWithoutAModel(t *testing.T) {
 	require.Contains(t, answer.Note, "没有配置大模型")
 	require.Contains(t, answer.Text, "共 21 条缺料")
 	require.Len(t, answer.Lines, 21)
+	// The earliest day is before the period, so the text says why.
+	require.Contains(t, answer.Text, "未来 14 天（2027-01-04 至 2027-01-17，含之前已逾期的需求），共 21 条缺料")
 }
 
 func TestTheWholeQuestionHasATimeLimit(t *testing.T) {
