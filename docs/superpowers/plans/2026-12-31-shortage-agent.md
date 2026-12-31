@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - 模型不计算：合计、按订单和按原因的条数都由工具给出。
-- 限制：最多 8 次工具调用；单次模型请求 60 秒，单个工具 10 秒，整次 120 秒；问题最长 500 字；每个用户同时一个提问；工具每次最多返回 30 行。
+- 限制：最多 8 次工具调用；单次模型请求 60 秒，整次 120 秒；问题最长 500 字；每个用户同时一个提问；工具每次最多返回 30 行。
 - 密钥只读环境变量 `SHORTAGE_LLM_API_KEY`，不进入 `GVA_CONFIG`、响应、错误和日志。
 - 提问、回答、单号不写日志；`/shortage/ask` 不挂操作记录中间件。
 - 金蝶数据源下，`llm-allow-real-data` 不为 `true` 时不调用大模型。
@@ -33,7 +33,7 @@
 
 **Produces:** `NewView(s *Snapshot, source string, loadedAt time.Time) *View`；`List(ListQuery) (List, error)`、`Detail(DetailQuery) (Detail, error)`、`Supply(MaterialQuery) (Supply, error)`、`Changes(ChangeQuery) (Changes, error)`、`History(MaterialQuery) (History, error)`；`Invalid` 错误可直接显示
 
-- [ ] 测试：两周 21 条、9 张订单；条数上限和截断；汇总不受原因筛选影响；查不到时说明原因（单号不存在、订单已结束、已领完、供应足够）；物料可用编码或名称，重名时列出候选；参数错误
+- [x] 测试：两周 21 条、9 张订单；条数上限和截断；汇总不受原因筛选影响；查不到时说明原因（单号不存在、订单已结束、已领完、供应足够）；物料可用编码或名称，重名时列出候选；参数错误
 
 ## Task 2：大模型客户端
 
@@ -41,7 +41,7 @@
 
 **Produces:** `type Model interface { Chat(ctx context.Context, messages []Message, tools []Definition, mustAnswer bool) (Message, error) }`；`NewClient(baseURL, model, key string, client *http.Client) (*Client, error)`
 
-- [ ] 测试：请求格式；工具调用和 `reasoning_content` 原样带回；429 和 5xx 重试一次，401 不重试；超时；截断的回答算失败；错误不含密钥和返回原文；不跟随跳转；非本机地址必须 https
+- [x] 测试：请求格式；工具调用和 `reasoning_content` 原样带回；429 和 5xx 重试一次，401 不重试；超时；截断的回答算失败；错误不含密钥和返回原文；不跟随跳转；非本机地址必须 https
 
 ## Task 3：工具、循环、核对、兜底
 
@@ -49,11 +49,11 @@
 
 **Produces:** `Definitions []Definition`；`Call(view *shortage.View, name string, args json.RawMessage) (any, error)`；`Run(ctx, Input, emit func(Event)) Answer`
 
-- [ ] 测试：正常、参数错误后改正、未知工具、次数用完、模型超时、编造单号、编造数字、重答通过、重答仍不通过、没有配置模型；25 个场景的兜底回答与标准答案一致
+- [x] 测试：正常、参数错误后改正、未知工具、次数用完、模型超时、编造单号、编造数字、重答通过、重答仍不通过、没有配置模型；25 个场景的兜底回答与标准答案一致
 
 ## Task 4：取数、记录、接口、权限、MCP
 
 **Files:** Create `server/service/shortage/analysis/`、`server/service/shortage/provision.go`、`server/model/shortage/ask.go`、`server/api/v1/shortage/`、`server/router/shortage/`、`server/mcp/shortage.go` 及测试；Modify 各登记文件、`server/docs/`
 
-- [ ] 测试：缓存、过期、换日、刷新失败；接口与权限清单一致；SSE 事件；只能看自己的记录；同时提问被拒；取消；日志和操作记录中没有问题和单号；MCP 工具与页面工具一致，经 HTTP 带 token
-- [ ] 生成 Swagger；运行全部后端测试；用 SQLite 实际启动，经接口和 MCP 各走一遍；提交
+- [x] 测试：缓存、过期、换日、刷新失败；接口与权限清单一致；SSE 事件；只能看自己的记录；同时提问被拒；取消；日志和操作记录中没有问题和单号；MCP 工具与页面工具一致，经 HTTP 带 token
+- [x] 生成 Swagger；运行全部后端测试；用 SQLite 实际启动，经接口和 MCP 各走一遍；提交
