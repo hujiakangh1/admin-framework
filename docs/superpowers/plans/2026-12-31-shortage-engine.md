@@ -32,9 +32,9 @@
 
 **Produces:** `Calculate(s *shortage.Snapshot) *shortage.Result`；`Result{BaseDate, Lines}`，`Lines` 是还有未领用需求的全部行；`Line{Order, List, Line, Product, Material, NeedDate, Overdue, Required, Issued, Demand, Allocated, Short, Allocations, Reasons}`
 
-- [ ] 测试：库存先于采购；当天到货算、晚一天不算、过期未到不算；日期优先，同日按单号；超领按 0；已完工、结案、作废不算；待检和冻结不分配
-- [ ] 测试：300 份随机数据中，每份供应分出的数量不超过原数量，缺料 = 需求 − 分配，缺料时没有剩余的可用供应；打乱输入结果相同
-- [ ] 实现、运行测试、提交
+- [x] 测试：库存先于采购；当天到货算、晚一天不算、过期未到不算；日期优先，同日按单号；超领按 0；已完工、结案、作废不算；待检和冻结不分配
+- [x] 测试：300 份随机数据中，每份供应分出的数量不超过原数量，缺料 = 需求 − 分配，缺料时没有剩余的可用供应；打乱输入结果相同
+- [x] 实现、运行测试、提交
 
 ## Task 2：原因
 
@@ -42,9 +42,9 @@
 
 **Produces:** `Reason{Code, Primary, Covers, Evidence, Advice}`；`Line.Reasons` 主要原因在最前；编码 `engineering_change`、`stock_unavailable`、`purchase_late`、`not_purchased`、`stock_taken`、`lead_time`、`unknown`
 
-- [ ] 测试：7 种原因各自成立和差一点不成立；补缺数量按需求先后认领；主要原因的三条规则；Review Focus 前三项
-- [ ] 测试：25 个场景的数量、原因、单据号与标准答案一致，8 个干扰场景不缺料，没有多出的缺料
-- [ ] 实现、运行测试、提交
+- [x] 测试：7 种原因各自成立和差一点不成立；补缺数量按需求先后认领；主要原因的三条规则；Review Focus 前三项
+- [x] 测试：25 个场景的数量、原因、单据号与标准答案一致，8 个干扰场景不缺料，没有多出的缺料
+- [x] 实现、运行测试、提交
 
 ## Task 3：建议、筛选和汇总
 
@@ -52,6 +52,6 @@
 
 **Produces:** `(Reason).Advice`；`Filter{From, To, Overdue, Order, Material, Reason}`；`NextDays(base Date, days int) Filter`；`Select(r *Result, f Filter) []Line`；`Summarize(lines []Line) Summary{Orders, Materials, Earliest}`
 
-- [ ] 测试：每种原因的建议含单据号和数量；Review Focus 后两项
-- [ ] 测试：两周含当天共 14 天，默认带上已逾期；筛选不改变数量；汇总不重复计数
-- [ ] 实现、运行全部后端测试、提交
+- [x] 测试：每种原因的建议含单据号和数量；Review Focus 后两项
+- [x] 测试：两周含当天共 14 天，默认带上已逾期；筛选不改变数量；汇总不重复计数
+- [x] 实现、运行全部后端测试、提交
