@@ -1,0 +1,88 @@
+package shortage
+
+type (
+	SupplyKind   string
+	ReasonCode   string
+	EvidenceKind string
+)
+
+const (
+	FromStock    SupplyKind = "stock"
+	FromPurchase SupplyKind = "purchase"
+
+	EngineeringChanged ReasonCode = "engineering_change"
+	StockUnavailable   ReasonCode = "stock_unavailable"
+	PurchaseLate       ReasonCode = "purchase_late"
+	NotPurchased       ReasonCode = "not_purchased"
+	StockTaken         ReasonCode = "stock_taken"
+	LeadTimeWrong      ReasonCode = "lead_time"
+	Unknown            ReasonCode = "unknown"
+
+	ByChange     EvidenceKind = "change"
+	ByInspection EvidenceKind = "inspection"
+	ByFreeze     EvidenceKind = "freeze"
+	ByPurchase   EvidenceKind = "purchase"
+	ByPlan       EvidenceKind = "plan"
+	ByOrder      EvidenceKind = "order"
+	ByReceipt    EvidenceKind = "receipt"
+)
+
+// Result holds every line with unissued demand, first needed first.
+type Result struct {
+	BaseDate Date   `json:"baseDate"`
+	Lines    []Line `json:"lines"`
+}
+
+// Line is the calculation for one line of a production order's material list.
+type Line struct {
+	Order       string       `json:"order"`
+	List        string       `json:"list"` // number of the material list
+	Line        int          `json:"line"`
+	Product     string       `json:"product"`
+	Material    string       `json:"material"`
+	NeedDate    Date         `json:"needDate"`
+	Overdue     bool         `json:"overdue"`
+	Required    Qty          `json:"required"`
+	Issued      Qty          `json:"issued"`
+	Demand      Qty          `json:"demand"` // required and not issued
+	Allocated   Qty          `json:"allocated"`
+	Short       Qty          `json:"short"`
+	Allocations []Allocation `json:"allocations"`
+	Reasons     []Reason     `json:"reasons"` // the main reason first, none without a shortage
+}
+
+// Allocation is supply given to a line. Stock has a place, purchases have a
+// number and a date.
+type Allocation struct {
+	Kind      SupplyKind `json:"kind"`
+	Warehouse string     `json:"warehouse"`
+	Lot       string     `json:"lot"`
+	Number    string     `json:"number"`
+	Line      int        `json:"line"`
+	Date      Date       `json:"date"`
+	Qty       Qty        `json:"qty"`
+}
+
+// Reason is one cause of a shortage. Covers is how much of the shortage would
+// be gone without it.
+type Reason struct {
+	Code     ReasonCode `json:"code"`
+	Primary  bool       `json:"primary"`
+	Covers   Qty        `json:"covers"`
+	Evidence []Evidence `json:"evidence"`
+	Advice   string     `json:"advice"`
+}
+
+// Evidence is a document behind a reason. Number is empty for stock whose
+// document the ERP does not name; Warehouse and Lot tell where it is.
+type Evidence struct {
+	Kind      EvidenceKind `json:"kind"`
+	Number    string       `json:"number"`
+	Line      int          `json:"line"`
+	Warehouse string       `json:"warehouse"`
+	Lot       string       `json:"lot"`
+	Qty       Qty          `json:"qty"`      // that counts for this shortage
+	Date      Date         `json:"date"`     // effective, expected, needed or received
+	Days      int          `json:"days"`     // a purchase's delay or a receipt's duration
+	LeadDays  int          `json:"leadDays"` // the lead time that a receipt is compared with
+}
