@@ -12,6 +12,7 @@ type Filter struct {
 	Overdue  bool       // also those needed before the base date, whatever From is
 	Order    string
 	Material string
+	Product  string
 	Reason   model.ReasonCode // main or secondary
 }
 
@@ -27,7 +28,7 @@ func Select(result *model.Result, f Filter) []model.Line {
 	for _, line := range result.Lines {
 		inTime := (f.From == 0 || line.NeedDate >= f.From) && (f.To == 0 || line.NeedDate <= f.To) || f.Overdue && line.Overdue
 		if line.Short == 0 || !inTime ||
-			f.Order != "" && line.Order != f.Order || f.Material != "" && line.Material != f.Material {
+			f.Order != "" && line.Order != f.Order || f.Material != "" && line.Material != f.Material || f.Product != "" && line.Product != f.Product {
 			continue
 		}
 		if f.Reason != "" && !slices.ContainsFunc(line.Reasons, func(r model.Reason) bool { return r.Code == f.Reason }) {

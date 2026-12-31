@@ -27,6 +27,12 @@ const (
 	ByReceipt    EvidenceKind = "receipt"
 )
 
+// ReasonNames are the names shown to people.
+var ReasonNames = map[ReasonCode]string{
+	EngineeringChanged: "工程变更", StockUnavailable: "库存不可用", PurchaseLate: "采购到货晚",
+	NotPurchased: "未下采购", StockTaken: "库存被占用", LeadTimeWrong: "提前期不准", Unknown: "无法判断",
+}
+
 // Result holds every line with unissued demand, first needed first.
 type Result struct {
 	BaseDate Date   `json:"baseDate"`
@@ -50,7 +56,7 @@ type Line struct {
 	Demand       Qty          `json:"demand"` // required and not issued
 	Allocated    Qty          `json:"allocated"`
 	Short        Qty          `json:"short"`
-	Allocations  []Allocation `json:"allocations"`
+	Allocations  []Allocation `json:"allocations,omitempty"`
 	Reasons      []Reason     `json:"reasons"` // the main reason first, none without a shortage
 }
 
@@ -58,11 +64,11 @@ type Line struct {
 // number and a date.
 type Allocation struct {
 	Kind      SupplyKind `json:"kind"`
-	Warehouse string     `json:"warehouse"`
-	Lot       string     `json:"lot"`
-	Number    string     `json:"number"`
-	Line      int        `json:"line"`
-	Date      Date       `json:"date"`
+	Warehouse string     `json:"warehouse,omitempty"`
+	Lot       string     `json:"lot,omitempty"`
+	Number    string     `json:"number,omitempty"`
+	Line      int        `json:"line,omitempty"`
+	Date      Date       `json:"date,omitempty"`
 	Qty       Qty        `json:"qty"`
 }
 
@@ -70,6 +76,7 @@ type Allocation struct {
 // be gone without it.
 type Reason struct {
 	Code     ReasonCode `json:"code"`
+	Name     string     `json:"name"`
 	Primary  bool       `json:"primary"`
 	Covers   Qty        `json:"covers"`
 	Evidence []Evidence `json:"evidence"`
@@ -80,12 +87,12 @@ type Reason struct {
 // document the ERP does not name; Warehouse and Lot tell where it is.
 type Evidence struct {
 	Kind      EvidenceKind `json:"kind"`
-	Number    string       `json:"number"`
-	Line      int          `json:"line"`
-	Warehouse string       `json:"warehouse"`
-	Lot       string       `json:"lot"`
-	Qty       Qty          `json:"qty"`      // that counts for this shortage
-	Date      Date         `json:"date"`     // effective, expected, needed or received
-	Days      int          `json:"days"`     // a purchase's delay or a receipt's duration
-	LeadDays  int          `json:"leadDays"` // the lead time that a receipt is compared with
+	Number    string       `json:"number,omitempty"`
+	Line      int          `json:"line,omitempty"`
+	Warehouse string       `json:"warehouse,omitempty"`
+	Lot       string       `json:"lot,omitempty"`
+	Qty       Qty          `json:"qty,omitempty"`      // that counts for this shortage
+	Date      Date         `json:"date,omitempty"`     // effective, expected, needed or received
+	Days      int          `json:"days,omitempty"`     // a purchase's delay or a receipt's duration
+	LeadDays  int          `json:"leadDays,omitempty"` // the lead time that a receipt is compared with
 }

@@ -28,6 +28,7 @@ func Calculate(s *model.Snapshot) *model.Result {
 		if line := &result.Lines[i]; line.Short > 0 {
 			line.Reasons = explain.reasons(line)
 			for j := range line.Reasons {
+				line.Reasons[j].Name = model.ReasonNames[line.Reasons[j].Code]
 				line.Reasons[j].Advice = advise(s.BaseDate, line, line.Reasons[j])
 			}
 		}
