@@ -35,9 +35,9 @@
 
 **Produces:** `Qty`（`ParseQty(string) (Qty, error)`、`Units(int64) Qty`、JSON 为数字）；`Date`（`ParseDate`、`DateOf(time.Time)`、`AddDays`、可直接比较和相减；0 表示没有，JSON 为 `YYYY-MM-DD` 或空）；`Snapshot` 及 9 类数据；`(*Snapshot).Validate() error`
 
-- [ ] 测试：`0.1+0.2` 相加准确；`1E+2`、`10.0000000000` 可读；空、`1/3`、`1e999` 拒绝；负数保留；日期跨月相加、相减；北京时间零点前后
-- [ ] 测试：`Validate` 拒绝未知物料、未知生产订单、没有需求日期、没有到货日期、负的库存和采购数量、重复单号、未知状态；错误里有单号
-- [ ] 实现、运行测试、提交
+- [x] 测试：`0.1+0.2` 相加准确；`1E+2`、`10.0000000000` 可读；空、`1/3`、`1e999` 拒绝；负数保留；日期跨月相加、相减；北京时间零点前后
+- [x] 测试：`Validate` 拒绝未知物料、未知生产订单、没有需求日期、没有到货日期、负的库存和采购数量、重复单号、未知状态；错误里有单号
+- [x] 实现、运行测试、提交
 
 ## Task 2：模拟数据和标准答案
 
@@ -45,10 +45,10 @@
 
 **Produces:** `generate() *shortage.Snapshot`，基准日 `2027-01-04`
 
-- [ ] 测试：两次生成相同，并与提交的文件相同；50 个物料、20 张生产订单；通过 `Validate`；单号都带 `DEMO`
-- [ ] 测试：答案 25 个缺料、8 个不缺料；按主要原因 5/4/4/4/3/2/3；答案中的订单、物料、单据都存在；1 个逾期、20 个两周内、4 个两周后
-- [ ] 测试：`server/{api,config,initialize,mcp,model,router,service}` 的非测试代码没有提到 `answers.json`
-- [ ] 实现生成器；人工推算答案，每条写明推算过程；运行测试、提交
+- [x] 测试：两次生成相同，并与提交的文件相同；50 个物料、20 张生产订单；通过 `Validate`；单号都带 `DEMO`
+- [x] 测试：答案 25 个缺料、8 个不缺料；按主要原因 5/4/4/4/3/2/3；答案中的订单、物料、单据都存在；1 个逾期、20 个两周内、4 个两周后
+- [x] 测试：`server/{api,config,initialize,mcp,model,router,service}` 的非测试代码没有提到 `answers.json`
+- [x] 实现生成器；人工推算答案，每条写明推算过程；运行测试、提交
 
 ## Task 3：模拟数据源
 
@@ -56,8 +56,8 @@
 
 **Produces:** `type Source interface { Load(ctx context.Context) (*shortage.Snapshot, error) }`；`NewMock(base shortage.Date, now func() time.Time) *Mock`，`base` 为 0 时用当天
 
-- [ ] 测试：固定基准日时两次结果相同；基准日后移 10 天，所有日期都后移 10 天（用反射检查没有遗漏）；跨过零点后基准日变化；修改返回的数据不影响下一次
-- [ ] 实现、运行测试、提交
+- [x] 测试：固定基准日时两次结果相同；基准日后移 10 天，所有日期都后移 10 天（用反射检查没有遗漏）；跨过零点后基准日变化；修改返回的数据不影响下一次
+- [x] 实现、运行测试、提交
 
 ## Task 4：只读金蝶客户端
 
@@ -65,8 +65,8 @@
 
 **Produces:** `kingdee.NewReadOnly(config, httpClient, credentials) *ReadOnly`，只有 `Query`；`integration.NewReadOnlyKingdeeClient(db, configID) (*kingdee.ReadOnly, error)`
 
-- [ ] 测试：登录和查询可用；同一个 HTTP 客户端用于保存、提交、审核、反审核时，服务器收不到请求；连接 ID 为 0 时拒绝，即使有默认连接
-- [ ] 实现、运行测试、提交
+- [x] 测试：登录和查询可用；同一个 HTTP 客户端用于保存、提交、审核、反审核时，服务器收不到请求；连接 ID 为 0 时拒绝，即使有默认连接
+- [x] 实现、运行测试、提交
 
 ## Task 5：金蝶数据源和配置
 
@@ -76,7 +76,7 @@
 
 **Produces:** `ReadFields(path string) (Fields, error)`；`NewKingdee(client Querier, fields Fields, now func() time.Time) *Kingdee`；`Open(config config.Shortage, db *gorm.DB) (Source, error)`
 
-- [ ] 测试：示例文件列出全部缺少的必填项；字段名不合法、多余的键被拒绝
-- [ ] 测试：9 类数据正确转换；230 张生产订单分 3 批查询用料清单；没见过的状态报错；任何一次查询失败时返回错误且没有数据；没有未完工订单时不查询其他数据
-- [ ] 测试：`Open` 默认模拟；未知来源、错误的基准日、没有连接 ID、没有字段文件都报错
-- [ ] 实现、运行全部后端测试、提交
+- [x] 测试：示例文件列出全部缺少的必填项；字段名不合法、多余的键被拒绝
+- [x] 测试：9 类数据正确转换；230 张生产订单分 3 批查询用料清单；没见过的状态报错；任何一次查询失败时返回错误且没有数据；没有未完工订单时不查询其他数据
+- [x] 测试：`Open` 默认模拟；未知来源、错误的基准日、没有连接 ID、没有字段文件都报错
+- [x] 实现、运行全部后端测试、提交
