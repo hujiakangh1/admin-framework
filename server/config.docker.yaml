@@ -288,3 +288,11 @@ mcp:
     version: v1.0.0
     addr: 8889
     separate: false
+shortage:
+    # 缺料分析的数据来源：mock（模拟数据）或 kingdee（只读查询金蝶）
+    source: mock
+    # 模拟数据的基准日，例如 "2027-01-04"；留空为当天
+    base-date: ""
+    # 使用金蝶时必须填写连接 ID 和字段文件路径
+    kingdee-config-id: 0
+    kingdee-fields: ""

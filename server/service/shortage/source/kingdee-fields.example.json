@@ -1,0 +1,145 @@
+{
+  "materials": {
+    "form": "",
+    "key": "",
+    "filter": "",
+    "fields": {
+      "code": "",
+      "name": "",
+      "spec": "",
+      "unit": "",
+      "kind": "",
+      "leadDays": ""
+    },
+    "values": {
+      "kind": {}
+    }
+  },
+  "bom": {
+    "form": "",
+    "key": "",
+    "filter": "",
+    "fields": {
+      "number": "",
+      "product": "",
+      "material": "",
+      "usage": "",
+      "effective": "",
+      "change": ""
+    },
+    "values": {}
+  },
+  "orders": {
+    "form": "",
+    "key": "",
+    "filter": "",
+    "fields": {
+      "number": "",
+      "product": "",
+      "qty": "",
+      "status": "",
+      "start": "",
+      "finish": ""
+    },
+    "values": {
+      "status": {}
+    }
+  },
+  "requirements": {
+    "form": "",
+    "key": "",
+    "filter": "",
+    "fields": {
+      "number": "",
+      "line": "",
+      "order": "",
+      "material": "",
+      "required": "",
+      "issued": "",
+      "needDate": ""
+    },
+    "values": {}
+  },
+  "stocks": {
+    "form": "",
+    "key": "",
+    "filter": "",
+    "fields": {
+      "material": "",
+      "warehouse": "",
+      "lot": "",
+      "qty": "",
+      "status": "",
+      "source": ""
+    },
+    "values": {
+      "status": {}
+    }
+  },
+  "purchases": {
+    "form": "",
+    "key": "",
+    "filter": "",
+    "fields": {
+      "number": "",
+      "line": "",
+      "material": "",
+      "supplier": "",
+      "qty": "",
+      "open": "",
+      "ordered": "",
+      "expected": "",
+      "status": ""
+    },
+    "values": {
+      "status": {}
+    }
+  },
+  "plans": {
+    "form": "",
+    "key": "",
+    "filter": "",
+    "fields": {
+      "number": "",
+      "material": "",
+      "kind": "",
+      "qty": "",
+      "converted": "",
+      "suggested": ""
+    },
+    "values": {
+      "kind": {}
+    }
+  },
+  "changes": {
+    "form": "",
+    "key": "",
+    "filter": "",
+    "fields": {
+      "number": "",
+      "product": "",
+      "material": "",
+      "action": "",
+      "effective": "",
+      "approved": ""
+    },
+    "values": {
+      "action": {},
+      "approved": {}
+    }
+  },
+  "receipts": {
+    "form": "",
+    "key": "",
+    "filter": "",
+    "fields": {
+      "number": "",
+      "purchase": "",
+      "material": "",
+      "ordered": "",
+      "received": "",
+      "qty": ""
+    },
+    "values": {}
+  }
+}
