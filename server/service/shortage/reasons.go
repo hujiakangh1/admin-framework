@@ -20,7 +20,6 @@ const receiptsToJudge = 3
 // first, after all supply was allocated: what could have covered a shortage
 // is claimed line by line, so that no unit explains two shortages.
 type explainer struct {
-	base     model.Date
 	supplies map[string]*supply
 	plans    map[string][]plan
 	changes  []model.EngineeringChange
@@ -35,7 +34,7 @@ type plan struct {
 
 func newExplainer(s *model.Snapshot, supplies map[string]*supply) *explainer {
 	e := &explainer{
-		base: s.BaseDate, supplies: supplies, plans: map[string][]plan{},
+		supplies: supplies, plans: map[string][]plan{},
 		receipts: map[string][]model.Receipt{}, leadDays: map[string]int{},
 	}
 	for _, m := range s.Materials {

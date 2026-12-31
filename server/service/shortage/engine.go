@@ -27,6 +27,9 @@ func Calculate(s *model.Snapshot) *model.Result {
 	for i := range result.Lines {
 		if line := &result.Lines[i]; line.Short > 0 {
 			line.Reasons = explain.reasons(line)
+			for j := range line.Reasons {
+				line.Reasons[j].Advice = advise(s.BaseDate, line, line.Reasons[j])
+			}
 		}
 	}
 	return result
@@ -39,6 +42,10 @@ func demandLines(s *model.Snapshot) []model.Line {
 			open[o.Number] = o
 		}
 	}
+	materials := map[string]model.Material{}
+	for _, m := range s.Materials {
+		materials[m.Code] = m
+	}
 	lines := []model.Line{}
 	for _, r := range s.Requirements {
 		order, ok := open[r.Order]
@@ -46,7 +53,9 @@ func demandLines(s *model.Snapshot) []model.Line {
 			continue
 		}
 		lines = append(lines, model.Line{
-			Order: r.Order, List: r.Number, Line: r.Line, Product: order.Product, Material: r.Material,
+			Order: r.Order, List: r.Number, Line: r.Line,
+			Product: order.Product, ProductName: materials[order.Product].Name,
+			Material: r.Material, MaterialName: materials[r.Material].Name, Unit: materials[r.Material].Unit,
 			NeedDate: r.NeedDate, Overdue: r.NeedDate < s.BaseDate,
 			Required: r.Required, Issued: r.Issued, Demand: r.Required - r.Issued,
 		})

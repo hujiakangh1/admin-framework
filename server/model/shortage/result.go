@@ -35,20 +35,23 @@ type Result struct {
 
 // Line is the calculation for one line of a production order's material list.
 type Line struct {
-	Order       string       `json:"order"`
-	List        string       `json:"list"` // number of the material list
-	Line        int          `json:"line"`
-	Product     string       `json:"product"`
-	Material    string       `json:"material"`
-	NeedDate    Date         `json:"needDate"`
-	Overdue     bool         `json:"overdue"`
-	Required    Qty          `json:"required"`
-	Issued      Qty          `json:"issued"`
-	Demand      Qty          `json:"demand"` // required and not issued
-	Allocated   Qty          `json:"allocated"`
-	Short       Qty          `json:"short"`
-	Allocations []Allocation `json:"allocations"`
-	Reasons     []Reason     `json:"reasons"` // the main reason first, none without a shortage
+	Order        string       `json:"order"`
+	List         string       `json:"list"` // number of the material list
+	Line         int          `json:"line"`
+	Product      string       `json:"product"`
+	ProductName  string       `json:"productName"`
+	Material     string       `json:"material"`
+	MaterialName string       `json:"materialName"`
+	Unit         string       `json:"unit"`
+	NeedDate     Date         `json:"needDate"`
+	Overdue      bool         `json:"overdue"`
+	Required     Qty          `json:"required"`
+	Issued       Qty          `json:"issued"`
+	Demand       Qty          `json:"demand"` // required and not issued
+	Allocated    Qty          `json:"allocated"`
+	Short        Qty          `json:"short"`
+	Allocations  []Allocation `json:"allocations"`
+	Reasons      []Reason     `json:"reasons"` // the main reason first, none without a shortage
 }
 
 // Allocation is supply given to a line. Stock has a place, purchases have a

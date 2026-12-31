@@ -15,7 +15,7 @@ type fixture struct{ *model.Snapshot }
 
 func newFixture() fixture {
 	return fixture{&model.Snapshot{BaseDate: base, Materials: []model.Material{
-		{Code: "P", Kind: model.Made}, {Code: "M", Kind: model.Purchased, LeadDays: 10},
+		{Code: "P", Name: "产品", Unit: "台", Kind: model.Made}, {Code: "M", Name: "零件", Unit: "个", Kind: model.Purchased, LeadDays: 10},
 	}}}
 }
 
