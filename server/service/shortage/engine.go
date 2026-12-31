@@ -23,6 +23,12 @@ func Calculate(s *model.Snapshot) *model.Result {
 		}
 		line.Short = line.Demand - line.Allocated
 	}
+	explain := newExplainer(s, supplies)
+	for i := range result.Lines {
+		if line := &result.Lines[i]; line.Short > 0 {
+			line.Reasons = explain.reasons(line)
+		}
+	}
 	return result
 }
 
@@ -57,6 +63,19 @@ type supply struct {
 	base      model.Date
 	stocks    []stock
 	purchases []purchase
+	users     []user // first needed first
+}
+
+// user is a line that asked for the material.
+type user struct {
+	order, list       string
+	line              int
+	needed            model.Date
+	demand, fromStock model.Qty
+}
+
+func (u user) after(line *model.Line) bool {
+	return cmp.Or(cmp.Compare(u.needed, line.NeedDate), cmp.Compare(u.list, line.List), cmp.Compare(u.line, line.Line)) > 0
 }
 
 type stock struct {
@@ -113,6 +132,7 @@ func (s *supply) allocate(line *model.Line) {
 			take(&k.left, model.Allocation{Kind: model.FromStock, Warehouse: k.Warehouse, Lot: k.Lot})
 		}
 	}
+	s.users = append(s.users, user{order: line.Order, list: line.List, line: line.Line, needed: line.NeedDate, demand: line.Demand, fromStock: line.Allocated})
 	for i := range s.purchases {
 		if p := &s.purchases[i]; s.arrives(p, line.NeedDate) {
 			take(&p.left, model.Allocation{Kind: model.FromPurchase, Number: p.Number, Line: p.Line, Date: p.Expected})
