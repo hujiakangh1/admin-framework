@@ -75,6 +75,7 @@ type ReasonCount struct {
 // the reason of the query aside.
 type List struct {
 	BaseDate  model.Date    `json:"baseDate"`
+	Days      int           `json:"days,omitempty"` // as asked
 	From      model.Date    `json:"from"`
 	To        model.Date    `json:"to"`
 	Summary   Summary       `json:"summary"`
@@ -95,7 +96,7 @@ func (v *View) List(q ListQuery) (List, error) {
 	reason := filter.Reason
 	filter.Reason = ""
 	found := Select(v.Result, filter)
-	list := List{BaseDate: v.Snapshot.BaseDate, From: filter.From, To: filter.To, Summary: Summarize(found), ByOrder: []OrderCount{}, ByReason: []ReasonCount{}}
+	list := List{BaseDate: v.Snapshot.BaseDate, Days: q.Days, From: filter.From, To: filter.To, Summary: Summarize(found), ByOrder: []OrderCount{}, ByReason: []ReasonCount{}}
 	orders, reasons := map[string]int{}, map[model.ReasonCode]int{}
 	for _, line := range found {
 		if line.Overdue {
