@@ -16,6 +16,8 @@ var APIs = []system.SysApi{
 	{ApiGroup: apiGroup, Method: "POST", Path: "/shortage/ask", Description: "提问缺料情况和原因"},
 }
 
-// Menus is the sole manifest for navigation. It stays empty until the page
-// exists.
-var Menus = []system.SysBaseMenu{}
+// Menus is the sole manifest for navigation.
+var Menus = []system.SysBaseMenu{
+	{MenuLevel: 0, ParentId: 0, Path: "production", Name: "production", Component: "view/routerHolder.vue", Sort: 3, Meta: system.Meta{Title: "生产计划", Icon: "calendar"}},
+	{MenuLevel: 1, Path: "productionShortage", Name: "productionShortage", Component: "view/production/shortage/index.vue", Sort: 1, Meta: system.Meta{Title: "缺料分析", Icon: "warning"}},
+}
