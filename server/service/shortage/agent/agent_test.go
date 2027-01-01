@@ -344,6 +344,11 @@ func TestFallbackReadsTheQuestion(t *testing.T) {
 		"ECN-DEMO-0003 改了什么":         `query_engineering_changes {"number":"ECN-DEMO-0003"}`,
 		"未来两周 MO-DEMO-0019 缺料吗":      `query_shortages {"days":14,"order":"MO-DEMO-0019"}`,
 		"MO-DEMO-0008 的 WL-010 缺多少？": `query_shortages {"material":"WL-010","order":"MO-DEMO-0008"}`,
+		"PO-DEMO-0007 什么时候到货？":       `query_material_supply {"material":"WL-009"}`,
+		"PL-DEMO-0004 转采购了吗":         `query_material_supply {"material":"WL-015"}`,
+		"iqc-demo-0001 检验完了吗":        `query_material_supply {"material":"WL-006"}`,
+		"RC-DEMO-0142 用了多少天":         `query_material_history {"material":"WL-014"}`,
+		"ECN-DEMO-9999 影响了哪些物料":      `query_engineering_changes {"number":"ECN-DEMO-9999"}`,
 	} {
 		answer := Run(context.Background(), Input{View: view, Question: question}, func(Call) {})
 		require.Len(t, answer.Calls, 1, question)
@@ -359,6 +364,27 @@ func TestFallbackReadsTheQuestion(t *testing.T) {
 	answer = Run(context.Background(), Input{View: view, Question: "WL-999 缺料吗？"}, func(Call) {})
 	require.Contains(t, answer.Text, "WL-999")
 	require.Empty(t, answer.Lines)
+	answer = Run(context.Background(), Input{View: view, Question: "ECN-DEMO-9999 影响了哪些物料？"}, func(Call) {})
+	require.Contains(t, answer.Text, "没有工程变更 ECN-DEMO-9999")
+}
+
+func TestFallbackSaysThatItCannotChangeAnything(t *testing.T) {
+	view := demoView(t)
+	ask := func(question string) string {
+		return Run(context.Background(), Input{View: view, Question: question}, func(Call) {}).Text
+	}
+	for _, question := range []string{
+		"把采购订单 PO-DEMO-0010 的交期改到 2027-01-05", "请将 MO-DEMO-0008 推迟三天", "帮我审核 ECN-DEMO-0003",
+		"删除 PL-DEMO-0004", "WL-015 帮忙下个采购单", "将 PL-DEMO-0004 下推成采购订单",
+	} {
+		require.True(t, strings.HasPrefix(ask(question), "我只能查询，不能修改任何单据。"), question)
+	}
+	for _, question := range []string{
+		"未来两周哪些生产订单会缺料？为什么？", "ECN-DEMO-0003 改了什么", "WL-010 有工程变更吗", "变更新增的物料备货了吗",
+		"MO-DEMO-0008 把库存占用了吗", "WL-015 为什么没有下采购", "即将缺料的订单有哪些",
+	} {
+		require.NotContains(t, ask(question), "不能修改", question)
+	}
 }
 
 func TestFallbackSaysWhenItCannotTell(t *testing.T) {

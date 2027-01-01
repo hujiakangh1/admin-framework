@@ -74,9 +74,9 @@ func TestListTellsWhyNothingIsShort(t *testing.T) {
 		says  []string
 	}{
 		"unknown order":    {ListQuery{Order: "MO-DEMO-9999"}, []string{"没有生产订单 MO-DEMO-9999"}},
-		"ended order":      {ListQuery{Order: "MO-DEMO-0004"}, []string{"MO-DEMO-0004", "已结案", "不再计算"}},
+		"ended order":      {ListQuery{Order: "MO-DEMO-0004"}, []string{"MO-DEMO-0004", "已结案", "不缺料"}},
 		"ended, material":  {ListQuery{Order: "MO-DEMO-0004", Material: "WL-037"}, []string{"已结案"}},
-		"not in the list":  {ListQuery{Order: "MO-DEMO-0012", Material: "WL-038"}, []string{"用料清单", "没有物料 WL-038"}},
+		"not in the list":  {ListQuery{Order: "MO-DEMO-0012", Material: "WL-038"}, []string{"用料清单", "没有物料 WL-038", "不缺料"}},
 		"all issued":       {ListQuery{Order: "MO-DEMO-0007", Material: "WL-007"}, []string{"应发 200", "已领 200"}},
 		"over-issued":      {ListQuery{Order: "MO-DEMO-0012", Material: "WL-036"}, []string{"应发 400", "已领 430"}},
 		"enough":           {ListQuery{Order: "MO-DEMO-0015", Material: "WL-035"}, []string{"MO-DEMO-0015", "需要 80", "已分配 80", "不缺料"}},

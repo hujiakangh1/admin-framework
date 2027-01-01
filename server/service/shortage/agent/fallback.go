@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -16,6 +17,13 @@ import (
 // fallback words the results that the model asked for, or finds out from the
 // question itself what to query.
 func (r *run) fallback() string {
+	if wantsChange.MatchString(plain(r.in.Question)) {
+		return strings.TrimSpace("我只能查询，不能修改任何单据。\n\n" + r.findings())
+	}
+	return r.findings()
+}
+
+func (r *run) findings() string {
 	if len(r.good) == 0 {
 		name, arguments := r.guess()
 		if problem, failed := r.query(ByCode, name, arguments).(failure); failed {
@@ -38,6 +46,10 @@ var (
 	aboutChanges = regexp.MustCompile(`变更|ecn`)
 	aboutHistory = regexp.MustCompile(`提前期|到货记录|历史到货|到货天数|到货历史`)
 	aboutSupply  = regexp.MustCompile(`库存|采购|在途|供应|计划订单`)
+
+	// wantsChange finds questions that want a document changed.
+	changing    = `(?:改|调整|推迟|延后|提前(?:[^期]|$)|删|关闭|作废|审核|提交|下推|转成|新建|创建|新增|下个?采购)`
+	wantsChange = regexp.MustCompile(`(?:把|将).*` + changing + `|(?:帮我|帮忙|麻烦你?|请你?)\s*` + changing + `|^\s*(?:修改|删除|审核|提交|关闭|作废|下推|新建|创建)`)
 )
 
 // guess picks the query for a question by the numbers and names in it.
@@ -57,6 +69,11 @@ func (r *run) guess() (tool string, arguments json.RawMessage) {
 	}
 	a := shortagesArguments{Order: longest(question, orders), Material: longest(question, materials)}
 	change := longest(question, changes)
+	if a.Order+a.Material+change == "" {
+		if tool, material := aboutDocument(data, question); material != "" {
+			return tool, json.RawMessage(encode(map[string]string{"material": material}))
+		}
+	}
 	if a.Material == "" {
 		var known []string
 		for name := range names {
@@ -71,7 +88,9 @@ func (r *run) guess() (tool string, arguments json.RawMessage) {
 		}
 		// Unknown numbers are looked up too, so that the answer says so.
 		id = strings.ToUpper(id)
-		if a.Material == "" && likeness(id, materials) > likeness(id, orders) {
+		if like := likeness(id, changes); like > likeness(id, orders) && like > likeness(id, materials) {
+			change = id
+		} else if a.Material == "" && likeness(id, materials) > likeness(id, orders) {
 			a.Material = id
 		} else if a.Order == "" {
 			a.Order = id
@@ -95,6 +114,29 @@ func (r *run) guess() (tool string, arguments json.RawMessage) {
 		return SupplyTool, json.RawMessage(encode(map[string]string{"material": a.Material}))
 	}
 	return ShortagesTool, json.RawMessage(encode(a))
+}
+
+// aboutDocument finds the material of a supply document that a question
+// names, and the query that shows the document.
+func aboutDocument(data *model.Snapshot, question string) (tool, material string) {
+	supply, receipts := map[string]string{}, map[string]string{}
+	for _, k := range data.Stocks {
+		supply[k.Source] = k.Material
+	}
+	for _, p := range data.Purchases {
+		supply[p.Number] = p.Material
+	}
+	for _, p := range data.Plans {
+		supply[p.Number] = p.Material
+	}
+	for _, one := range data.Receipts {
+		receipts[one.Number] = one.Material
+	}
+	delete(supply, "") // usable stock names no document
+	if material = supply[longest(question, slices.Collect(maps.Keys(supply)))]; material != "" {
+		return SupplyTool, material
+	}
+	return HistoryTool, receipts[longest(question, slices.Collect(maps.Keys(receipts)))]
 }
 
 // longest returns the longest name that a question mentions.

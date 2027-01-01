@@ -237,7 +237,7 @@ func (v *View) whyNone(f Filter) string {
 		return fmt.Sprintf("数据中没有生产订单 %s。", f.Order)
 	}
 	if ended := endedStatuses[v.Snapshot.Orders[i].Status]; ended != "" {
-		return fmt.Sprintf("生产订单 %s %s，不再计算缺料。", f.Order, ended)
+		return fmt.Sprintf("生产订单 %s %s，不再需要物料，不缺料。", f.Order, ended)
 	}
 	if other := Select(v.Result, Filter{Order: f.Order, Material: f.Material, Product: f.Product}); len(other) > 0 {
 		return fmt.Sprintf("生产订单 %s 有缺料，但需求日期 %s 不在查询的日期内。", f.Order, other[0].NeedDate)
@@ -256,7 +256,7 @@ func (v *View) whyNone(f Filter) string {
 			return fmt.Sprintf("生产订单 %s（用料清单 %s）的 %s 应发 %s，已领 %s，已经领完，不缺料。", f.Order, r.Number, v.label(f.Material), r.Required, r.Issued)
 		}
 	}
-	return fmt.Sprintf("生产订单 %s 的用料清单里没有物料 %s。", f.Order, v.label(f.Material))
+	return fmt.Sprintf("生产订单 %s 的用料清单里没有物料 %s，不需要它，不缺料。", f.Order, v.label(f.Material))
 }
 
 func (v *View) label(code string) string {
@@ -441,6 +441,9 @@ func (v *View) Changes(q ChangeQuery) (Changes, error) {
 	found.Changes = limit(found.Changes, &found.Truncated)
 	if len(found.Changes) == 0 {
 		found.Note = "没有符合条件的工程变更。"
+		if product+material == "" {
+			found.Note = fmt.Sprintf("数据中没有工程变更 %s。", number)
+		}
 	}
 	return found, nil
 }
