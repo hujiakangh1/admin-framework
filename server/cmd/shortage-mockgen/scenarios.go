@@ -2,8 +2,8 @@ package main
 
 import "github.com/flipped-aurora/gin-vue-admin/server/model/shortage"
 
-// All days below count from the base date. The scenarios themselves are
-// described with the hand-derived answers in service/shortage/testdata.
+// All days below count from the base date. The hand-derived
+// answers that describe the scenarios are kept out of the repository.
 
 type part struct {
 	code, name, spec, unit string

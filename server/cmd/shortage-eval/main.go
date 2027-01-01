@@ -55,8 +55,8 @@ func main() {
 func command(ctx context.Context, args []string, output io.Writer) int {
 	flags := flag.NewFlagSet("shortage-eval", flag.ContinueOnError)
 	flags.SetOutput(output)
-	answers := flags.String("answers", "service/shortage/testdata/answers.json", "file with the expected answers")
-	file := flags.String("o", "../docs/shortage-agent-eval.md", "report to write")
+	answers := flags.String("answers", "../private/shortage-answers.json", "file with the expected answers, kept out of the repository")
+	file := flags.String("o", "../private/shortage-eval-report.md", "report to write; it holds the expected answers")
 	only := flags.String("only", "", "IDs of the questions to ask, for example A1,S1 (otherwise all)")
 	without := flags.Bool("without-model", false, "write a report without asking a model")
 	if err := flags.Parse(args); err != nil {

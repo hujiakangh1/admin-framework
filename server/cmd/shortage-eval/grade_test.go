@@ -9,7 +9,7 @@ import (
 
 func load(t *testing.T) *expected {
 	t.Helper()
-	e, err := prepare("../../service/shortage/testdata/answers.json")
+	e, err := prepare(standIn(t))
 	require.NoError(t, err)
 	return e
 }

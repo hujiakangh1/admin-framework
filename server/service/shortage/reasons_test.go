@@ -2,7 +2,10 @@ package shortage
 
 import (
 	"context"
+	"crypto/sha256"
+	"fmt"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -215,4 +218,25 @@ func TestEngineMatchesTheAnswers(t *testing.T) {
 			require.NotContains(t, found, [2]string{a.Order, a.Material}, a.ID)
 		}
 	}
+}
+
+// The repository does not hold the answers, so this only tells that a result
+// has changed. Compare with the answers before changing the value.
+func TestScenarioResultsHaveNotChanged(t *testing.T) {
+	start, err := model.ParseDate("2027-01-04")
+	require.NoError(t, err)
+	snapshot, err := source.NewMock(start, time.Now).Load(context.Background())
+	require.NoError(t, err)
+	var results []string
+	for _, line := range Calculate(snapshot).Lines {
+		text := fmt.Sprintf("%s %s %s", line.Order, line.Material, line.Short)
+		for _, reason := range line.Reasons {
+			documents := numbers(reason)
+			slices.Sort(documents)
+			text += fmt.Sprintf(" %s %t %v", reason.Code, reason.Primary, documents)
+		}
+		results = append(results, text)
+	}
+	slices.Sort(results)
+	require.Equal(t, "f57cfb2b5c13721a4cb47834f9aee1dced67dc3d35531619ebdd28200e68a662", fmt.Sprintf("%x", sha256.Sum256([]byte(strings.Join(results, "\n")))))
 }

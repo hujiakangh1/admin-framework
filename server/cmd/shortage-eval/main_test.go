@@ -13,8 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const answersPath = "../../service/shortage/testdata/answers.json"
-
 // scripted asks for the shortages once and then answers with a fixed text.
 type scripted func(question string) (string, error)
 
@@ -112,6 +110,7 @@ func TestReportTellsWhenTheEngineIsWrong(t *testing.T) {
 
 func TestCommand(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "report.md")
+	answersPath := standIn(t)
 	start := func(args ...string) (int, string) {
 		var output bytes.Buffer
 		code := command(context.Background(), append([]string{"-answers", answersPath, "-o", file}, args...), &output)

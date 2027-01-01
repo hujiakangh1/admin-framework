@@ -34,13 +34,20 @@ func readJSON(t *testing.T, path string, target any) {
 	require.NoError(t, decoder.Decode(target))
 }
 
+// answersFile is kept out of the public repository. Without it only
+// TestScenarioResultsHaveNotChanged guards the results.
+const answersFile = "../../../private/shortage-answers.json"
+
 func readAnswers(t *testing.T) (shortages, distractors []answer) {
 	t.Helper()
+	if _, err := os.Stat(answersFile); os.IsNotExist(err) {
+		t.Skip("没有标准答案文件 private/shortage-answers.json")
+	}
 	var file struct {
 		Shortages   []answer `json:"shortages"`
 		Distractors []answer `json:"distractors"`
 	}
-	readJSON(t, "testdata/answers.json", &file)
+	readJSON(t, answersFile, &file)
 	return file.Shortages, file.Distractors
 }
 
@@ -137,7 +144,7 @@ func TestProgramDoesNotReadTheAnswers(t *testing.T) {
 			}
 			files++
 			raw, err := os.ReadFile(path)
-			require.NotContains(t, string(raw), "answers.json", path)
+			require.NotContains(t, string(raw), "shortage-answers", path)
 			return err
 		}))
 	}

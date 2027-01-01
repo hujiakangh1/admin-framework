@@ -32,6 +32,9 @@ go.sum
 /server/gva
 /server/latest_log
 
+# kept out of this public repository: expected answers, full evaluation reports, notes
+/private/
+
 # local demo configuration (holds a signing key) and database
 /server/demo/
 

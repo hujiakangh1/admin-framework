@@ -41,7 +41,7 @@
 
 ## Task 2：模拟数据和标准答案
 
-**Files:** Create `server/cmd/shortage-mockgen/{main,scenarios}.go` 及测试、`server/service/shortage/source/mock-data.json`、`server/service/shortage/testdata/answers.json`、`server/service/shortage/answers_test.go`
+**Files:** Create `server/cmd/shortage-mockgen/{main,scenarios}.go` 及测试、`server/service/shortage/source/mock-data.json`、`private/shortage-answers.json`（本地，不提交）、`server/service/shortage/answers_test.go`
 
 **Produces:** `generate() *shortage.Snapshot`，基准日 `2027-01-04`
 

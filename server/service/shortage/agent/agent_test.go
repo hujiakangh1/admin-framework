@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -283,49 +282,43 @@ func TestDefinitions(t *testing.T) {
 	require.Equal(t, []string{"query_shortages", "query_material_supply", "query_engineering_changes", "query_material_history"}, names)
 }
 
+// The engine's own tests tell whether a line is right; here the wording has to
+// say all of it.
 func TestFallbackExplainsEveryScenario(t *testing.T) {
-	raw, err := os.ReadFile("../testdata/answers.json")
-	require.NoError(t, err)
-	var file struct {
-		Shortages []struct {
-			ID, Order, Material string
-			Short               model.Qty
-			Primary             model.ReasonCode
-			Secondary           []model.ReasonCode
-			Documents           []string
-		}
-		Distractors []struct{ ID, Order, Material string }
-	}
-	require.NoError(t, json.Unmarshal(raw, &file))
-	require.Len(t, file.Shortages, 25)
 	view := demoView(t)
-	without := func(question string) Answer {
+	ask := func(line model.Line) Answer {
+		question := fmt.Sprintf("生产订单%s的物料%s为什么缺料？", line.Order, line.Material)
 		return Run(context.Background(), Input{View: view, ModelProblem: "没有配置大模型", Question: question}, func(Call) {})
 	}
-	for _, a := range file.Shortages {
-		answer := without(fmt.Sprintf("生产订单%s的物料%s为什么缺料？", a.Order, a.Material))
-		require.Len(t, answer.Lines, 1, a.ID)
-		require.Contains(t, answer.Text, a.Order)
-		require.Contains(t, answer.Text, a.Material)
-		require.Contains(t, answer.Text, "缺 "+a.Short.String(), a.ID)
-		require.Contains(t, answer.Text, "主要原因："+model.ReasonNames[a.Primary], a.ID)
-		for _, code := range a.Secondary {
-			require.Contains(t, answer.Text, model.ReasonNames[code], a.ID)
-		}
-		for _, number := range a.Documents {
-			require.Contains(t, answer.Text, number, a.ID)
-		}
-		require.Empty(t, check(answer.Text, "", factsOf(answer.results)), a.ID) // it meets its own rules
-	}
-	for _, d := range file.Distractors {
-		if d.Order == "" {
+	short, enough := 0, 0
+	for _, line := range view.Result.Lines {
+		id, answer := line.Order+" "+line.Material, ask(line)
+		require.Contains(t, answer.Text, line.Order)
+		if line.Short == 0 {
+			enough++
+			require.Empty(t, answer.Lines, id)
+			require.NotContains(t, answer.Text, "主要原因", id)
+			require.Contains(t, answer.Text, "不缺料", id)
 			continue
 		}
-		answer := without(fmt.Sprintf("%s 的 %s 缺料吗？", d.Order, d.Material))
-		require.Empty(t, answer.Lines, d.ID)
-		require.NotContains(t, answer.Text, "主要原因", d.ID)
-		require.Contains(t, answer.Text, d.Order, d.ID)
+		short++
+		require.Len(t, answer.Lines, 1, id)
+		require.Contains(t, answer.Text, line.Material)
+		require.Contains(t, answer.Text, "缺 "+line.Short.String(), id)
+		for i, reason := range line.Reasons {
+			rank := "次要原因："
+			if i == 0 {
+				rank = "主要原因："
+			}
+			require.Contains(t, answer.Text, rank+reason.Name, id)
+			for _, one := range reason.Evidence {
+				require.Contains(t, answer.Text, one.Number, id)
+			}
+		}
+		require.Empty(t, check(answer.Text, "", factsOf(answer.results)), id) // it meets its own rules
 	}
+	require.Equal(t, 25, short)
+	require.Positive(t, enough)
 }
 
 func TestFallbackReadsTheQuestion(t *testing.T) {
