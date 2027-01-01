@@ -32,6 +32,9 @@ go.sum
 /server/gva
 /server/latest_log
 
+# local demo configuration (holds a signing key) and database
+/server/demo/
+
 *.iml
 
 # --- deployment: never commit production secrets or generated configuration ---

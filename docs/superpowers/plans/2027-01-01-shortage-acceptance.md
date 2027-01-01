@@ -1,6 +1,6 @@
 # 缺料分析：评测和验收 Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** 用真实模型逐题评测并如实出报告；从空数据库启动，走通完整演示；交付启动说明、演示脚本和来源总结。
 
@@ -31,17 +31,17 @@
 
 **Produces:** `questions(expected) []question`（37 题）；`(e *expected) grade(q question, text string) []failure`
 
-- [ ] 测试：正确回答、表格形式的回答、上面 5 种错误、缺少依据、不缺料、不存在的单号、要求修改
+- [x] 测试：正确回答、表格形式的回答、上面 5 种错误、缺少依据、不缺料、不存在的单号、要求修改
 
 ## Task 2：运行和报告
 
 **Files:** Create `server/cmd/shortage-eval/{main,report}.go`、`main_test.go`
 
-- [ ] 测试：全对、有错、兜底、没有模型；报告里没有密钥
-- [ ] 运行：没有真实模型时如实写“未运行”，并附代码生成回答的检查结果
+- [x] 测试：全对、有错、兜底、没有模型；报告里没有密钥
+- [x] 运行（没有真实模型，真实评测还没有运行）：没有真实模型时如实写“未运行”，并附代码生成回答的检查结果
 
 ## Task 3：演示和文档
 
-- [ ] 从空 SQLite 数据库启动，用浏览器走通演示脚本
-- [ ] `docs/shortage-agent-demo.md`、`aiDoc/modules/shortage.md`、`aiDoc/frontend-backend/shortage-contract.md`、来源总结
-- [ ] 全部测试，更新项目记录，提交
+- [x] 从空 SQLite 数据库启动，用浏览器走通演示脚本
+- [x] `docs/shortage-agent-demo.md`、`aiDoc/modules/shortage.md`、`aiDoc/frontend-backend/shortage-contract.md`、来源总结
+- [x] 全部测试，更新项目记录，提交
