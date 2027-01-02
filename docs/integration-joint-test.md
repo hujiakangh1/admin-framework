@@ -3,7 +3,7 @@
 本文把 `docs/integration-connections.md` 中的“联调复核清单”整理成可逐步执行的测试。首次上线前，在**金蝶测试账套**和领星测试店铺上按顺序执行一遍，并在文末的记录表里逐项填写结果。
 
 - **执行人：** 实施人员，需要金蝶 BOS 管理员和领星管理员配合。
-- **发给 IT 的简版：** 第 8、9 步按分工整理在 `docs/integration-it-checklist.md`，10.10–10.11 在 `docs/integration-contract-checklist.md`，第 11 步在 `docs/integration-rd-checklist.md`，10.1–10.9 按分工整理在 `docs/integration-feishu-checklist.md`。
+- **发给 IT 的简版：** 第 8、9 步按分工整理在 `docs/integration-it-checklist.md`，10.10–10.11 在 `docs/integration-contract-checklist.md`，第 11 步在 `docs/integration-rd-checklist.md`，第 12 步在 `docs/integration-reconcile-checklist.md`，10.1–10.9 按分工整理在 `docs/integration-feishu-checklist.md`。
 - **第 10 步与领星、北森无关**，只要先完成 1.1 的金蝶连接，可以单独执行。
 - **原则：**
   - 只用测试账套；全程保持“自动同步”四项关闭，直到第 7 步。
@@ -373,6 +373,10 @@ GOOS=windows GOARCH=amd64 go build -mod=mod -o hr-check.exe ./cmd/hr-check
 
 不连金蝶和北森，可以单独做，也可以最先做。准备事项、R1–R17 的操作和出错时的处理都在 `docs/integration-rd-checklist.md`，结果填在它的 Word 版里。
 
+## 第 12 步：每日对账
+
+只读取，不修改任何系统。哪条流程联调通过并开启了，就做哪一项，不用等全部流程。D1–D21 的操作和每种差异的处理办法都在 `docs/integration-reconcile-checklist.md`，结果填在它的 Word 版里。
+
 ## 结果记录表
 
 | 编号 | 结果（通过 / 不通过 / 未做） | 备注（错误码、提示、截图位置；不写凭据） |
@@ -433,6 +437,7 @@ GOOS=windows GOARCH=amd64 go build -mod=mod -o hr-check.exe ./cmd/hr-check
 | 10.5 | | 飞书是否允许修改： |
 | 10.6–10.9 | | |
 | R1–R17 | | 填在 `docs/integration-rd-checklist.md` 的 Word 版里 |
+| D1–D21 | | 填在 `docs/integration-reconcile-checklist.md` 的 Word 版里 |
 
 **清单项对照**（不通过时据此判断要改哪里）：
 

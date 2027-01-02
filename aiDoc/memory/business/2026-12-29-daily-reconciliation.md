@@ -6,3 +6,4 @@
 - 开发时定的规则：默认关闭；没有核对完的项目保留以前的差异；忽略要写原因；群提醒只发数量。
 - 进度：已开发，默认关闭，只用模拟的系统测过。要等对应的流程联调通过并开启后才有数据可核对。
 - 设计：`docs/superpowers/specs/2026-12-29-daily-reconciliation-design.md`；说明：`aiDoc/modules/integration-hub.md`“每日对账”。
+- 2027-01-02：用户要求准备联调。用模拟的飞书、金蝶和 MySQL 走通了发现差异、忽略、断线和定时运行，没有发现要改的程序问题；领星拉单和群消息没有在这次演练里测。清单：`docs/integration-reconcile-checklist.md`，按流程分批做。
