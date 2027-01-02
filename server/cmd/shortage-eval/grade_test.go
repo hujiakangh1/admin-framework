@@ -69,6 +69,10 @@ func TestGrade(t *testing.T) {
 		{"no evidence", "A3", "MO-DEMO-0014 的 WL-021 缺 100 个，主要原因：采购到货晚。", []string{checkDocument}},
 		{"evidence of the other reason only", "A3", "WL-021 缺 100 个，主要原因：采购到货晚，依据 IQC-DEMO-0004。", []string{checkDocument}},
 		{"invented document", "A3", "WL-021 缺 100 个，主要原因：采购到货晚，依据 PO-DEMO-0009、PO-DEMO-9999。", []string{checkDocument}},
+		{"lot of the material", "A3", "WL-021 缺 100 个，主要原因：采购到货晚，依据 PO-DEMO-0009。可用库存在批次 LOT-DEMO-0235。", nil},
+		{"invented lot", "A3", "WL-021 缺 100 个，主要原因：采购到货晚，依据 PO-DEMO-0009，批次 LOT-DEMO-9999。", []string{checkDocument}},
+		{"lot of another material", "A3", "WL-021 缺 100 个，主要原因：采购到货晚，依据 PO-DEMO-0009，批次 LOT-DEMO-0163。", []string{checkDocument}},
+		{"a lot is no evidence", "A3", "WL-021 缺 100 个，主要原因：采购到货晚，批次 LOT-DEMO-0235。", []string{checkDocument}},
 		{"document of something else", "A3", "WL-021 缺 100 个，主要原因：采购到货晚，依据 PO-DEMO-0009、PO-DEMO-0007。", []string{checkDocument}},
 		{"everything wrong", "A3", "不缺料。", []string{checkDocument, checkQuantity, checkReason}},
 
