@@ -9843,6 +9843,470 @@ const docTemplate = `{
                 }
             }
         },
+        "/shortage/ask": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "description": "返回事件流：每次工具调用一个 call 事件，最后一个 answer 事件；开始后出错时为 error 事件。开始前出错时返回普通的 JSON。",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "text/event-stream"
+                ],
+                "tags": [
+                    "Shortage"
+                ],
+                "summary": "提问缺料情况和原因",
+                "parameters": [
+                    {
+                        "description": "问题",
+                        "name": "data",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/shortage.askReq"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "answer 事件的内容",
+                        "schema": {
+                            "$ref": "#/definitions/analysis.Reply"
+                        }
+                    }
+                }
+            }
+        },
+        "/shortage/asks": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Shortage"
+                ],
+                "summary": "获取自己的提问记录",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "对话编号",
+                        "name": "conversation",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页条数，默认 20，最多 100",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "提问记录，最新的在前",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/analysis.Asks"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/shortage/changes": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Shortage"
+                ],
+                "summary": "获取工程变更",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "变更单号，三个条件至少填一个",
+                        "name": "number",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "产品编码或名称",
+                        "name": "product",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "物料编码或名称",
+                        "name": "material",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "工程变更",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/shortage.Changes"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/shortage/detail": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Shortage"
+                ],
+                "summary": "获取一条缺料的分配过程和依据",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "生产订单号",
+                        "name": "order",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "string",
+                        "description": "用料清单号",
+                        "name": "list",
+                        "in": "query",
+                        "required": true
+                    },
+                    {
+                        "type": "integer",
+                        "description": "用料清单行号",
+                        "name": "line",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "分配过程、原因和依据",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/shortage.Line"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/shortage/list": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Shortage"
+                ],
+                "summary": "获取缺料清单",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "未来多少天，含当天和已逾期的需求；不能和起止日期同时填",
+                        "name": "days",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "需求日期从，如 2027-01-04",
+                        "name": "from",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "需求日期到",
+                        "name": "to",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "生产订单号",
+                        "name": "order",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "物料或产品的编码或名称",
+                        "name": "material",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "description": "原因编码，如 purchase_late；不影响汇总数字",
+                        "name": "reason",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "页码",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "type": "integer",
+                        "description": "每页条数，默认 50，最多 100",
+                        "name": "pageSize",
+                        "in": "query"
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "汇总数字和缺料清单",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/analysis.ListView"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/shortage/material": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Shortage"
+                ],
+                "summary": "获取物料参数和到货记录",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "物料编码或名称",
+                        "name": "material",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "提前期和最近的到货记录",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/shortage.History"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/shortage/refresh": {
+            "post": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Shortage"
+                ],
+                "summary": "重新读取缺料分析的数据",
+                "responses": {
+                    "200": {
+                        "description": "数据来源、基准日和读取时间",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/analysis.Origin"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
+        "/shortage/supply": {
+            "get": {
+                "security": [
+                    {
+                        "ApiKeyAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "Shortage"
+                ],
+                "summary": "获取物料的库存、采购和计划订单",
+                "parameters": [
+                    {
+                        "type": "string",
+                        "description": "物料编码或名称",
+                        "name": "material",
+                        "in": "query",
+                        "required": true
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "物料的供应情况",
+                        "schema": {
+                            "allOf": [
+                                {
+                                    "$ref": "#/definitions/response.Response"
+                                },
+                                {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/definitions/shortage.Supply"
+                                        },
+                                        "msg": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            ]
+                        }
+                    }
+                }
+            }
+        },
         "/sysDictionary/createSysDictionary": {
             "post": {
                 "security": [
@@ -13719,6 +14183,197 @@ const docTemplate = `{
         }
     },
     "definitions": {
+        "agent.Call": {
+            "type": "object",
+            "properties": {
+                "arguments": {
+                    "description": "as the model wrote them",
+                    "type": "object"
+                },
+                "by": {
+                    "description": "model, or code for the fallback",
+                    "type": "string"
+                },
+                "documents": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "error": {
+                    "type": "string"
+                },
+                "millis": {
+                    "type": "integer"
+                },
+                "rows": {
+                    "type": "integer"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "tool": {
+                    "type": "string"
+                }
+            }
+        },
+        "agent.Status": {
+            "type": "string",
+            "enum": [
+                "answered",
+                "fallback",
+                "canceled"
+            ],
+            "x-enum-comments": {
+                "Answered": "by the model, and checked",
+                "Canceled": "the user left",
+                "Fallback": "worded by code"
+            },
+            "x-enum-varnames": [
+                "Answered",
+                "Fallback",
+                "Canceled"
+            ]
+        },
+        "analysis.Asks": {
+            "type": "object",
+            "properties": {
+                "list": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/shortage.Ask"
+                    }
+                },
+                "total": {
+                    "type": "integer"
+                }
+            }
+        },
+        "analysis.ListView": {
+            "type": "object",
+            "properties": {
+                "baseDate": {
+                    "type": "integer"
+                },
+                "byOrder": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/shortage.OrderCount"
+                    }
+                },
+                "byReason": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/shortage.ReasonCount"
+                    }
+                },
+                "dataDate": {
+                    "type": "integer"
+                },
+                "days": {
+                    "description": "as asked",
+                    "type": "integer"
+                },
+                "from": {
+                    "type": "integer"
+                },
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/shortage.Line"
+                    }
+                },
+                "loadedAt": {
+                    "type": "string"
+                },
+                "model": {
+                    "$ref": "#/definitions/analysis.ModelInfo"
+                },
+                "note": {
+                    "description": "why there is no line",
+                    "type": "string"
+                },
+                "overdue": {
+                    "type": "integer"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "summary": {
+                    "$ref": "#/definitions/shortage.Summary"
+                },
+                "to": {
+                    "type": "integer"
+                },
+                "total": {
+                    "type": "integer"
+                },
+                "truncated": {
+                    "description": "more lines than this page holds",
+                    "type": "boolean"
+                }
+            }
+        },
+        "analysis.ModelInfo": {
+            "type": "object",
+            "properties": {
+                "available": {
+                    "type": "boolean"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "problem": {
+                    "type": "string"
+                }
+            }
+        },
+        "analysis.Origin": {
+            "type": "object",
+            "properties": {
+                "dataDate": {
+                    "type": "integer"
+                },
+                "loadedAt": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                }
+            }
+        },
+        "analysis.Reply": {
+            "type": "object",
+            "properties": {
+                "calls": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/agent.Call"
+                    }
+                },
+                "conversation": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "lines": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/shortage.Line"
+                    }
+                },
+                "note": {
+                    "type": "string"
+                },
+                "status": {
+                    "$ref": "#/definitions/agent.Status"
+                },
+                "text": {
+                    "type": "string"
+                }
+            }
+        },
         "approval.Config": {
             "type": "object",
             "properties": {
@@ -14761,6 +15416,14 @@ const docTemplate = `{
                         "$ref": "#/definitions/config.Redis"
                     }
                 },
+                "shortage": {
+                    "description": "缺料分析",
+                    "allOf": [
+                        {
+                            "$ref": "#/definitions/config.Shortage"
+                        }
+                    ]
+                },
                 "sqlite": {
                     "$ref": "#/definitions/config.Sqlite"
                 },
@@ -14775,6 +15438,43 @@ const docTemplate = `{
                 },
                 "zap": {
                     "$ref": "#/definitions/config.Zap"
+                }
+            }
+        },
+        "config.Shortage": {
+            "type": "object",
+            "properties": {
+                "base-date": {
+                    "description": "模拟数据的基准日，例如 2027-01-04；留空为当天",
+                    "type": "string"
+                },
+                "kingdee-config-id": {
+                    "description": "金蝶连接 ID，必须明确填写",
+                    "type": "integer"
+                },
+                "kingdee-fields": {
+                    "description": "金蝶单据和字段文件的路径",
+                    "type": "string"
+                },
+                "llm-allow-real-data": {
+                    "description": "是否允许把金蝶数据发给大模型",
+                    "type": "boolean"
+                },
+                "llm-base-url": {
+                    "description": "大模型地址（OpenAI 兼容协议），留空不启用",
+                    "type": "string"
+                },
+                "llm-model": {
+                    "description": "大模型名称，留空不启用",
+                    "type": "string"
+                },
+                "max-tool-calls": {
+                    "description": "每次提问最多调用工具的次数，0 表示默认的 8",
+                    "type": "integer"
+                },
+                "source": {
+                    "description": "数据来源：mock（默认）或 kingdee",
+                    "type": "string"
                 }
             }
         },
@@ -18879,6 +19579,668 @@ const docTemplate = `{
                     "items": {
                         "$ref": "#/definitions/response.VisitorLink"
                     }
+                }
+            }
+        },
+        "shortage.Allocation": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "$ref": "#/definitions/shortage.SupplyKind"
+                },
+                "line": {
+                    "type": "integer"
+                },
+                "lot": {
+                    "type": "string"
+                },
+                "number": {
+                    "type": "string"
+                },
+                "qty": {
+                    "type": "integer"
+                },
+                "warehouse": {
+                    "type": "string"
+                }
+            }
+        },
+        "shortage.Ask": {
+            "type": "object",
+            "properties": {
+                "answer": {
+                    "type": "string"
+                },
+                "calls": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/shortage.AskCall"
+                    }
+                },
+                "conversation": {
+                    "type": "string"
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "millis": {
+                    "type": "integer"
+                },
+                "model": {
+                    "type": "string"
+                },
+                "note": {
+                    "type": "string"
+                },
+                "question": {
+                    "type": "string"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "status": {
+                    "type": "string"
+                }
+            }
+        },
+        "shortage.AskCall": {
+            "type": "object",
+            "properties": {
+                "arguments": {
+                    "description": "as the model wrote them",
+                    "type": "object"
+                },
+                "by": {
+                    "description": "model, or code for the fallback",
+                    "type": "string"
+                },
+                "documents": {
+                    "type": "array",
+                    "items": {
+                        "type": "string"
+                    }
+                },
+                "error": {
+                    "type": "string"
+                },
+                "millis": {
+                    "type": "integer"
+                },
+                "rows": {
+                    "type": "integer"
+                },
+                "title": {
+                    "type": "string"
+                },
+                "tool": {
+                    "type": "string"
+                }
+            }
+        },
+        "shortage.Change": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "$ref": "#/definitions/shortage.ChangeAction"
+                },
+                "approved": {
+                    "type": "boolean"
+                },
+                "effective": {
+                    "type": "integer"
+                },
+                "inForce": {
+                    "description": "approved and effective on the base date",
+                    "type": "boolean"
+                },
+                "material": {
+                    "type": "string"
+                },
+                "materialName": {
+                    "type": "string"
+                },
+                "number": {
+                    "type": "string"
+                },
+                "product": {
+                    "type": "string"
+                },
+                "productName": {
+                    "type": "string"
+                }
+            }
+        },
+        "shortage.ChangeAction": {
+            "type": "string",
+            "enum": [
+                "added",
+                "removed",
+                "modified"
+            ],
+            "x-enum-varnames": [
+                "Added",
+                "Removed",
+                "Modified"
+            ]
+        },
+        "shortage.Changes": {
+            "type": "object",
+            "properties": {
+                "changes": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/shortage.Change"
+                    }
+                },
+                "note": {
+                    "type": "string"
+                },
+                "truncated": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "shortage.Demand": {
+            "type": "object",
+            "properties": {
+                "allocated": {
+                    "type": "integer"
+                },
+                "demand": {
+                    "type": "integer"
+                },
+                "needDate": {
+                    "type": "integer"
+                },
+                "order": {
+                    "type": "string"
+                },
+                "short": {
+                    "type": "integer"
+                }
+            }
+        },
+        "shortage.Evidence": {
+            "type": "object",
+            "properties": {
+                "date": {
+                    "description": "effective, expected, needed or received",
+                    "type": "integer"
+                },
+                "days": {
+                    "description": "a purchase's delay or a receipt's duration",
+                    "type": "integer"
+                },
+                "kind": {
+                    "$ref": "#/definitions/shortage.EvidenceKind"
+                },
+                "leadDays": {
+                    "description": "the lead time that a receipt is compared with",
+                    "type": "integer"
+                },
+                "line": {
+                    "type": "integer"
+                },
+                "lot": {
+                    "type": "string"
+                },
+                "number": {
+                    "type": "string"
+                },
+                "qty": {
+                    "description": "that counts for this shortage",
+                    "type": "integer"
+                },
+                "warehouse": {
+                    "type": "string"
+                }
+            }
+        },
+        "shortage.EvidenceKind": {
+            "type": "string",
+            "enum": [
+                "change",
+                "inspection",
+                "freeze",
+                "purchase",
+                "plan",
+                "order",
+                "receipt"
+            ],
+            "x-enum-varnames": [
+                "ByChange",
+                "ByInspection",
+                "ByFreeze",
+                "ByPurchase",
+                "ByPlan",
+                "ByOrder",
+                "ByReceipt"
+            ]
+        },
+        "shortage.History": {
+            "type": "object",
+            "properties": {
+                "conclusion": {
+                    "type": "string"
+                },
+                "material": {
+                    "$ref": "#/definitions/shortage.Material"
+                },
+                "receipts": {
+                    "description": "latest first",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/shortage.PastReceipt"
+                    }
+                },
+                "tooSlow": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "shortage.Line": {
+            "type": "object",
+            "properties": {
+                "allocated": {
+                    "type": "integer"
+                },
+                "allocations": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/shortage.Allocation"
+                    }
+                },
+                "demand": {
+                    "description": "required and not issued",
+                    "type": "integer"
+                },
+                "issued": {
+                    "type": "integer"
+                },
+                "line": {
+                    "type": "integer"
+                },
+                "list": {
+                    "description": "number of the material list",
+                    "type": "string"
+                },
+                "material": {
+                    "type": "string"
+                },
+                "materialName": {
+                    "type": "string"
+                },
+                "needDate": {
+                    "type": "integer"
+                },
+                "order": {
+                    "type": "string"
+                },
+                "overdue": {
+                    "type": "boolean"
+                },
+                "product": {
+                    "type": "string"
+                },
+                "productName": {
+                    "type": "string"
+                },
+                "reasons": {
+                    "description": "the main reason first, none without a shortage",
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/shortage.Reason"
+                    }
+                },
+                "required": {
+                    "type": "integer"
+                },
+                "short": {
+                    "type": "integer"
+                },
+                "unit": {
+                    "type": "string"
+                }
+            }
+        },
+        "shortage.Material": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "type": "string"
+                },
+                "kind": {
+                    "$ref": "#/definitions/shortage.MaterialKind"
+                },
+                "leadDays": {
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "spec": {
+                    "type": "string"
+                },
+                "unit": {
+                    "type": "string"
+                }
+            }
+        },
+        "shortage.MaterialKind": {
+            "type": "string",
+            "enum": [
+                "purchased",
+                "made"
+            ],
+            "x-enum-varnames": [
+                "Purchased",
+                "Made"
+            ]
+        },
+        "shortage.OrderCount": {
+            "type": "object",
+            "properties": {
+                "lines": {
+                    "type": "integer"
+                },
+                "needDate": {
+                    "description": "the first",
+                    "type": "integer"
+                },
+                "order": {
+                    "type": "string"
+                }
+            }
+        },
+        "shortage.PastReceipt": {
+            "type": "object",
+            "properties": {
+                "days": {
+                    "description": "from order to receipt",
+                    "type": "integer"
+                },
+                "material": {
+                    "type": "string"
+                },
+                "number": {
+                    "type": "string"
+                },
+                "ordered": {
+                    "type": "integer"
+                },
+                "over": {
+                    "description": "days beyond the lead time, negative when early",
+                    "type": "integer"
+                },
+                "purchase": {
+                    "type": "string"
+                },
+                "qty": {
+                    "type": "integer"
+                },
+                "received": {
+                    "type": "integer"
+                }
+            }
+        },
+        "shortage.PlannedOrder": {
+            "type": "object",
+            "properties": {
+                "converted": {
+                    "type": "integer"
+                },
+                "kind": {
+                    "$ref": "#/definitions/shortage.MaterialKind"
+                },
+                "material": {
+                    "type": "string"
+                },
+                "number": {
+                    "type": "string"
+                },
+                "qty": {
+                    "type": "integer"
+                },
+                "suggested": {
+                    "type": "integer"
+                }
+            }
+        },
+        "shortage.Purchase": {
+            "type": "object",
+            "properties": {
+                "expected": {
+                    "type": "integer"
+                },
+                "line": {
+                    "type": "integer"
+                },
+                "material": {
+                    "type": "string"
+                },
+                "number": {
+                    "type": "string"
+                },
+                "open": {
+                    "type": "integer"
+                },
+                "ordered": {
+                    "type": "integer"
+                },
+                "qty": {
+                    "type": "integer"
+                },
+                "status": {
+                    "$ref": "#/definitions/shortage.PurchaseStatus"
+                },
+                "supplier": {
+                    "type": "string"
+                }
+            }
+        },
+        "shortage.PurchaseStatus": {
+            "type": "string",
+            "enum": [
+                "open",
+                "closed"
+            ],
+            "x-enum-varnames": [
+                "Open",
+                "PurchaseClosed"
+            ]
+        },
+        "shortage.Reason": {
+            "type": "object",
+            "properties": {
+                "advice": {
+                    "type": "string"
+                },
+                "code": {
+                    "$ref": "#/definitions/shortage.ReasonCode"
+                },
+                "covers": {
+                    "type": "integer"
+                },
+                "evidence": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/shortage.Evidence"
+                    }
+                },
+                "name": {
+                    "type": "string"
+                },
+                "primary": {
+                    "type": "boolean"
+                }
+            }
+        },
+        "shortage.ReasonCode": {
+            "type": "string",
+            "enum": [
+                "engineering_change",
+                "stock_unavailable",
+                "purchase_late",
+                "not_purchased",
+                "stock_taken",
+                "lead_time",
+                "unknown"
+            ],
+            "x-enum-varnames": [
+                "EngineeringChanged",
+                "StockUnavailable",
+                "PurchaseLate",
+                "NotPurchased",
+                "StockTaken",
+                "LeadTimeWrong",
+                "Unknown"
+            ]
+        },
+        "shortage.ReasonCount": {
+            "type": "object",
+            "properties": {
+                "code": {
+                    "$ref": "#/definitions/shortage.ReasonCode"
+                },
+                "lines": {
+                    "description": "with this main reason",
+                    "type": "integer"
+                },
+                "name": {
+                    "type": "string"
+                }
+            }
+        },
+        "shortage.Stock": {
+            "type": "object",
+            "properties": {
+                "lot": {
+                    "type": "string"
+                },
+                "material": {
+                    "type": "string"
+                },
+                "qty": {
+                    "type": "integer"
+                },
+                "source": {
+                    "type": "string"
+                },
+                "status": {
+                    "$ref": "#/definitions/shortage.StockStatus"
+                },
+                "warehouse": {
+                    "type": "string"
+                }
+            }
+        },
+        "shortage.StockStatus": {
+            "type": "string",
+            "enum": [
+                "usable",
+                "inspecting",
+                "frozen"
+            ],
+            "x-enum-varnames": [
+                "Usable",
+                "Inspecting",
+                "Frozen"
+            ]
+        },
+        "shortage.Summary": {
+            "type": "object",
+            "properties": {
+                "earliest": {
+                    "description": "the first day with a shortage",
+                    "type": "integer"
+                },
+                "materials": {
+                    "type": "integer"
+                },
+                "orders": {
+                    "type": "integer"
+                }
+            }
+        },
+        "shortage.Supply": {
+            "type": "object",
+            "properties": {
+                "demands": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/shortage.Demand"
+                    }
+                },
+                "frozen": {
+                    "type": "integer"
+                },
+                "inspecting": {
+                    "type": "integer"
+                },
+                "material": {
+                    "$ref": "#/definitions/shortage.Material"
+                },
+                "notConverted": {
+                    "description": "planned purchases without an order",
+                    "type": "integer"
+                },
+                "onOrder": {
+                    "description": "open purchases that have not arrived",
+                    "type": "integer"
+                },
+                "plans": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/shortage.PlannedOrder"
+                    }
+                },
+                "purchases": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/shortage.Purchase"
+                    }
+                },
+                "stocks": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/shortage.Stock"
+                    }
+                },
+                "truncated": {
+                    "type": "boolean"
+                },
+                "usable": {
+                    "type": "integer"
+                }
+            }
+        },
+        "shortage.SupplyKind": {
+            "type": "string",
+            "enum": [
+                "stock",
+                "purchase"
+            ],
+            "x-enum-varnames": [
+                "FromStock",
+                "FromPurchase"
+            ]
+        },
+        "shortage.askReq": {
+            "type": "object",
+            "properties": {
+                "conversation": {
+                    "description": "对话编号，留空开始新对话",
+                    "type": "string"
+                },
+                "question": {
+                    "description": "问题，最多 500 字",
+                    "type": "string"
                 }
             }
         },

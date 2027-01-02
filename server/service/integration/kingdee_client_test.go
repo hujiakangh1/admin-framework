@@ -54,3 +54,19 @@ func TestNewKingdeeClient(t *testing.T) {
 	require.ErrorContains(t, err, "credential decryption failed")
 	require.NotContains(t, err.Error(), usual.AppSecretEncrypted)
 }
+
+func TestNewReadOnlyKingdeeClientNeedsAnExplicitConnection(t *testing.T) {
+	t.Setenv("INTEGRATION_SECRET_KEY", testSecretKey)
+	db := newIntegrationTestDB(t)
+	migrateIntegrationModels(t, db)
+	usual := saveKingdeeConnection(t, db, integrationModel.KingdeeLingxingConfig{SystemType: integrationModel.SystemTypeKingdee, IsActive: true, IsDefault: true})
+	lingxing := saveKingdeeConnection(t, db, integrationModel.KingdeeLingxingConfig{SystemType: integrationModel.SystemTypeLingxing})
+
+	_, err := NewReadOnlyKingdeeClient(db, 0)
+	require.ErrorIs(t, err, ErrRuntimeNotConfigured)
+	_, err = NewReadOnlyKingdeeClient(db, lingxing.ID)
+	require.ErrorIs(t, err, ErrInvalidSyncRequest)
+	client, err := NewReadOnlyKingdeeClient(db, usual.ID)
+	require.NoError(t, err)
+	require.NotNil(t, client)
+}

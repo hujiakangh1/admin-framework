@@ -83,6 +83,10 @@ func applyEnvOverrides() {
 	setStringFromEnv("GVA_REDIS_PASSWORD", &global.GVA_CONFIG.Redis.Password)
 	setIntFromEnv("GVA_REDIS_DB", &global.GVA_CONFIG.Redis.DB)
 
+	// The key SHORTAGE_LLM_API_KEY is read where it is used and never stored here.
+	setStringFromEnv("SHORTAGE_LLM_BASE_URL", &global.GVA_CONFIG.Shortage.LLMBaseURL)
+	setStringFromEnv("SHORTAGE_LLM_MODEL", &global.GVA_CONFIG.Shortage.LLMModel)
+
 	setBoolFromEnv("GVA_ENABLE_INITDB", &global.GVA_CONFIG.System.EnableInitDB)
 	setBoolFromEnv("GVA_ENABLE_SWAGGER", &global.GVA_CONFIG.System.EnableSwagger)
 	setBoolFromEnv("GVA_ENABLE_CORS", &global.GVA_CONFIG.System.EnableCors)

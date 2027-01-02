@@ -5,6 +5,7 @@ import (
 	"github.com/flipped-aurora/gin-vue-admin/server/router/example"
 	"github.com/flipped-aurora/gin-vue-admin/server/router/integration"
 	"github.com/flipped-aurora/gin-vue-admin/server/router/rdproject"
+	"github.com/flipped-aurora/gin-vue-admin/server/router/shortage"
 	"github.com/flipped-aurora/gin-vue-admin/server/router/standardcost"
 	"github.com/flipped-aurora/gin-vue-admin/server/router/system"
 )
@@ -18,4 +19,5 @@ type RouterGroup struct {
 	Integration  integration.RouterGroup
 	RDProject    rdproject.RouterGroup
 	StandardCost standardcost.RouterGroup
+	Shortage     shortage.RouterGroup
 }

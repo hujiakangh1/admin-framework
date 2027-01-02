@@ -23,6 +23,19 @@ func NewKingdeeClient(db *gorm.DB, configID uint) (*kingdee.HTTPClient, integrat
 	return kingdee.NewHTTPClient(config, CountingHTTPClient(db, config.ID), credentials), config, nil
 }
 
+// NewReadOnlyKingdeeClient builds a client that can only query. The connection
+// must be named, because the default one may be the production account.
+func NewReadOnlyKingdeeClient(db *gorm.DB, configID uint) (*kingdee.ReadOnly, error) {
+	if configID == 0 {
+		return nil, fmt.Errorf("%w: a kingdee connection must be chosen explicitly", ErrRuntimeNotConfigured)
+	}
+	config, credentials, err := loadConnection(db, configID, integrationModel.SystemTypeKingdee)
+	if err != nil {
+		return nil, err
+	}
+	return kingdee.NewReadOnly(config, CountingHTTPClient(db, config.ID), credentials), nil
+}
+
 // NewBeisenClient is NewKingdeeClient for Beisen.
 func NewBeisenClient(db *gorm.DB, configID uint) (*beisen.HTTPClient, integrationModel.KingdeeLingxingConfig, error) {
 	config, credentials, err := loadConnection(db, configID, integrationModel.SystemTypeBeisen)

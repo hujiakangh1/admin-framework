@@ -55,6 +55,9 @@ services:
       GVA_ENABLE_INITDB: '${GVA_ENABLE_INITDB:-false}'
       GVA_ENABLE_SWAGGER: '${GVA_ENABLE_SWAGGER:-false}'
       GVA_ENABLE_CORS: '${GVA_ENABLE_CORS:-false}'
+      SHORTAGE_LLM_BASE_URL: '${SHORTAGE_LLM_BASE_URL:-}'
+      SHORTAGE_LLM_MODEL: '${SHORTAGE_LLM_MODEL:-}'
+      SHORTAGE_LLM_API_KEY: '${SHORTAGE_LLM_API_KEY:-}'
     volumes:
       - server_uploads:/go/src/github.com/flipped-aurora/gin-vue-admin/server/uploads
       - server_logs:/go/src/github.com/flipped-aurora/gin-vue-admin/server/log

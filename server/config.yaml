@@ -104,6 +104,22 @@ mcp:
     message_path: ""
     url_prefix: ""
     separate: false
+shortage:
+    # 缺料分析的数据来源：mock（模拟数据）或 kingdee（只读查询金蝶）
+    source: mock
+    # 模拟数据的基准日，例如 "2027-01-04"；留空为当天
+    base-date: ""
+    # 使用金蝶时必须填写连接 ID 和字段文件路径
+    kingdee-config-id: 0
+    kingdee-fields: ""
+    # 大模型（OpenAI 兼容协议）的地址和名称，留空不启用；也可用环境变量
+    # SHORTAGE_LLM_BASE_URL、SHORTAGE_LLM_MODEL。密钥只能放在环境变量 SHORTAGE_LLM_API_KEY
+    llm-base-url: ""
+    llm-model: ""
+    # 使用金蝶数据时，是否允许把查询结果发给大模型
+    llm-allow-real-data: false
+    # 每次提问最多调用工具的次数
+    max-tool-calls: 8
 minio:
     endpoint: yourEndpoint
     access-key-id: "REPLACE_ME"
