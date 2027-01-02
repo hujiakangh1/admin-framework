@@ -106,7 +106,7 @@ func (e *expected) learnDocuments(s *model.Snapshot) {
 	}
 }
 
-// related are the documents about the chosen orders and materials. An empty
+// related are the documents and lots about the chosen orders and materials. An empty
 // order or material means that the document is about the other one only.
 func (e *expected) related(s *model.Snapshot, about func(order, material string) bool) (numbers []string) {
 	add := func(order, material string, found ...string) {
@@ -124,7 +124,7 @@ func (e *expected) related(s *model.Snapshot, about func(order, material string)
 		add("", b.Material, b.Number, b.Change)
 	}
 	for _, k := range s.Stocks {
-		add("", k.Material, k.Source)
+		add("", k.Material, k.Source, k.Lot)
 	}
 	for _, p := range s.Purchases {
 		add("", p.Material, p.Number)
