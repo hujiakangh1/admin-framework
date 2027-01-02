@@ -3,7 +3,7 @@
 本文把 `docs/integration-connections.md` 中的“联调复核清单”整理成可逐步执行的测试。首次上线前，在**金蝶测试账套**和领星测试店铺上按顺序执行一遍，并在文末的记录表里逐项填写结果。
 
 - **执行人：** 实施人员，需要金蝶 BOS 管理员和领星管理员配合。
-- **发给 IT 的简版：** 第 8、9 步按分工整理在 `docs/integration-it-checklist.md`，10.10–10.11 在 `docs/integration-contract-checklist.md`，第 11 步在 `docs/integration-rd-checklist.md`，第 12 步在 `docs/integration-reconcile-checklist.md`，10.1–10.9 按分工整理在 `docs/integration-feishu-checklist.md`。
+- **发给 IT 的简版：** 第 8、9 步按分工整理在 `docs/integration-it-checklist.md`，10.10–10.11 在 `docs/integration-contract-checklist.md`，第 11 步在 `docs/integration-rd-checklist.md`，第 12 步在 `docs/integration-reconcile-checklist.md`，9.8 在 `docs/integration-beisen-checklist.md`，10.1–10.9 按分工整理在 `docs/integration-feishu-checklist.md`。
 - **第 10 步与领星、北森无关**，只要先完成 1.1 的金蝶连接，可以单独执行。
 - **原则：**
   - 只用测试账套；全程保持“自动同步”四项关闭，直到第 7 步。
@@ -276,6 +276,12 @@ GOOS=windows GOARCH=amd64 go build -mod=mod -o hr-check.exe ./cmd/hr-check
 - `[停止]`：连接出错，后面的没有写。排除问题后用同一个文件重新执行。
 - 用 Excel 保存成“CSV UTF-8”或普通 CSV 都可以。
 
+### 开启三个流程并验收（9.8）
+
+9.1–9.7 完成、程序已按结论更新后再做。B1–B20 的操作和出错时的处理都在 `docs/integration-beisen-checklist.md`，结果填在它的 Word 版里。**会在金蝶测试账套新增和停用资料。**
+
+金蝶字段标识、机构代码和离职代码编在程序里（`server/service/integration/hr/kingdee-fields.json`）。后台不读取 `--kingdee-fields` 指定的文件，改完要重新出部署包。
+
 ### 要回答的问题
 
 编号与设计文档第 9 节相同。1–5 的第一行用工具核对；其余由金蝶 BOS 管理员在测试账套核对，不需要等工具运行。
@@ -421,6 +427,7 @@ GOOS=windows GOARCH=amd64 go build -mod=mod -o hr-check.exe ./cmd/hr-check
 | 9.3 | | 离职代码：；退休代码： |
 | 9.4 | | 部门、员工各种结果的数量： |
 | 9.5 | | |
+| B1–B20 | | 填在 `docs/integration-beisen-checklist.md` 的 Word 版里 |
 | 9 的问题 5–8 | | 字段标识、必填字段、操作编码： |
 | 10.0a–10.0d | | 字段标识；能否锁定、复制时能否不带出： |
 | 10.1a | | |
