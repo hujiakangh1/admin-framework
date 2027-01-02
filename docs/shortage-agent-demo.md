@@ -88,7 +88,8 @@ pnpm run dev
 
 没有验证的：
 
-- 真实大模型、真实金蝶账套。
+- 真实金蝶账套。
+- 在页面上接真实大模型对话：真实大模型只用评测命令测过，结果见 `docs/shortage-agent-eval.md`。
 - Windows 和 PowerShell 的命令（验证环境是 Linux）。
 - 登录验证码：自动化测试时关掉了它，手工演示时照常输入即可。
 
